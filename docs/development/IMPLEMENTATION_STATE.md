@@ -1,14 +1,14 @@
 # Implementation State
 
-Current phase: 2 - R1 contracts and retrieval benchmark
-Completed phases: 0 - clean repository baseline established; 1 - source audit documented
-Current milestone: Define R1 retrieval contracts and baseline scenarios
-Current commit: 7cc3c96 chore: establish Recora Android baseline
+Current phase: 3 - Recora architecture and persistence foundation
+Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined
+Current milestone: Establish domain/data boundaries and migration-safe persistence design
+Current commit: edb405b docs: record Recora implementation audit
 Test status: Gradle 8.13 starts. `./gradlew testDebugUnitTest` blocked before project configuration: bundled Kotlin script compiler rejects installed JDK 25 version `25.0.4.1`. No JDK 17 is installed; Android build and tests remain unverified.
-Benchmark status: not started
+Benchmark status: 30 scenarios and 22 synthetic corpus items defined; JSON/reference validation passed. Lexical, semantic, and hybrid ranking runs await search implementations in Phases 6–8.
 Known issues: Existing origin is `git@github.com:K2K22K2K22/Recora.gi`; do not push without authorization. Upstream wrapper lacked executable mode; Recora wrapper mode is fixed. App namespace and visible identity remain inherited pending the rebrand phase.
 Deferred work: Full product rebrand; R1 implementation
-Next phase: 2 - R1 contracts and retrieval benchmark
+Next phase: 3 - Recora architecture and persistence foundation
 
 ## Phase 0 gate
 
@@ -33,3 +33,19 @@ Tests/validation: Static source inspection completed; no behavior tests run beca
 Known risks: Runtime claims await a working JDK 17/Android SDK build environment. Third-party dependency license review remains open.
 
 Phase gate: PASS FOR SOURCE AUDIT - audit objective met with runtime/build limitation explicitly recorded.
+
+## Phase 2 gate
+
+Objective: Define R1 domain contracts and establish reproducible retrieval scenarios before search implementation.
+
+Implemented: Added `docs/architecture/domain-contracts.md`, benchmark methodology, and 30 query scenarios over 22 synthetic content records spanning eight content kinds. Contracts remain independent of Room, Compose, Android URIs, and provider SDKs.
+
+Reused/adapted/replaced/deferred: Contract dispositions follow the Phase 1 audit; no search engine or persistence migration introduced.
+
+Tests/validation: Python standard-library validation parsed benchmark JSON, confirmed 30 unique scenarios, 22 unique corpus IDs, valid references, and no relevant/irrelevant overlap. Command passed. Gradle tests remain blocked by JDK 25 incompatibility.
+
+Benchmark status: Scenario definitions are ready. Lexical/semantic/hybrid score comparisons cannot run until corresponding search implementations exist; Phase 6–8 gates require their comparative results.
+
+Known risks: Search-quality thresholds and target-device coverage remain product decisions recorded as unresolved.
+
+Phase gate: PASS - contracts and benchmark definitions established before search changes.
