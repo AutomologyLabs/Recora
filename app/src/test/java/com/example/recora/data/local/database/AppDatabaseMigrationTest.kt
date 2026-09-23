@@ -20,7 +20,7 @@ import org.robolectric.RuntimeEnvironment
 @Config(application = Application::class, sdk = [35])
 class AppDatabaseMigrationTest {
     @Test
-    fun migration17To19PreservesMemoryAndAddsSourceIndexes() {
+    fun migration17To20PreservesMemoryAndAddsSourceIndexes() {
         val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase(TEST_DATABASE_NAME)
         try {
@@ -36,12 +36,16 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19).build()
+            ).addMigrations(
+                AppDatabase.MIGRATION_17_18,
+                AppDatabase.MIGRATION_18_19,
+                AppDatabase.MIGRATION_19_20
+            ).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
-                    "SELECT userText, originalMediaUri, sourceFingerprint, sourceModifiedAt, sourceSizeBytes " +
-                        "FROM memories WHERE id = 42"
+                    "SELECT userText, originalMediaUri, sourceFingerprint, sourceModifiedAt, sourceSizeBytes, " +
+                        "ocrText, ocrProcessorVersion FROM memories WHERE id = 42"
                 ).use { cursor ->
                     assertTrue(cursor.moveToFirst())
                     assertEquals("keep original", cursor.getString(0))
@@ -49,6 +53,8 @@ class AppDatabaseMigrationTest {
                     assertTrue(cursor.isNull(2))
                     assertTrue(cursor.isNull(3))
                     assertTrue(cursor.isNull(4))
+                    assertTrue(cursor.isNull(5))
+                    assertTrue(cursor.isNull(6))
                 }
                 database.query("PRAGMA index_list(memories)").use { cursor ->
                     var hasFingerprintIndex = false
@@ -70,7 +76,7 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun migration18To19PreservesFingerprintAndAddsSourceMetadata() {
+    fun migration18To20PreservesFingerprintAndAddsSourceMetadata() {
         val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase(TEST_DATABASE_NAME)
         try {
@@ -88,7 +94,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_18_19).build()
+            ).addMigrations(AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
