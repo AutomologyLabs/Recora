@@ -7,6 +7,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.recora.data.local.dao.MemoryDao
 import com.example.recora.data.repository.MemoryRepository
+import com.example.recora.processing.OcrTextExtractor
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
@@ -28,6 +29,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
     @Assisted workerParams: WorkerParameters,
     private val memoryRepository: MemoryRepository,
     private val memoryDao: MemoryDao,
+    private val ocrTextExtractor: OcrTextExtractor,
     private val actionNotificationHandler: ActionNotificationHandler
 ) : CoroutineWorker(appContext, workerParams) {
 
@@ -78,6 +80,25 @@ class MemoryProcessingWorker @AssistedInject constructor(
 
             // Use imageUris if available, otherwise fallback to single imageUri wrapped in list
             val imagesToProcess = memory.imageUris ?: listOfNotNull(memory.imageUri)
+
+            // Local OCR runs first so searchable text survives without network or AI
+            val primaryImage = imagesToProcess.firstOrNull()
+            if (primaryImage != null && memory.ocrText == null) {
+                ocrTextExtractor.extractText(Uri.parse(primaryImage))
+                    .onSuccess { text ->
+                        if (text.isNotEmpty()) {
+                            memoryDao.updateMemory(
+                                memory.copy(
+                                    ocrText = text,
+                                    ocrProcessorVersion = OcrTextExtractor.PROCESSOR_VERSION
+                                )
+                            )
+                        }
+                    }
+                    .onFailure { e ->
+                        Log.w(TAG, "OCR failed for memory ${memory.id}: ${e.message}")
+                    }
+            }
 
             // For CHAT memories the conversation lives in chatExport; route it into userText
             // so the AI actually sees text content to summarize/tag.

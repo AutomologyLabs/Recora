@@ -162,7 +162,9 @@ NEXT PHASE: 4 - Content identity and ingestion
 
 - Added Room v19→20 migration storing nullable OCR text and processor version; existing rows keep source records with null OCR fields.
 - Migration tests run 17→20, 18→20, and 19→20 through full migration paths and preserve source data; targeted and full unit suites pass.
-- Remaining: ML Kit local OCR processor wiring, cloud enrichment boundaries, pipeline observability, and lexical/semantic indexing.
+- Added ML Kit bundled text recognition as the local OCR engine with a RED/GREEN normalization test; OCR runs locally before cloud enrichment and persists extracted text with processor version. OCR failure is non-fatal.
+- Gradle daemon memory reduced to 2g after host OOM kills; full unit suite and debug APK assembly pass with the OCR pipeline in the build.
+- Remaining: cloud enrichment boundaries, pipeline observability, and lexical/semantic indexing.
 
 ## Phase 4 gate
 
