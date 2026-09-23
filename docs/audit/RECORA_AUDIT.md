@@ -1,6 +1,6 @@
 # Recora implementation audit
 
-Audit basis: cloned the upstream Recora HEAD and imported Android project source. Findings below describe inspected source, not verified runtime behavior. Build/test execution is blocked by the workspace JDK mismatch documented in `docs/development/IMPLEMENTATION_STATE.md`.
+Audit basis: cloned the upstream Recora HEAD and imported Android project source. Findings below describe inspected source, not verified runtime behavior. Initial build attempt was blocked by missing JDK 17 and Android SDK; both are now installed locally, and baseline compile/unit-test tasks pass. No emulator/device runtime audit has been performed.
 
 ## Repository and build map
 
@@ -103,7 +103,7 @@ User-saved text, URLs, images, and audio are passed to models as data, but no st
 
 The existing app is a useful Android capture/persistence/UI foundation, not an R1 search implementation. Keep the project build baseline and adapters for incremental work. Before schema or namespace changes, obtain a working JDK 17 build environment and add database fixture/migration tests. Do not claim local OCR, semantic embeddings, offline AI enrichment, or cloud opt-in from existing code.
 
-Gate: audit complete from source inspection; runtime behavior remains unverified until toolchain is resolved. No major rewrite or schema migration was performed in this phase.
+Gate: audit complete from source inspection; baseline build/tests subsequently pass with local JDK 17 and SDK 36, but device runtime behavior remains unverified. No major rewrite or schema migration was performed in this phase.
 
 ## Unresolved questions
 

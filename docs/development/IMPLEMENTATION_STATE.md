@@ -3,49 +3,134 @@
 Current phase: 3 - Recora architecture and persistence foundation
 Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined
 Current milestone: Establish domain/data boundaries and migration-safe persistence design
-Current commit: edb405b docs: record Recora implementation audit
-Test status: Gradle 8.13 starts. `./gradlew testDebugUnitTest` blocked before project configuration: bundled Kotlin script compiler rejects installed JDK 25 version `25.0.4.1`. No JDK 17 is installed; Android build and tests remain unverified.
+Current commit: b8ae180 docs: define R1 retrieval contracts and benchmark
+Test status: `./gradlew testDebugUnitTest` and `./gradlew assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. No device/emulator runtime tests have run. Upstream emits existing oversized-string/deprecation/native-strip warnings.
 Benchmark status: 30 scenarios and 22 synthetic corpus items defined; JSON/reference validation passed. Lexical, semantic, and hybrid ranking runs await search implementations in Phases 6–8.
-Known issues: Existing origin is `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization. Upstream wrapper lacked executable mode; Recora wrapper mode is fixed. App namespace and visible identity remain inherited pending the rebrand phase.
+Known issues: Existing origin is `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization. Upstream wrapper lacked executable mode; Recora wrapper mode is fixed. App namespace and visible identity remain inherited pending the rebrand phase. Device/emulator unavailable for runtime verification.
 Deferred work: Full product rebrand; R1 implementation
 Next phase: 3 - Recora architecture and persistence foundation
 
 ## Phase 0 gate
 
-Objective: Establish fresh Recora repository boundary from Recora Android source.
-
-Implemented: Imported tracked Android app, Gradle configuration, wrapper, tests, and required resources; established Recora project name, README, ignore rules, MIT license, and source attribution. Did not import upstream Git history, website, release artifacts, or unfinished draft service.
-
-Validation: `git diff --check` passed. Gradle wrapper launches. Build/test gate has documented environment blocker: only JDK 25 is installed; project README specifies JDK 17 and Kotlin script compilation fails on Java version parsing before Android SDK/build checks.
-
-Phase gate: PASS WITH ENVIRONMENT BLOCKER - repository baseline and source selection complete; no build result claimed. Resolve JDK 17 availability before relying on Android test/build validation.
+PHASE: 0 - Create clean Recora repository
+OBJECTIVE: Establish a fresh Recora Git boundary from the required Recora Android source.
+IMPLEMENTED:
+- Imported tracked Android source, resources, Gradle configuration, wrapper, and sample tests.
+- Set root project name to Recora; added Recora README, ignore rules, MIT license, and attribution notice.
+REUSED:
+- Android app, Kotlin source, resources, test scaffolding, Gradle wrapper/catalog.
+ADAPTED:
+- Set project root identity to Recora and wrapper executable mode.
+REPLACED:
+- Replaced upstream top-level marketing README with Recora project overview.
+DEFERRED:
+- App namespace, application ID, UI/visual rebrand pending audit and migration decision.
+- Website/release materials omitted; R2/R3 features deferred.
+TESTS:
+- Initial `./gradlew testDebugUnitTest` blocked by JDK 25 Kotlin compiler parsing and missing Android SDK.
+- Later revalidation with JDK 17/SDK 36: `testDebugUnitTest` and `assembleDebug` passed.
+VALIDATION:
+- `git diff --check` passed for Recora-authored files; secret-pattern scan found no hard-coded key/token/private key.
+- Fresh Git history contains no imported Recora commits; existing remote preserved and not pushed.
+KNOWN RISKS:
+- Existing `origin` points to `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization.
+DOCUMENTATION:
+- `README.md`, `LICENSE`, `NOTICE`, `.gitignore`, `docs/development/IMPLEMENTATION_STATE.md`.
+GIT STATUS:
+- Clean after phase commit; generated build output ignored.
+COMMIT:
+- `7cc3c96 chore: establish Recora Android baseline`.
+PHASE GATE: PASS WITH INITIAL TOOLCHAIN BLOCKER; build/test subsequently revalidated successfully.
+NEXT PHASE: 1 - Forensic Recora audit
 
 ## Phase 1 gate
 
-Objective: Audit inherited architecture, database, ingestion, processing, retrieval, network, background work, and security boundaries.
-
-Implemented: Added `docs/audit/RECORA_AUDIT.md` with source-grounded architecture map, schema/migration findings, ingestion/search/provider/network/security findings, explicit capability dispositions, and unresolved questions.
-
-Reused/adapted/replaced/deferred/removed: See disposition table in the audit; no inherited runtime feature was changed in this phase.
-
-Tests/validation: Static source inspection completed; no behavior tests run because JDK 17 is unavailable and Gradle Kotlin DSL compilation fails under installed JDK 25. `git diff --check` applies cleanly to Recora-authored files; upstream source contains pre-existing whitespace issues and was not mass-formatted.
-
-Known risks: Runtime claims await a working JDK 17/Android SDK build environment. Third-party dependency license review remains open.
-
-Phase gate: PASS FOR SOURCE AUDIT - audit objective met with runtime/build limitation explicitly recorded.
+PHASE: 1 - Forensic Recora audit
+OBJECTIVE: Record source-evidenced architecture, persistence, ingestion, search, provider, background-work, and security findings.
+IMPLEMENTED:
+- Added audit map, database and migration findings, processing/search/network/security trace, capability dispositions, and unresolved questions.
+REUSED:
+- No runtime subsystem changed during audit.
+ADAPTED:
+- Audit records target Recora decisions without assuming upstream README claims are implemented.
+REPLACED:
+- None in audit phase.
+DEFERRED:
+- Runtime/device confirmation, migration implementation, and full third-party license audit.
+TESTS:
+- Static source inspection; baseline `testDebugUnitTest` and `assembleDebug` later passed with JDK 17/SDK 36.
+VALIDATION:
+- Source inventory and targeted code inspection completed; no schema or runtime changes made.
+KNOWN RISKS:
+- No device/emulator runtime test; dependency license obligations remain to audit.
+DOCUMENTATION:
+- `docs/audit/RECORA_AUDIT.md`.
+GIT STATUS:
+- Clean after phase commit.
+COMMIT:
+- `edb405b docs: record Recora implementation audit`.
+PHASE GATE: PASS FOR SOURCE AUDIT; build compiles, device behavior remains unverified.
+NEXT PHASE: 2 - R1 contracts and retrieval benchmark
 
 ## Phase 2 gate
 
-Objective: Define R1 domain contracts and establish reproducible retrieval scenarios before search implementation.
+PHASE: 2 - R1 contracts and retrieval benchmark
+OBJECTIVE: Define provider-neutral R1 domain contracts and repeatable queries before search changes.
+IMPLEMENTED:
+- Defined domain contract semantics independent of Room/Android/provider SDKs.
+- Added benchmark methodology and 30 queries over 22 synthetic records across eight content kinds.
+REUSED:
+- Search-quality metrics and R1 scope from the approved product requirements.
+ADAPTED:
+- Converted requirements into expected, acceptable, and hard-negative IDs.
+REPLACED:
+- None; no retrieval engine exists yet.
+DEFERRED:
+- Lexical/semantic/hybrid outcome comparison until Phases 6–8 implementations exist.
+TESTS:
+- Python standard-library JSON/reference validation passed; baseline Gradle unit tests and APK assembly pass.
+VALIDATION:
+- 30 unique scenarios, 22 unique corpus IDs, all references valid, no expected/acceptable versus irrelevant overlap.
+KNOWN RISKS:
+- Product thresholds and target device coverage remain open.
+DOCUMENTATION:
+- `docs/architecture/domain-contracts.md`, `docs/benchmark/methodology.md`, `docs/benchmark/scenarios/r1-scenarios.json`.
+GIT STATUS:
+- Clean after phase commit.
+COMMIT:
+- `b8ae180 docs: define R1 retrieval contracts and benchmark`.
+PHASE GATE: PASS - contracts/scenarios ready before search implementation.
+NEXT PHASE: 3 - Recora architecture and persistence foundation
 
-Implemented: Added `docs/architecture/domain-contracts.md`, benchmark methodology, and 30 query scenarios over 22 synthetic content records spanning eight content kinds. Contracts remain independent of Room, Compose, Android URIs, and provider SDKs.
+## Phase 3 gate
 
-Reused/adapted/replaced/deferred: Contract dispositions follow the Phase 1 audit; no search engine or persistence migration introduced.
-
-Tests/validation: Python standard-library validation parsed benchmark JSON, confirmed 30 unique scenarios, 22 unique corpus IDs, valid references, and no relevant/irrelevant overlap. Command passed. Gradle tests remain blocked by JDK 25 incompatibility.
-
-Benchmark status: Scenario definitions are ready. Lexical/semantic/hybrid score comparisons cannot run until corresponding search implementations exist; Phase 6–8 gates require their comparative results.
-
-Known risks: Search-quality thresholds and target-device coverage remain product decisions recorded as unresolved.
-
-Phase gate: PASS - contracts and benchmark definitions established before search changes.
+PHASE: 3 - Recora architecture and persistence foundation
+OBJECTIVE: Define logical boundaries, target data model, and safe migration constraints without speculative modules or destructive changes.
+IMPLEMENTED:
+- Added architecture boundaries and dependency rules.
+- Documented target logical persistence model, identity constraints, and migration/data-transfer strategy.
+- Recorded eight approved architecture decisions.
+REUSED:
+- Single `:app` Gradle module, Android platform foundation, Room baseline for incremental adaptation.
+ADAPTED:
+- Defined conceptual `domain`, `application`, `data`, `ingestion`, `processing`, `indexing`, `search`, `ai`, `security`, `diagnostics`, and `ui` boundaries.
+REPLACED:
+- None; no runtime architecture or schema code changed.
+DEFERRED:
+- Kotlin package migration and separate modules until boundaries/build need justify them.
+- Room schema changes until target schema, application identity, and migration fixtures are resolved.
+TESTS:
+- `./gradlew testDebugUnitTest` passed; `./gradlew assembleDebug` passed with JDK 17/SDK 36.
+- No migration tests applicable because no schema change was made.
+VALIDATION:
+- Design reviewed against audit and domain contracts; no destructive migration path proposed.
+KNOWN RISKS:
+- Final application ID and installed Recora data-transfer requirement unresolved; Room cannot bridge separate package sandboxes.
+DOCUMENTATION:
+- `docs/architecture/architecture.md`, `docs/architecture/data-model.md`, and `docs/architecture/decisions/`.
+GIT STATUS:
+- Phase 3 docs staged for commit; verify clean status after commit.
+COMMIT:
+- Phase 3 architecture/persistence design commit; see Git history.
+PHASE GATE: PASS - target boundaries and preservation requirements documented; no database changes made.
+NEXT PHASE: 4 - Content identity and ingestion
