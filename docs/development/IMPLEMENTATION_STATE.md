@@ -3,8 +3,8 @@
 Current phase: 4 - Content identity and ingestion
 Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented
 Current milestone: Implement content identity and resumable media discovery
-Current commit: Phase 4 identity resolver test checkpoint; exact hash recorded by Git HEAD.
-Test status: Baseline, fingerprint, Room migration, and file-copy fingerprint tests pass with Temurin JDK 17.0.20.1 and Android SDK 36. Resolver test is RED on missing implementation. Emulator SIGSEGV prevents device tests.
+Current commit: Phase 4 identity and screenshot discovery checkpoint; exact hash recorded by Git HEAD.
+Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Resolver, fingerprint, file-copy, and Room migration tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
 Benchmark status: 30 scenarios and 22 synthetic corpus items defined; JSON/reference validation passed. Lexical, semantic, and hybrid ranking runs await search implementations in Phases 6–8.
 Known issues: Existing origin is `git@github.com:K2K22K2K22/Recora.gi`; do not push without authorization. Upstream wrapper lacked executable mode; Recora wrapper mode is fixed. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
 Deferred work: Full product rebrand; R1 implementation
@@ -15,15 +15,17 @@ Next phase: 4 - Content identity and ingestion
 - Added test-first SHA-256 streaming fingerprint contract. It produces known hashes for empty, short, and 8193-byte inputs and distinguishes changed content.
 - RED: targeted test compile failed because `ContentFingerprint` was absent.
 - GREEN: targeted `testDebugUnitTest --tests com.example.recora.domain.identity.ContentFingerprintTest` passed after implementation.
-- Fingerprint is a content revision marker, not the stable item ID. Database-backed identity mapping and ingestion remain unimplemented pending migration/fixture tests.
+- Fingerprint is a content revision marker, not the stable item ID.
 - Enabled Room schema export and recorded inherited v17 and target v18 schemas.
 - Added Room v17→18 migration that stores nullable SHA-256 source fingerprint plus a lookup index; existing rows remain with null fingerprint.
 - Added a Robolectric migration fixture that builds v17 from exported schema and verifies preserved source data, null backfill, and index creation. Targeted migration test and full unit suite passed.
 - Emulator attempts with 37.1.11 and 37.3.1 crash in SwiftShader regardless of GPU/acceleration flags; local migration tests avoid that host blocker.
 - File-copy fingerprint test followed RED/GREEN; SHA-256 is computed while copying, without rereading the app-private file.
 - Single-image imports and screenshot copies write source fingerprints during the app-private copy. Grouped multi-image saves keep null because inherited one-row storage has no per-file fingerprint model.
-- Stable cross-location ID reconciliation, duplicate policy, full-library discovery, and resumable queued ingestion remain in progress.
-- Identity resolver RED: targeted compile fails because `ContentIdentityResolver`, resolution variants, and tracked identity model do not exist.
+- Identity resolver matches exact references first, identifies unique content fingerprints, and returns ambiguity instead of merging multiple matches.
+- Exact-reference changes retain memory ID, replace the local copy, clear stale enrichment, and requeue processing. Unique fingerprint matches can rebind an inaccessible prior URI; if prior source remains accessible, new item is retained as a duplicate.
+- Screenshot observer rescans existing screenshot-named images when permission and auto-index setting are enabled, refreshes after permission/setting changes, and coalesces per-URI work. Removed deprecated filesystem path lookup.
+- Remaining: multi-reference history, stale/deleted source state, full photo-library indexing, multi-image fingerprints, queue recovery/cancellation, and emulator validation.
 
 ## Phase 0 gate
 

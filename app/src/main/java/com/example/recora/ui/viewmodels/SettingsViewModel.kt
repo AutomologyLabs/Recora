@@ -9,6 +9,7 @@ import com.example.recora.R
 import com.example.recora.data.remote.GeminiService
 import com.example.recora.data.repository.SettingsRepository
 import com.example.recora.service.EdgeGestureService
+import com.example.recora.service.ScreenshotObserver
 import com.example.recora.BuildConfig
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -40,6 +41,7 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val geminiService: GeminiService,
+    private val screenshotObserver: ScreenshotObserver,
     private val chatGeminiService: com.example.recora.data.remote.ChatGeminiService,
     private val backupRepository: com.example.recora.data.repository.BackupRepository,
     private val githubService: com.example.recora.data.remote.github.GitHubService,
@@ -322,6 +324,7 @@ class SettingsViewModel @Inject constructor(
     fun setAutoIndexScreenshots(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setAutoIndexScreenshots(enabled)
+            screenshotObserver.refresh()
         }
     }
 

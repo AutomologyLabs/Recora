@@ -37,8 +37,11 @@ interface MemoryDao {
     @Query("SELECT * FROM memories WHERE id IN (:ids)")
     fun getMemoriesByIds(ids: List<Int>): Flow<List<MemoryEntity>>
 
-    @Query("SELECT * FROM memories WHERE originalMediaUri = :uri LIMIT 1")
-    suspend fun getMemoryByOriginalUri(uri: String): MemoryEntity?
+    @Query("SELECT * FROM memories WHERE originalMediaUri = :uri")
+    suspend fun getMemoriesByOriginalUri(uri: String): List<MemoryEntity>
+
+    @Query("SELECT * FROM memories WHERE sourceFingerprint = :fingerprint")
+    suspend fun getMemoriesBySourceFingerprint(fingerprint: String): List<MemoryEntity>
 
     @Query("UPDATE memories SET status = 'PROCESSING' WHERE id = :id AND (status = 'PENDING' OR status = 'FAILED')")
     suspend fun markAsProcessing(id: Int): Int
