@@ -124,6 +124,49 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migration19To20PreservesSourceMetadataAndAddsOcrColumns() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(TEST_DATABASE_NAME)
+        try {
+            createDatabaseFromSchema(
+                context,
+                version = 19,
+                insertSql = """INSERT INTO memories
+                    (id, userText, originalMediaUri, sourceFingerprint, creationTimestamp, status, isHidden, type)
+                    VALUES (44, 'preserve ocr baseline', 'content://media/images/9',
+                        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+                        123458, 'COMPLETED', 0, 'MEMORY')"""
+            )
+
+            val roomDatabase = Room.databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                TEST_DATABASE_NAME
+            ).addMigrations(AppDatabase.MIGRATION_19_20).build()
+            try {
+                val database = roomDatabase.openHelper.writableDatabase
+                database.query(
+                    "SELECT userText, sourceFingerprint, ocrText, ocrProcessorVersion " +
+                        "FROM memories WHERE id = 44"
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("preserve ocr baseline", cursor.getString(0))
+                    assertEquals(
+                        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                        cursor.getString(1)
+                    )
+                    assertTrue(cursor.isNull(2))
+                    assertTrue(cursor.isNull(3))
+                }
+            } finally {
+                roomDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
     private fun createDatabaseFromSchema(context: Context, version: Int, insertSql: String) {
         val schemaResource =
             "com.example.recora.data.local.database.AppDatabase/$version.json"
