@@ -4,7 +4,13 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "memories", indices = [Index(value = ["sourceFingerprint"])])
+@Entity(
+    tableName = "memories",
+    indices = [
+        Index(value = ["sourceFingerprint"]),
+        Index(value = ["originalMediaUri"])
+    ]
+)
 data class MemoryEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
@@ -16,6 +22,8 @@ data class MemoryEntity(
     val audioFilePath: String?, // Stores the local file path of the recording
     val originalMediaUri: String? = null, // Stores the original MediaStore URI for sync deletion
     val sourceFingerprint: String? = null,
+    val sourceModifiedAt: Long? = null,
+    val sourceSizeBytes: Long? = null,
     
     // Bookmark Data
     val bookmarkUrl: String? = null,

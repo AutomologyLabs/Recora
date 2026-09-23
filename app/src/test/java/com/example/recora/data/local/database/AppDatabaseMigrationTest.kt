@@ -20,7 +20,7 @@ import org.robolectric.RuntimeEnvironment
 @Config(application = Application::class, sdk = [35])
 class AppDatabaseMigrationTest {
     @Test
-    fun migration17To18PreservesMemoryAndAddsFingerprintIndex() {
+    fun migration17To19PreservesMemoryAndAddsSourceIndexes() {
         val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase(TEST_DATABASE_NAME)
         try {
@@ -36,16 +36,19 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_17_18).build()
+            ).addMigrations(AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
-                    "SELECT userText, originalMediaUri, sourceFingerprint FROM memories WHERE id = 42"
+                    "SELECT userText, originalMediaUri, sourceFingerprint, sourceModifiedAt, sourceSizeBytes " +
+                        "FROM memories WHERE id = 42"
                 ).use { cursor ->
                     assertTrue(cursor.moveToFirst())
                     assertEquals("keep original", cursor.getString(0))
                     assertEquals("content://media/images/7", cursor.getString(1))
                     assertTrue(cursor.isNull(2))
+                    assertTrue(cursor.isNull(3))
+                    assertTrue(cursor.isNull(4))
                 }
                 database.query("PRAGMA index_list(memories)").use { cursor ->
                     var hasFingerprintIndex = false

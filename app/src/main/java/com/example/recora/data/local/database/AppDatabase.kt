@@ -22,7 +22,7 @@ import com.example.recora.data.local.entity.MemoryCollectionCrossRef
         com.example.recora.data.local.entity.ChatEntity::class,
         com.example.recora.data.local.entity.ChatMessageEntity::class
     ], 
-    version = 18,
+    version = 19,
     exportSchema = true
 )
 @TypeConverters(TagListConverter::class, com.example.recora.data.local.converters.ActionListConverter::class, com.example.recora.data.local.converters.IntListConverter::class)
@@ -39,6 +39,17 @@ abstract class AppDatabase : RoomDatabase() {
                 database.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_memories_sourceFingerprint` " +
                         "ON `memories` (`sourceFingerprint`)"
+                )
+            }
+        }
+
+        val MIGRATION_18_19 = object : androidx.room.migration.Migration(18, 19) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE memories ADD COLUMN sourceModifiedAt INTEGER")
+                database.execSQL("ALTER TABLE memories ADD COLUMN sourceSizeBytes INTEGER")
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_memories_originalMediaUri` " +
+                        "ON `memories` (`originalMediaUri`)"
                 )
             }
         }

@@ -2,6 +2,7 @@ package com.example.recora.data.repository
 
 import android.content.Context
 import android.net.Uri
+import android.provider.MediaStore
 import android.util.Log
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -23,6 +24,11 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "MemoryRepository"
+
+private data class SourceMetadataSnapshot(
+    val modifiedAt: Long?,
+    val sizeBytes: Long?
+)
 
 @Singleton
 class MemoryRepository @Inject constructor(
@@ -130,6 +136,7 @@ class MemoryRepository @Inject constructor(
         // Create permanent copies for storage
         val permanentImageUris = mutableListOf<String>()
         var sourceFingerprint: String? = null
+        val sourceMetadata = imageUris.firstOrNull()?.let { readSourceMetadata(Uri.parse(it)) }
         
         for (uriString in imageUris) {
             try {
@@ -172,6 +179,8 @@ class MemoryRepository @Inject constructor(
             audioFilePath = permanentAudioUri,
             originalMediaUri = imageUris.firstOrNull(), // Store the first input URI as the original source
             sourceFingerprint = sourceFingerprint,
+            sourceModifiedAt = sourceMetadata?.modifiedAt,
+            sourceSizeBytes = sourceMetadata?.sizeBytes,
             bookmarkUrl = bookmarkUrl,
             bookmarkTitle = bookmarkTitle,
             bookmarkDescription = bookmarkDescription,
@@ -433,6 +442,7 @@ class MemoryRepository @Inject constructor(
 
         val fingerprint = storedFile.fingerprint
         val sourceUri = uri.toString()
+        val sourceMetadata = readSourceMetadata(uri)
         val sourceMatches = memoryDao.getMemoriesByOriginalUri(sourceUri)
         val fingerprintMatches = memoryDao.getMemoriesBySourceFingerprint(fingerprint.sha256)
         val trackedContent = (sourceMatches + fingerprintMatches)
@@ -451,18 +461,37 @@ class MemoryRepository @Inject constructor(
             is ContentIdentityResolution.ExistingReference -> {
                 val existing = sourceMatches.singleOrNull { it.id == identity.itemId }
                 if (existing != null && !identity.contentChanged) {
+                    val needsRecovery = existing.status == "PENDING" || existing.status == "PROCESSING"
+                    val updated = existing.copy(
+                        sourceModifiedAt = sourceMetadata.modifiedAt ?: existing.sourceModifiedAt,
+                        sourceSizeBytes = sourceMetadata.sizeBytes ?: existing.sourceSizeBytes,
+                        status = if (needsRecovery) "PENDING" else existing.status
+                    )
+                    if (updated != existing) memoryDao.updateMemory(updated)
                     fileUtils.deleteFile(storedFile.uri)
+                    if (needsRecovery) enqueueMemoryProcessing()
                     return
                 }
                 if (existing != null) {
-                    updateMemoryFromChangedSource(existing, storedFile.uri, fingerprint.sha256)
+                    updateMemoryFromChangedSource(
+                        existing,
+                        storedFile.uri,
+                        fingerprint.sha256,
+                        sourceMetadata
+                    )
                     return
                 }
             }
             is ContentIdentityResolution.ExistingFingerprint -> {
                 val existing = fingerprintMatches.singleOrNull { it.id == identity.itemId }
                 if (existing != null && !isSourceReferenceAvailable(existing.originalMediaUri)) {
-                    memoryDao.updateMemory(existing.copy(originalMediaUri = sourceUri))
+                    memoryDao.updateMemory(
+                        existing.copy(
+                            originalMediaUri = sourceUri,
+                            sourceModifiedAt = sourceMetadata.modifiedAt ?: existing.sourceModifiedAt,
+                            sourceSizeBytes = sourceMetadata.sizeBytes ?: existing.sourceSizeBytes
+                        )
+                    )
                     fileUtils.deleteFile(storedFile.uri)
                     return
                 }
@@ -478,6 +507,8 @@ class MemoryRepository @Inject constructor(
             audioFilePath = null,
             originalMediaUri = sourceUri,
             sourceFingerprint = fingerprint.sha256,
+            sourceModifiedAt = sourceMetadata.modifiedAt,
+            sourceSizeBytes = sourceMetadata.sizeBytes,
             aiTitle = "New Screenshot", // Placeholder title
             aiSummary = null,
             aiTags = null,
@@ -495,14 +526,23 @@ class MemoryRepository @Inject constructor(
     private suspend fun updateMemoryFromChangedSource(
         existing: MemoryEntity,
         updatedImageUri: Uri,
-        fingerprint: String
+        fingerprint: String,
+        sourceMetadata: SourceMetadataSnapshot
     ) {
-        val oldImageUri = existing.imageUri
+        val existingImages = existing.imageUris ?: listOfNotNull(existing.imageUri)
+        val oldImageUri = existingImages.firstOrNull()
+        val updatedImages = if (existingImages.isEmpty()) {
+            listOf(updatedImageUri.toString())
+        } else {
+            existingImages.toMutableList().apply { this[0] = updatedImageUri.toString() }
+        }
         memoryDao.updateMemory(
             existing.copy(
                 imageUri = updatedImageUri.toString(),
-                imageUris = listOf(updatedImageUri.toString()),
+                imageUris = updatedImages,
                 sourceFingerprint = fingerprint,
+                sourceModifiedAt = sourceMetadata.modifiedAt ?: existing.sourceModifiedAt,
+                sourceSizeBytes = sourceMetadata.sizeBytes ?: existing.sourceSizeBytes,
                 aiTitle = null,
                 aiSummary = null,
                 aiTags = null,
@@ -516,6 +556,40 @@ class MemoryRepository @Inject constructor(
             Uri.parse(oldUri).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
         }
         enqueueMemoryProcessing()
+    }
+
+    private fun readSourceMetadata(uri: Uri): SourceMetadataSnapshot {
+        return try {
+            when (uri.scheme) {
+                "content" -> context.contentResolver.query(
+                    uri,
+                    arrayOf(MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.SIZE),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        SourceMetadataSnapshot(
+                            modifiedAt = cursor.getLong(
+                                cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_MODIFIED)
+                            ),
+                            sizeBytes = cursor.getLong(
+                                cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+                            )
+                        )
+                    } else {
+                        SourceMetadataSnapshot(null, null)
+                    }
+                } ?: SourceMetadataSnapshot(null, null)
+                "file" -> uri.path?.let { path ->
+                    val file = java.io.File(path)
+                    SourceMetadataSnapshot(file.lastModified(), file.length())
+                } ?: SourceMetadataSnapshot(null, null)
+                else -> SourceMetadataSnapshot(null, null)
+            }
+        } catch (_: Exception) {
+            SourceMetadataSnapshot(null, null)
+        }
     }
 
     private fun isSourceReferenceAvailable(sourceReference: String?): Boolean {
