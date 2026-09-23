@@ -158,6 +158,12 @@ COMMIT:
 PHASE GATE: PASS - target boundaries and preservation requirements documented; no database changes made.
 NEXT PHASE: 4 - Content identity and ingestion
 
+## Phase 5 progress
+
+- Added Room v19→20 migration storing nullable OCR text and processor version; existing rows keep source records with null OCR fields.
+- Migration tests run 17→20, 18→20, and 19→20 through full migration paths and preserve source data; targeted and full unit suites pass.
+- Remaining: ML Kit local OCR processor wiring, cloud enrichment boundaries, pipeline observability, and lexical/semantic indexing.
+
 ## Phase 4 gate
 
 PHASE: 4 - Content identity and ingestion

@@ -24,6 +24,8 @@ data class MemoryEntity(
     val sourceFingerprint: String? = null,
     val sourceModifiedAt: Long? = null,
     val sourceSizeBytes: Long? = null,
+    val ocrText: String? = null,
+    val ocrProcessorVersion: String? = null,
     
     // Bookmark Data
     val bookmarkUrl: String? = null,
