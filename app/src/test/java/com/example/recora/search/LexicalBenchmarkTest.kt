@@ -5,7 +5,12 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(application = android.app.Application::class, sdk = [35])
 class LexicalBenchmarkTest {
     private val corpus = loadCorpus()
     private val scenarios = loadScenarios()
@@ -63,8 +68,9 @@ class LexicalBenchmarkTest {
 
     private fun loadCorpus(): List<IndexedContent> {
         val root = readBenchmarkJson("scenarios/r1-scenarios.json")
-        return root.getJSONArray("corpus").mapIndexed { _, value ->
-            val item = value as JSONObject
+        val corpus = root.getJSONArray("corpus")
+        return (0 until corpus.length()).map { index ->
+            val item = corpus.getJSONObject(index)
             IndexedContent(
                 id = item.getString("id"),
                 title = item.optString("title").takeIf { it.isNotEmpty() },
@@ -77,8 +83,9 @@ class LexicalBenchmarkTest {
 
     private fun loadScenarios(): List<BenchmarkScenario> {
         val root = readBenchmarkJson("scenarios/r1-scenarios.json")
-        return root.getJSONArray("scenarios").mapIndexed { _, value ->
-            val scenario = value as JSONObject
+        val scenarios = root.getJSONArray("scenarios")
+        return (0 until scenarios.length()).map { index ->
+            val scenario = scenarios.getJSONObject(index)
             BenchmarkScenario(
                 id = scenario.getString("id"),
                 query = scenario.getString("query"),

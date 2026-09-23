@@ -3,7 +3,7 @@
 Current phase: 5 - Content processing and derived intelligence
 Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented
 Current milestone: Build staged processing pipeline with local-first extraction
-Current commit: ae2e2ed feat: add photo library auto-indexing
+Current commit: 3f59f9b test: gate lexical search with benchmark scenarios
 Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Resolver, fingerprint, file-copy, migration, recovery, and photo-indexing tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
 Benchmark status: 30 scenarios and 22 synthetic corpus items defined; JSON/reference validation passed. Lexical, semantic, and hybrid ranking runs await search implementations in Phases 6–8.
 Known issues: Existing origin is `git@github.com:K2K22K2K22/Recora.gi`; do not push without authorization. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
@@ -164,7 +164,9 @@ NEXT PHASE: 4 - Content identity and ingestion
 - Migration tests run 17→20, 18→20, and 19→20 through full migration paths and preserve source data; targeted and full unit suites pass.
 - Added ML Kit bundled text recognition as the local OCR engine with a RED/GREEN normalization test; OCR runs locally before cloud enrichment and persists extracted text with processor version. OCR failure is non-fatal.
 - Gradle daemon memory reduced to 2g after host OOM kills; full unit suite and debug APK assembly pass with the OCR pipeline in the build.
-- Remaining: cloud enrichment boundaries, pipeline observability, and lexical/semantic indexing.
+- Added a token-based lexical search engine over titles, extracted text, and types; it returns normalized scores with matched-field evidence and no network or AI dependency.
+- Lexical benchmark gates pass: zero zero-result scenarios, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives do not dominate Top-3, and all results carry evidence.
+- Remaining: lexical search wiring into app queries, semantic retrieval, hybrid ranking, and evidence plumbing into UI.
 
 ## Phase 4 gate
 
