@@ -61,6 +61,13 @@ class SettingsViewModel @Inject constructor(
             initialValue = false
         )
 
+    val autoIndexPhotos: StateFlow<Boolean> = settingsRepository.autoIndexPhotosFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
+
     // API Key State
     private val _apiKeyUiState = MutableStateFlow<ApiKeyUiState>(ApiKeyUiState.Idle)
     val apiKeyUiState: StateFlow<ApiKeyUiState> = _apiKeyUiState.asStateFlow()
@@ -324,6 +331,13 @@ class SettingsViewModel @Inject constructor(
     fun setAutoIndexScreenshots(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setAutoIndexScreenshots(enabled)
+            screenshotObserver.refresh()
+        }
+    }
+
+    fun setAutoIndexPhotos(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAutoIndexPhotos(enabled)
             screenshotObserver.refresh()
         }
     }
