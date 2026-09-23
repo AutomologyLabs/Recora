@@ -19,7 +19,11 @@ value class ContentFingerprint private constructor(val sha256: String) {
                 if (count > 0) digest.update(buffer, 0, count)
             }
 
-            val bytes = digest.digest()
+            return fromDigest(digest.digest())
+        }
+
+        internal fun fromDigest(bytes: ByteArray): ContentFingerprint {
+            require(bytes.size == 32) { "SHA-256 digest must contain 32 bytes" }
             val hex = CharArray(bytes.size * 2)
             bytes.forEachIndexed { index, value ->
                 val unsigned = value.toInt() and 0xff

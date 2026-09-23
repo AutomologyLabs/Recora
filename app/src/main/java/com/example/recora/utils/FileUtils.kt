@@ -3,9 +3,12 @@ package com.example.recora.utils
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.example.recora.domain.identity.ContentFingerprint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileOutputStream
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -19,10 +22,24 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "FileUtils"
 
+data class FingerprintedFile(val uri: Uri, val fingerprint: ContentFingerprint)
+
 @Singleton
 class FileUtils @Inject constructor(@ApplicationContext private val context: Context) {
 
-    suspend fun copyFileToInternalStorage(uri: Uri, fileType: String): Uri? {
+    suspend fun copyFileToInternalStorage(uri: Uri, fileType: String): Uri? =
+        copyFileToInternalStorage(uri, fileType, fingerprint = false)?.uri
+
+    suspend fun copyFileToInternalStorageWithFingerprint(uri: Uri, fileType: String): FingerprintedFile? {
+        val copy = copyFileToInternalStorage(uri, fileType, fingerprint = true) ?: return null
+        return FingerprintedFile(copy.uri, requireNotNull(copy.fingerprint))
+    }
+
+    private suspend fun copyFileToInternalStorage(
+        uri: Uri,
+        fileType: String,
+        fingerprint: Boolean
+    ): CopyResult? {
         Log.d(TAG, "Attempting to copy file from URI: $uri")
         var attempt = 0
         val maxAttempts = 5
@@ -53,15 +70,21 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 val file = File(context.filesDir, fileName)
                 Log.d(TAG, "Creating new file at: ${file.absolutePath}")
                 val outputStream = FileOutputStream(file)
+                val digest = if (fingerprint) MessageDigest.getInstance("SHA-256") else null
 
                 inputStream.use { input ->
                     outputStream.use { output ->
-                        input.copyTo(output)
+                        if (digest == null) {
+                            input.copyTo(output)
+                        } else {
+                            DigestInputStream(input, digest).copyTo(output)
+                        }
                     }
                 }
                 val newFileUri = Uri.fromFile(file)
                 Log.d(TAG, "File copied successfully. New URI: $newFileUri")
-                return newFileUri
+                val contentFingerprint = digest?.digest()?.let(ContentFingerprint::fromDigest)
+                return CopyResult(newFileUri, contentFingerprint)
             } catch (e: IllegalStateException) {
                 Log.w(TAG, "Failed to copy file (Attempt ${attempt + 1}/$maxAttempts): content is pending or trashed. Retrying...", e)
                 attempt++
@@ -77,6 +100,8 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
         Log.e(TAG, "Failed to copy file after $maxAttempts attempts.")
         return null
     }
+
+    private data class CopyResult(val uri: Uri, val fingerprint: ContentFingerprint?)
 
     fun createImageUri(): Uri {
         val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())

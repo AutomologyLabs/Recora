@@ -3,8 +3,8 @@
 Current phase: 4 - Content identity and ingestion
 Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented
 Current milestone: Implement content identity and resumable media discovery
-Current commit: 38c8b9c feat: persist source fingerprint metadata
-Test status: Baseline, fingerprint, and Room migration tests pass with Temurin JDK 17.0.20.1 and Android SDK 36. File-copy fingerprint test is RED on missing API. Emulator SIGSEGV prevents device tests.
+Current commit: Phase 4 fingerprinted file-copy checkpoint; exact hash recorded by Git HEAD.
+Test status: Baseline, fingerprint, Room migration, and file-copy fingerprint tests pass with Temurin JDK 17.0.20.1 and Android SDK 36. Emulator SIGSEGV prevents device tests.
 Benchmark status: 30 scenarios and 22 synthetic corpus items defined; JSON/reference validation passed. Lexical, semantic, and hybrid ranking runs await search implementations in Phases 6–8.
 Known issues: Existing origin is `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization. Upstream wrapper lacked executable mode; Recora wrapper mode is fixed. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
 Deferred work: Full product rebrand; R1 implementation
@@ -20,8 +20,9 @@ Next phase: 4 - Content identity and ingestion
 - Added Room v17→18 migration that stores nullable SHA-256 source fingerprint plus a lookup index; existing rows remain with null fingerprint.
 - Added a Robolectric migration fixture that builds v17 from exported schema and verifies preserved source data, null backfill, and index creation. Targeted migration test and full unit suite passed.
 - Emulator attempts with 37.1.11 and 37.3.1 crash in SwiftShader regardless of GPU/acceleration flags; local migration tests avoid that host blocker.
-- Ingestion does not yet write fingerprints; content hashing and reference reconciliation remain in progress.
-- File-copy test RED: targeted compile fails on missing `copyFileToInternalStorageWithFingerprint` and result type.
+- File-copy fingerprint test followed RED/GREEN; SHA-256 is computed while copying, without rereading the app-private file.
+- Single-image imports and screenshot copies write source fingerprints during the app-private copy. Grouped multi-image saves keep null because inherited one-row storage has no per-file fingerprint model.
+- Stable cross-location ID reconciliation, duplicate policy, full-library discovery, and resumable queued ingestion remain in progress.
 
 ## Phase 0 gate
 
