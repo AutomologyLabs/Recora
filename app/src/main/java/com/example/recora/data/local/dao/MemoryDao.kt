@@ -46,6 +46,9 @@ interface MemoryDao {
     @Query("UPDATE memories SET status = 'PROCESSING' WHERE id = :id AND (status = 'PENDING' OR status = 'FAILED')")
     suspend fun markAsProcessing(id: Int): Int
 
+    @Query("UPDATE memories SET status = 'PENDING' WHERE status = 'PROCESSING'")
+    suspend fun reclaimInterruptedProcessing(): Int
+
     @Query("""
         SELECT m.*, t.dueDate as taskDueDate, t.dueTime as taskDueTime 
         FROM memories as m

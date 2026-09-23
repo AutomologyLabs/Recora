@@ -12,6 +12,7 @@ import com.example.recora.service.ScreenshotObserver
 import com.example.recora.data.repository.SettingsRepository
 import com.example.recora.service.EdgeGestureService
 import com.example.recora.service.UpdateCheckWorker
+import com.example.recora.data.local.dao.MemoryDao
 import androidx.work.Constraints
 import androidx.work.NetworkType
 import android.content.Intent
@@ -34,6 +35,9 @@ class RecoraApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var settingsRepository: SettingsRepository
 
+    @Inject
+    lateinit var memoryDao: MemoryDao
+
     private val applicationScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
 
@@ -43,10 +47,22 @@ class RecoraApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        recoverInterruptedProcessing()
         screenshotObserver.start()
         enqueueMemoryProcessingWorker()
         enqueueUpdateCheckWorker()
         checkAndStartEdgeGestureService()
+    }
+
+    // No workers run before WorkManager initializes during onCreate, so any
+    // PROCESSING row here was orphaned by a previous process death.
+    private fun recoverInterruptedProcessing() {
+        applicationScope.launch {
+            val reclaimed = memoryDao.reclaimInterruptedProcessing()
+            if (reclaimed > 0) {
+                Log.d("RecoraApp", "Recovered $reclaimed interrupted memories")
+            }
+        }
     }
 
     private fun checkAndStartEdgeGestureService() {
