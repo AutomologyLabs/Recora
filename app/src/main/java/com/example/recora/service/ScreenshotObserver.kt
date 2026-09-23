@@ -16,6 +16,7 @@ import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
+import com.example.recora.data.local.dao.MemoryDao
 import com.example.recora.data.repository.SettingsRepository
 import com.example.recora.service.MemoryProcessingWorker
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -33,7 +34,8 @@ private const val TAG = "ScreenshotObserver"
 @Singleton
 class ScreenshotObserver @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val memoryDao: MemoryDao
 ) : ContentObserver(Handler(Looper.getMainLooper())) {
 
     private val workManager by lazy { WorkManager.getInstance(context) }
@@ -98,7 +100,9 @@ class ScreenshotObserver @Inject constructor(
         super.onChange(selfChange, uri)
         if (!isStarted) return
         if (uri == null) {
-            scope.launch { scanIfIndexingEnabled() }
+            scope.launch {
+                if (settingsRepository.autoIndexScreenshotsFlow.first()) scanExistingScreenshots()
+            }
             return
         }
 
@@ -115,10 +119,15 @@ class ScreenshotObserver @Inject constructor(
         val shouldScan = enabled && lastAutoIndexSetting != true
         lastAutoIndexSetting = enabled
         if (!shouldScan) return
+        scanExistingScreenshots()
+    }
 
+    private suspend fun scanExistingScreenshots() {
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
-            MediaStore.Images.Media.DISPLAY_NAME
+            MediaStore.Images.Media.DISPLAY_NAME,
+            MediaStore.Images.Media.DATE_MODIFIED,
+            MediaStore.Images.Media.SIZE
         )
         val selection = when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
@@ -127,6 +136,10 @@ class ScreenshotObserver @Inject constructor(
                 "${MediaStore.MediaColumns.IS_PENDING} = 0"
             else -> null
         }
+        val indexedBySource = memoryDao.getAllMemoriesIncludingHidden()
+            .first()
+            .mapNotNull { memory -> memory.originalMediaUri?.let { it to memory } }
+            .toMap()
 
         context.contentResolver.query(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
@@ -137,6 +150,8 @@ class ScreenshotObserver @Inject constructor(
         )?.use { cursor ->
             val idIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
             val nameIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+            val modifiedIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_MODIFIED)
+            val sizeIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.SIZE)
             while (cursor.moveToNext()) {
                 val name = cursor.getString(nameIndex).orEmpty()
                 if (isScreenshotName(name)) {
@@ -144,7 +159,12 @@ class ScreenshotObserver @Inject constructor(
                         MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                         cursor.getLong(idIndex)
                     )
-                    enqueueScreenshot(imageUri, showToast = false)
+                    val existing = indexedBySource[imageUri.toString()]
+                    val sourceChanged = existing == null ||
+                        existing.sourceModifiedAt != cursor.getLong(modifiedIndex) ||
+                        existing.sourceSizeBytes != cursor.getLong(sizeIndex)
+                    val interrupted = existing?.status == "PENDING" || existing?.status == "PROCESSING"
+                    if (sourceChanged || interrupted) enqueueScreenshot(imageUri, showToast = false)
                 }
             }
         }
