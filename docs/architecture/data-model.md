@@ -29,7 +29,7 @@ Candidate state vocabulary from product requirements: `DISCOVERED`, `QUEUED`, `P
 ## Migration and preservation
 
 - Inherited schema is Room v17 in database `recora_db`; its entities and migrations are recorded in `docs/audit/RECORA_AUDIT.md`.
-- Phase 4 adds nullable `memories.sourceFingerprint` and a non-unique lookup index in Room v18. Existing rows keep source records and receive null fingerprints; they require resumable re-indexing before hash-based comparisons.
+- Phase 4 adds nullable `memories.sourceFingerprint` and a non-unique lookup index in Room v18. New single-image imports and screenshot copies compute the SHA-256 while copying; existing rows and grouped multi-image saves retain null fingerprints until resumable re-indexing/per-image identity is defined.
 - No destructive migration or whole-model rewrite has occurred.
 - Before the first migration, export and commit Room schema snapshots for current and target versions, create versioned database fixtures from each supported origin, and assert all records, source references, and cross-links survive.
 - Current chain starts at 8→9 and therefore does not document upgrades from database versions 1–7. Product support for these versions is unresolved and must be decided before claiming legacy migration coverage.

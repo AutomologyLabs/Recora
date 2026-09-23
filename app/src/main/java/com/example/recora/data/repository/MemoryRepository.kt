@@ -125,11 +125,18 @@ class MemoryRepository @Inject constructor(
 
         // Create permanent copies for storage
         val permanentImageUris = mutableListOf<String>()
+        var sourceFingerprint: String? = null
         
         for (uriString in imageUris) {
             try {
                 Log.d(TAG, "Copying image to internal storage from: $uriString")
-                val newUri = fileUtils.copyFileToInternalStorage(Uri.parse(uriString), "image")
+                val newUri = if (imageUris.size == 1) {
+                    fileUtils.copyFileToInternalStorageWithFingerprint(Uri.parse(uriString), "image")
+                        ?.also { sourceFingerprint = it.fingerprint.sha256 }
+                        ?.uri
+                } else {
+                    fileUtils.copyFileToInternalStorage(Uri.parse(uriString), "image")
+                }
                 if (newUri != null) {
                     Log.d(TAG, "Image copied to: $newUri")
                     permanentImageUris.add(newUri.toString())
@@ -160,6 +167,7 @@ class MemoryRepository @Inject constructor(
             imageUris = permanentImageUris,
             audioFilePath = permanentAudioUri,
             originalMediaUri = imageUris.firstOrNull(), // Store the first input URI as the original source
+            sourceFingerprint = sourceFingerprint,
             bookmarkUrl = bookmarkUrl,
             bookmarkTitle = bookmarkTitle,
             bookmarkDescription = bookmarkDescription,
@@ -412,18 +420,19 @@ class MemoryRepository @Inject constructor(
     // TODO: This is a simplified version. The full AI processing should be triggered.
     suspend fun createMemoryFromUri(uri: Uri) {
         Log.d(TAG, "Creating memory from URI: $uri")
-        val permanentImageUri = fileUtils.copyFileToInternalStorage(uri, "image")?.toString()
+        val storedFile = fileUtils.copyFileToInternalStorageWithFingerprint(uri, "image")
 
-        if (permanentImageUri == null) {
+        if (storedFile == null) {
             Log.e(TAG, "Failed to copy image from URI: $uri. Aborting memory creation.")
             return
         }
 
         val memoryEntity = MemoryEntity(
             userText = null,
-            imageUri = permanentImageUri,
+            imageUri = storedFile.uri.toString(),
             audioFilePath = null,
             originalMediaUri = uri.toString(), // Store the original URI
+            sourceFingerprint = storedFile.fingerprint.sha256,
             aiTitle = "New Screenshot", // Placeholder title
             aiSummary = null,
             aiTags = null,

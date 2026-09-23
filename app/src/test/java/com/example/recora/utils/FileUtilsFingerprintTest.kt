@@ -6,7 +6,6 @@ import com.example.recora.domain.identity.ContentFingerprint
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -19,25 +18,31 @@ import java.io.File
 @Config(application = Application::class, sdk = [35])
 class FileUtilsFingerprintTest {
     @Test
-    fun copiesContentAndReturnsFingerprintForCopiedBytes() = runBlocking {
-        val context = RuntimeEnvironment.getApplication()
-        val sourceBytes = ByteArray(24_577) { (it % 251).toByte() }
-        val source = File.createTempFile("recora-source", ".jpg", context.cacheDir)
-        source.writeBytes(sourceBytes)
+    fun copiesContentAndReturnsFingerprintForCopiedBytes() {
+        runBlocking {
+            val context = RuntimeEnvironment.getApplication()
+            val sourceBytes = ByteArray(24_577) { (it % 251).toByte() }
+            val source = File.createTempFile("recora-source", ".jpg", context.cacheDir)
+            var copiedFile: File? = null
+            try {
+                source.writeBytes(sourceBytes)
+                val stored = FileUtils(context).copyFileToInternalStorageWithFingerprint(
+                    Uri.fromFile(source),
+                    "image"
+                )
 
-        val stored = FileUtils(context).copyFileToInternalStorageWithFingerprint(
-            Uri.fromFile(source),
-            "image"
-        )
-
-        assertNotNull(stored)
-        val copiedFile = File(requireNotNull(stored).uri.path!!)
-        assertArrayEquals(sourceBytes, copiedFile.readBytes())
-        assertEquals(
-            ContentFingerprint.from(ByteArrayInputStream(sourceBytes)),
-            stored.fingerprint
-        )
-        source.delete()
-        copiedFile.delete()
+                val result = requireNotNull(stored)
+                val copied = File(result.uri.path!!)
+                copiedFile = copied
+                assertArrayEquals(sourceBytes, copied.readBytes())
+                assertEquals(
+                    ContentFingerprint.from(ByteArrayInputStream(sourceBytes)),
+                    result.fingerprint
+                )
+            } finally {
+                source.delete()
+                copiedFile?.delete()
+            }
+        }
     }
 }
