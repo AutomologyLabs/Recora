@@ -1,14 +1,14 @@
 # Implementation State
 
-Current phase: 4 - Content identity and ingestion
-Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented
-Current milestone: Implement content identity and resumable media discovery
-Current commit: b8dfdb2 feat: recover interrupted indexing at startup
+Current phase: 5 - Content processing and derived intelligence
+Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented
+Current milestone: Build staged processing pipeline with local-first extraction
+Current commit: ae2e2ed feat: add photo library auto-indexing
 Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Resolver, fingerprint, file-copy, migration, recovery, and photo-indexing tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
 Benchmark status: 30 scenarios and 22 synthetic corpus items defined; JSON/reference validation passed. Lexical, semantic, and hybrid ranking runs await search implementations in Phases 6–8.
-Known issues: Existing origin is `git@github.com:K2K22K2K22/Recora.gi`; do not push without authorization. Upstream wrapper lacked executable mode; Recora wrapper mode is fixed. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
-Deferred work: Full product rebrand; R1 implementation
-Next phase: 4 - Content identity and ingestion
+Known issues: Existing origin is `git@github.com:K2K22K2K22/Recora.gi`; do not push without authorization. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
+Deferred work: Full product rebrand; R2/R3 features; multi-reference history; stale/deleted source state
+Next phase: 5 - Content processing and derived intelligence
 
 ## Phase 4 progress
 
@@ -157,3 +157,39 @@ COMMIT:
 - Phase 3 architecture/persistence design commit; see Git history.
 PHASE GATE: PASS - target boundaries and preservation requirements documented; no database changes made.
 NEXT PHASE: 4 - Content identity and ingestion
+
+## Phase 4 gate
+
+PHASE: 4 - Content identity and ingestion
+OBJECTIVE: Implement stable content identity and a resumable, idempotent discovery pipeline.
+IMPLEMENTED:
+- Streaming SHA-256 fingerprint contract with RED/GREEN tests.
+- Room v17→18 and v18→19 migrations adding source fingerprint, modification time/size, and reference/fingerprint lookup indexes, tested against exported schemas with preserved rows.
+- Identity resolver: exact reference wins and changed hashes reprocess under the same ID; unique fingerprint matches rebind only inaccessible prior references; ambiguity is never auto-merged.
+- App-private image copy computes fingerprints during copy; single-image and screenshot imports persist them.
+- Startup recovery reclaims orphaned PROCESSING rows; startup scan re-enqueues only changed or interrupted sources.
+- Photo auto-indexing behind a separate opt-in setting with permission prompt; screenshot scanning unchanged in behavior.
+REUSED:
+- Inherited Room store, WorkManager scheduling, MediaStore observer pattern, capture flows.
+ADAPTED:
+- Observer dedupe moved from process-local sets to database-backed source metadata; permission/setting changes refresh scanning.
+REPLACED:
+- Deprecated filesystem path lookup removed; per-URI work is unique-named.
+DEFERRED:
+- Multi-reference history, moved-and-modified resolution, stale/deleted source state, multi-image fingerprints, worker cancellation contracts.
+- Emulator/device validation; translated strings for the new photo toggle.
+TESTS:
+- Fingerprint, resolver, file-copy, migration, recovery, and photo-indexing tests pass; full `testDebugUnitTest` and `assembleDebug` pass with JDK 17/SDK 36.
+VALIDATION:
+- TDD RED/GREEN evidence recorded per feature; `git diff --check` clean on Recora-authored changes; no destructive migration; no silent data deletion path introduced.
+KNOWN RISKS:
+- Emulator SIGSEGV on this host blocks device/instrumented verification; core dumps recorded.
+- Full cross-location identity awaits multi-reference model work; existing rows keep null fingerprints until re-indexing exists.
+DOCUMENTATION:
+- `docs/architecture/data-model.md`, ADR-006, `docs/development/IMPLEMENTATION_STATE.md`.
+GIT STATUS:
+- Clean after phase commits; build output ignored.
+COMMIT:
+- `4d71e98` test, `e997694` feat fingerprints, `6d40161` test migration fixture, `38c8b9c` feat fingerprint persistence, `dcfeaa8` test ingestion, `933b4f1` feat fingerprinted copies, `02e8963` test resolver, `51ec337` feat identity reconciliation, `90395cd` test metadata preservation, `42b27c4` feat source metadata, `823b98e` test recovery, `b8dfdb2` feat recovery, `168ff17` test photo setting, `ae2e2ed` feat photo indexing.
+PHASE GATE: PASS - stable identity policy and resumable discovery pipeline implemented and tested; deferred items recorded.
+NEXT PHASE: 5 - Content processing and derived intelligence
