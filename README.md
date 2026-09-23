@@ -8,7 +8,7 @@ This project includes Android implementation derived from third-party MIT-licens
 
 ## Build
 
-The project uses Gradle 8.13 and targets Java 17. Run `./gradlew` from the project root. This workspace currently has only JDK 25 installed; the inherited Kotlin build script compiler cannot parse its `25.0.4.1` version, so a JDK 17 installation is required to validate Android builds here.
+The project uses Gradle 8.13, JDK 17, and Android SDK 36. Run `./gradlew` from the project root after configuring `JAVA_HOME` and `ANDROID_HOME` for those tools.
 
 ## Project status
 
