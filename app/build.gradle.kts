@@ -78,6 +78,7 @@ android {
     }
     sourceSets {
         getByName("test").resources.srcDir("$projectDir/schemas")
+        getByName("test").resources.srcDir(rootProject.file("docs/benchmark"))
     }
 }
 
