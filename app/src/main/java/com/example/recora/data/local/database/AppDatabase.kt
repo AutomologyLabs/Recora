@@ -23,7 +23,7 @@ import com.example.recora.data.local.entity.MemoryCollectionCrossRef
         com.example.recora.data.local.entity.ChatMessageEntity::class
     ], 
     version = 17, 
-    exportSchema = false
+    exportSchema = true
 )
 @TypeConverters(TagListConverter::class, com.example.recora.data.local.converters.ActionListConverter::class, com.example.recora.data.local.converters.IntListConverter::class)
 abstract class AppDatabase : RoomDatabase() {
