@@ -166,7 +166,8 @@ NEXT PHASE: 4 - Content identity and ingestion
 - Gradle daemon memory reduced to 2g after host OOM kills; full unit suite and debug APK assembly pass with the OCR pipeline in the build.
 - Added a token-based lexical search engine over titles, extracted text, and types; it returns normalized scores with matched-field evidence and no network or AI dependency.
 - Lexical benchmark gates pass: zero zero-result scenarios, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives do not dominate Top-3, and all results carry evidence.
-- Remaining: lexical search wiring into app queries, semantic retrieval, hybrid ranking, and evidence plumbing into UI.
+- Gallery search now ranks through the lexical engine over titles, summaries, OCR text, tags, and user text in benchmark order instead of unranked substring filtering.
+- Remaining: semantic retrieval, hybrid ranking, evidence plumbing into UI, and phase gate documentation.
 
 ## Phase 4 gate
 
