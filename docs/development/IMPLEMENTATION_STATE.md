@@ -3,8 +3,8 @@
 Current phase: 4 - Content identity and ingestion
 Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented
 Current milestone: Implement content identity and resumable media discovery
-Current commit: Phase 4 identity and screenshot discovery checkpoint; exact hash recorded by Git HEAD.
-Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Resolver, fingerprint, file-copy, and Room migration tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
+Current commit: 51ec337 feat: reconcile screenshot source identity
+Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Resolver, fingerprint, file-copy, and v17→v18 migration tests pass under Robolectric. v18→v19 source metadata migration test is RED on missing migration. Emulator SIGSEGV prevents device tests.
 Benchmark status: 30 scenarios and 22 synthetic corpus items defined; JSON/reference validation passed. Lexical, semantic, and hybrid ranking runs await search implementations in Phases 6–8.
 Known issues: Existing origin is `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization. Upstream wrapper lacked executable mode; Recora wrapper mode is fixed. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
 Deferred work: Full product rebrand; R1 implementation
@@ -25,6 +25,7 @@ Next phase: 4 - Content identity and ingestion
 - Identity resolver matches exact references first, identifies unique content fingerprints, and returns ambiguity instead of merging multiple matches.
 - Exact-reference changes retain memory ID, replace the local copy, clear stale enrichment, and requeue processing. Unique fingerprint matches can rebind an inaccessible prior URI; if prior source remains accessible, new item is retained as a duplicate.
 - Screenshot observer rescans existing screenshot-named images when permission and auto-index setting are enabled, refreshes after permission/setting changes, and coalesces per-URI work. Removed deprecated filesystem path lookup.
+- v18→v19 migration test RED: compile fails until migration adds source modification time/size metadata while preserving existing fingerprints.
 - Remaining: multi-reference history, stale/deleted source state, full photo-library indexing, multi-image fingerprints, queue recovery/cancellation, and emulator validation.
 
 ## Phase 0 gate

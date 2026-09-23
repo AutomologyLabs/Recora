@@ -24,7 +24,13 @@ class AppDatabaseMigrationTest {
         val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase(TEST_DATABASE_NAME)
         try {
-            createVersion17Database(context)
+            createDatabaseFromSchema(
+                context,
+                version = 17,
+                insertSql = """INSERT INTO memories
+                    (id, userText, originalMediaUri, creationTimestamp, status, isHidden, type)
+                    VALUES (42, 'keep original', 'content://media/images/7', 123456, 'COMPLETED', 0, 'MEMORY')"""
+            )
 
             val roomDatabase = Room.databaseBuilder(
                 context,
@@ -60,18 +66,74 @@ class AppDatabaseMigrationTest {
         }
     }
 
-    private fun createVersion17Database(context: Context) {
-        val schemaResource = "com.example.recora.data.local.database.AppDatabase/17.json"
+    @Test
+    fun migration18To19PreservesFingerprintAndAddsSourceMetadata() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(TEST_DATABASE_NAME)
+        try {
+            createDatabaseFromSchema(
+                context,
+                version = 18,
+                insertSql = """INSERT INTO memories
+                    (id, userText, originalMediaUri, sourceFingerprint, creationTimestamp, status, isHidden, type)
+                    VALUES (43, 'preserve revision', 'content://media/images/8',
+                        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+                        123457, 'COMPLETED', 0, 'MEMORY')"""
+            )
+
+            val roomDatabase = Room.databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                TEST_DATABASE_NAME
+            ).addMigrations(AppDatabase.MIGRATION_18_19).build()
+            try {
+                val database = roomDatabase.openHelper.writableDatabase
+                database.query(
+                    "SELECT userText, originalMediaUri, sourceFingerprint, sourceModifiedAt, sourceSizeBytes " +
+                        "FROM memories WHERE id = 43"
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("preserve revision", cursor.getString(0))
+                    assertEquals("content://media/images/8", cursor.getString(1))
+                    assertEquals(
+                        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+                        cursor.getString(2)
+                    )
+                    assertTrue(cursor.isNull(3))
+                    assertTrue(cursor.isNull(4))
+                }
+                database.query("PRAGMA index_list(memories)").use { cursor ->
+                    var hasSourceReferenceIndex = false
+                    while (cursor.moveToNext()) {
+                        if (cursor.getString(cursor.getColumnIndexOrThrow("name")) ==
+                            "index_memories_originalMediaUri"
+                        ) {
+                            hasSourceReferenceIndex = true
+                        }
+                    }
+                    assertTrue(hasSourceReferenceIndex)
+                }
+            } finally {
+                roomDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
+    private fun createDatabaseFromSchema(context: Context, version: Int, insertSql: String) {
+        val schemaResource =
+            "com.example.recora.data.local.database.AppDatabase/$version.json"
         val schemaText = javaClass.classLoader?.getResourceAsStream(schemaResource)?.use {
             it.bufferedReader().readText()
         }
-        assertNotNull("Missing exported Room v17 schema resource", schemaText)
+        assertNotNull("Missing exported Room v$version schema resource", schemaText)
         val databaseSchema = JSONObject(schemaText!!).getJSONObject("database")
         val entities = databaseSchema.getJSONArray("entities")
         val helper = FrameworkSQLiteOpenHelperFactory().create(
             SupportSQLiteOpenHelper.Configuration.builder(context)
                 .name(TEST_DATABASE_NAME)
-                .callback(object : SupportSQLiteOpenHelper.Callback(17) {
+                .callback(object : SupportSQLiteOpenHelper.Callback(version) {
                     override fun onCreate(database: SupportSQLiteDatabase) {
                         for (index in 0 until entities.length()) {
                             val entity = entities.getJSONObject(index)
@@ -103,11 +165,7 @@ class AppDatabaseMigrationTest {
         )
         try {
             helper.writableDatabase.use { database ->
-                database.execSQL(
-                    """INSERT INTO memories
-                        (id, userText, originalMediaUri, creationTimestamp, status, isHidden, type)
-                        VALUES (42, 'keep original', 'content://media/images/7', 123456, 'COMPLETED', 0, 'MEMORY')"""
-                )
+                database.execSQL(insertSql)
             }
         } finally {
             helper.close()
