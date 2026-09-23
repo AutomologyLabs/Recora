@@ -1,6 +1,6 @@
 # R1 logical data model
 
-This is a product target model, not a description of the inherited Room schema and not a committed SQL/Room schema. It refines `domain-contracts.md`; identity algorithm, file strategy, index implementation, and column layout remain to be selected with tests.
+This is a product target model, not a description of the inherited Room schema or a complete Room schema. It refines `domain-contracts.md`; stable item-ID policy, reference multiplicity, file strategy, index implementation, and most column layout remain to be selected with tests.
 
 ## Logical records
 
@@ -18,7 +18,7 @@ Search query/result/evidence and provider configuration are domain/application c
 
 ## Identity and references
 
-An item must remain the same logical item when file name or location changes, and must distinguish content changes, removals, and duplicate bytes. The current exact `originalMediaUri` lookup does not establish these properties. Phase 4 must compare persisted opaque ID plus source identity, content fingerprint, platform metadata, permission behavior, and duplicate policy before selecting an algorithm. Hashing large files has I/O and battery cost; URI-only identity may change on move; filename/time/size may collide. Record identity and deduplication decision in an ADR with representative MediaStore cases.
+An item must remain the same logical item when file name or location changes, and must distinguish content changes, removals, and duplicate bytes. The existing auto-increment Room ID remains item identity for now; `sourceFingerprint` is a version-18 nullable SHA-256 of source bytes, not the item ID. Exact `originalMediaUri` lookup still does not establish identity across moves, and duplicate merging is not implemented. Full hashing has I/O and battery cost; URI-only identity may change on move; filename/time/size may collide. Phase 4 must test the resolver and deduplication policy against representative MediaStore cases before claiming reliable cross-location identity.
 
 Original reference and app-owned cache are separate. Recora deletion first removes its derived/index records and app-owned copies; deleting an external original requires separate explicit user intent and platform permission. Missing or revoked references transition to stale/unavailable state without deleting derived data silently.
 
@@ -29,7 +29,8 @@ Candidate state vocabulary from product requirements: `DISCOVERED`, `QUEUED`, `P
 ## Migration and preservation
 
 - Inherited schema is Room v17 in database `recora_db`; its entities and migrations are recorded in `docs/audit/RECORA_AUDIT.md`.
-- No migration or existing-schema rewrite occurs in Phase 3.
+- Phase 4 adds nullable `memories.sourceFingerprint` and a non-unique lookup index in Room v18. Existing rows keep source records and receive null fingerprints; they require resumable re-indexing before hash-based comparisons.
+- No destructive migration or whole-model rewrite has occurred.
 - Before the first migration, export and commit Room schema snapshots for current and target versions, create versioned database fixtures from each supported origin, and assert all records, source references, and cross-links survive.
 - Current chain starts at 8→9 and therefore does not document upgrades from database versions 1–7. Product support for these versions is unresolved and must be decided before claiming legacy migration coverage.
 - Verify application ID and private-data transfer requirements independently from Room migration. Never assume a fresh Recora package can read Recora's app-private database.

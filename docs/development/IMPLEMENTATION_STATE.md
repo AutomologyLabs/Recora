@@ -3,8 +3,8 @@
 Current phase: 4 - Content identity and ingestion
 Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented
 Current milestone: Implement content identity and resumable media discovery
-Current commit: Phase 4 Room migration test checkpoint; exact hash recorded by Git HEAD.
-Test status: `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Fingerprint tests pass. Room migration test has intentional RED compile failure because `MIGRATION_17_18` is not implemented. Emulator SIGSEGV prevents device tests.
+Current commit: Phase 4 fingerprint persistence checkpoint; exact hash recorded by Git HEAD.
+Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Room migration and fingerprint tests pass under Robolectric. Emulator SIGSEGV prevents device/instrumented tests.
 Benchmark status: 30 scenarios and 22 synthetic corpus items defined; JSON/reference validation passed. Lexical, semantic, and hybrid ranking runs await search implementations in Phases 6–8.
 Known issues: Existing origin is `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization. Upstream wrapper lacked executable mode; Recora wrapper mode is fixed. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
 Deferred work: Full product rebrand; R1 implementation
@@ -16,8 +16,11 @@ Next phase: 4 - Content identity and ingestion
 - RED: targeted test compile failed because `ContentFingerprint` was absent.
 - GREEN: targeted `testDebugUnitTest --tests com.example.recora.domain.identity.ContentFingerprintTest` passed after implementation.
 - Fingerprint is a content revision marker, not the stable item ID. Database-backed identity mapping and ingestion remain unimplemented pending migration/fixture tests.
-- Enabled Room schema export and recorded inherited schema v17; added Room testing/Robolectric support and a migration-preservation test.
-- Migration test RED: compile fails because `MIGRATION_17_18` is not implemented. Emulator attempts with 37.1.11 and 37.3.1 crash in SwiftShader regardless of GPU/acceleration flags.
+- Enabled Room schema export and recorded inherited v17 and target v18 schemas.
+- Added Room v17→18 migration that stores nullable SHA-256 source fingerprint plus a lookup index; existing rows remain with null fingerprint.
+- Added a Robolectric migration fixture that builds v17 from exported schema and verifies preserved source data, null backfill, and index creation. Targeted migration test and full unit suite passed.
+- Emulator attempts with 37.1.11 and 37.3.1 crash in SwiftShader regardless of GPU/acceleration flags; local migration tests avoid that host blocker.
+- Ingestion does not yet write fingerprints; content hashing and reference reconciliation remain in progress.
 
 ## Phase 0 gate
 

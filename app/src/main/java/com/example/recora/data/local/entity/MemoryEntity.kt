@@ -1,9 +1,10 @@
 package com.example.recora.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "memories")
+@Entity(tableName = "memories", indices = [Index(value = ["sourceFingerprint"])])
 data class MemoryEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Int = 0,
@@ -14,6 +15,7 @@ data class MemoryEntity(
     val imageUris: List<String>? = null, // Stores all image URIs
     val audioFilePath: String?, // Stores the local file path of the recording
     val originalMediaUri: String? = null, // Stores the original MediaStore URI for sync deletion
+    val sourceFingerprint: String? = null,
     
     // Bookmark Data
     val bookmarkUrl: String? = null,
