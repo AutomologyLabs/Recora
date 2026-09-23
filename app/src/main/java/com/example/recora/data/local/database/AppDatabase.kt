@@ -22,7 +22,7 @@ import com.example.recora.data.local.entity.MemoryCollectionCrossRef
         com.example.recora.data.local.entity.ChatEntity::class,
         com.example.recora.data.local.entity.ChatMessageEntity::class
     ], 
-    version = 17, 
+    version = 18,
     exportSchema = true
 )
 @TypeConverters(TagListConverter::class, com.example.recora.data.local.converters.ActionListConverter::class, com.example.recora.data.local.converters.IntListConverter::class)
@@ -33,6 +33,16 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun chatDao(): com.example.recora.data.local.dao.ChatDao
 
     companion object {
+        val MIGRATION_17_18 = object : androidx.room.migration.Migration(17, 18) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE memories ADD COLUMN sourceFingerprint TEXT")
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_memories_sourceFingerprint` " +
+                        "ON `memories` (`sourceFingerprint`)"
+                )
+            }
+        }
+
         val MIGRATION_14_15 = object : androidx.room.migration.Migration(14, 15) {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
                 // Add imageUris column
