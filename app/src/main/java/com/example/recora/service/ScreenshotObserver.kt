@@ -101,28 +101,35 @@ class ScreenshotObserver @Inject constructor(
         if (!isStarted) return
         if (uri == null) {
             scope.launch {
-                if (settingsRepository.autoIndexScreenshotsFlow.first()) scanExistingScreenshots()
+                scanIfIndexingEnabled()
             }
             return
         }
 
         scope.launch {
-            if (!settingsRepository.autoIndexScreenshotsFlow.first()) return@launch
-            if (!isPendingOrTrashed(uri) && isScreenshot(uri)) {
-                enqueueScreenshot(uri, showToast = true)
+            val isScreenshot = !isPendingOrTrashed(uri) && isScreenshot(uri)
+            val enabled = if (isScreenshot) {
+                settingsRepository.autoIndexScreenshotsFlow.first()
+            } else {
+                settingsRepository.autoIndexPhotosFlow.first()
+            }
+            if (enabled) {
+                enqueueScreenshot(uri, showToast = isScreenshot)
             }
         }
     }
 
     private suspend fun scanIfIndexingEnabled() {
-        val enabled = settingsRepository.autoIndexScreenshotsFlow.first()
-        val shouldScan = enabled && lastAutoIndexSetting != true
-        lastAutoIndexSetting = enabled
+        val screenshotsEnabled = settingsRepository.autoIndexScreenshotsFlow.first()
+        val photosEnabled = settingsRepository.autoIndexPhotosFlow.first()
+        val shouldScan = (screenshotsEnabled || photosEnabled) &&
+            lastAutoIndexSetting != true
+        lastAutoIndexSetting = screenshotsEnabled || photosEnabled
         if (!shouldScan) return
-        scanExistingScreenshots()
+        scanExistingImages(screenshotsEnabled, photosEnabled)
     }
 
-    private suspend fun scanExistingScreenshots() {
+    private suspend fun scanExistingImages(screenshotsEnabled: Boolean, photosEnabled: Boolean) {
         val projection = arrayOf(
             MediaStore.Images.Media._ID,
             MediaStore.Images.Media.DISPLAY_NAME,
@@ -154,18 +161,19 @@ class ScreenshotObserver @Inject constructor(
             val sizeIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.SIZE)
             while (cursor.moveToNext()) {
                 val name = cursor.getString(nameIndex).orEmpty()
-                if (isScreenshotName(name)) {
-                    val imageUri = ContentUris.withAppendedId(
-                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                        cursor.getLong(idIndex)
-                    )
-                    val existing = indexedBySource[imageUri.toString()]
-                    val sourceChanged = existing == null ||
-                        existing.sourceModifiedAt != cursor.getLong(modifiedIndex) ||
-                        existing.sourceSizeBytes != cursor.getLong(sizeIndex)
-                    val interrupted = existing?.status == "PENDING" || existing?.status == "PROCESSING"
-                    if (sourceChanged || interrupted) enqueueScreenshot(imageUri, showToast = false)
-                }
+                val isScreenshot = isScreenshotName(name)
+                val enabled = if (isScreenshot) screenshotsEnabled else photosEnabled
+                if (!enabled) continue
+                val imageUri = ContentUris.withAppendedId(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    cursor.getLong(idIndex)
+                )
+                val existing = indexedBySource[imageUri.toString()]
+                val sourceChanged = existing == null ||
+                    existing.sourceModifiedAt != cursor.getLong(modifiedIndex) ||
+                    existing.sourceSizeBytes != cursor.getLong(sizeIndex)
+                val interrupted = existing?.status == "PENDING" || existing?.status == "PROCESSING"
+                if (sourceChanged || interrupted) enqueueScreenshot(imageUri, showToast = false)
             }
         }
     }

@@ -133,6 +133,8 @@
     <string name="settings_card_features_description">Manage app features and capabilities</string>
     <string name="settings_toggle_auto_index_title">Auto-index Screenshots</string>
     <string name="settings_toggle_auto_index_description">Automatically process new screenshots with AI</string>
+    <string name="settings_toggle_auto_index_photos_title">Auto-index Photos</string>
+    <string name="settings_toggle_auto_index_photos_description">Automatically save and index photos from your library</string>
     <string name="settings_toggle_highlight_title">Show Highlighted Memory</string>
     <string name="settings_toggle_highlight_description">Showcase a random memory at the top</string>
     <string name="settings_toggle_task_manager_title">Task Manager</string>

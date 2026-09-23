@@ -3,8 +3,8 @@
 Current phase: 4 - Content identity and ingestion
 Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented
 Current milestone: Implement content identity and resumable media discovery
-Current commit: 42b27c4 feat: track source metadata for resumable indexing
-Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Resolver, fingerprint, file-copy, migration, and recovery tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
+Current commit: b8dfdb2 feat: recover interrupted indexing at startup
+Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Resolver, fingerprint, file-copy, migration, recovery, and photo-indexing tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
 Benchmark status: 30 scenarios and 22 synthetic corpus items defined; JSON/reference validation passed. Lexical, semantic, and hybrid ranking runs await search implementations in Phases 6–8.
 Known issues: Existing origin is `git@github.com:K2K22K2K22/Recora.gi`; do not push without authorization. Upstream wrapper lacked executable mode; Recora wrapper mode is fixed. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
 Deferred work: Full product rebrand; R1 implementation
@@ -30,7 +30,8 @@ Next phase: 4 - Content identity and ingestion
 - Ingestion records source modification time/size for new saves and refreshes them on unchanged re-ingest without discarding existing analysis.
 - v18→v19 migration test updated to run 17→19 through both migrations; targeted test and full unit suite passed.
 - Recovery test followed RED/GREEN: a DAO reclaim returns only PROCESSING rows to PENDING. App startup reclaims orphaned rows before scheduling workers, so a killed process resumes instead of leaving stuck rows.
-- Remaining: multi-reference history, stale/deleted source state, full photo-library indexing, multi-image fingerprints, worker cancellation contracts, and emulator validation.
+- Photo indexing setting followed RED/GREEN; keystore access in settings is deferred to first API-key use so preference flows work without AndroidKeyStore. Observer scans non-screenshot photos when the photo setting is enabled, and settings expose a separate photo toggle. Translated strings fall back to the new default English entries.
+- Remaining: multi-reference history, stale/deleted source state, multi-image fingerprints, worker cancellation contracts, and emulator validation.
 
 ## Phase 0 gate
 

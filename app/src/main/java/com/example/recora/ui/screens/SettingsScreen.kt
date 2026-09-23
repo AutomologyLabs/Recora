@@ -48,6 +48,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val autoIndexScreenshots by viewModel.autoIndexScreenshots.collectAsState()
+    val autoIndexPhotos by viewModel.autoIndexPhotos.collectAsState()
     val apiKey by viewModel.apiKey.collectAsState()
     val apiKeyUiState by viewModel.apiKeyUiState.collectAsState()
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
@@ -64,6 +65,7 @@ fun SettingsScreen(
     
     var showAboutScreen by remember { mutableStateOf(false) }
     var showUpdateLogSheet by remember { mutableStateOf(false) }
+    var pendingFeature by remember { mutableStateOf<String?>(null) }
     
     // Performance: Only collect these when AboutScreen is shown
     val lastSeenVersion by if (showAboutScreen) viewModel.lastSeenVersion.collectAsState() else remember { mutableStateOf<String?>(null) }
@@ -83,11 +85,13 @@ fun SettingsScreen(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
         val allGranted = permissions.entries.all { it.value }
+        val requestingPhotos = pendingFeature == "photos"
         if (allGranted) {
-            viewModel.setAutoIndexScreenshots(true)
+            if (requestingPhotos) viewModel.setAutoIndexPhotos(true) else viewModel.setAutoIndexScreenshots(true)
         } else {
-            viewModel.setAutoIndexScreenshots(false)
+            if (requestingPhotos) viewModel.setAutoIndexPhotos(false) else viewModel.setAutoIndexScreenshots(false)
         }
+        pendingFeature = null
     }
 
     // Check permission on entry if feature is enabled
@@ -455,9 +459,28 @@ fun SettingsScreen(
                         checked = autoIndexScreenshots,
                         onCheckedChange = { isChecked ->
                             if (isChecked) {
+                                pendingFeature = "screenshots"
                                 permissionLauncher.launch(permissionsToRequest.toTypedArray())
                             } else {
                                 viewModel.setAutoIndexScreenshots(false)
+                            }
+                        }
+                    )
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                    // Photo Library Auto-indexing
+                    SettingToggleItem(
+                        icon = Icons.Default.PhotoLibrary,
+                        title = stringResource(R.string.settings_toggle_auto_index_photos_title),
+                        description = stringResource(R.string.settings_toggle_auto_index_photos_description),
+                        checked = autoIndexPhotos,
+                        onCheckedChange = { isChecked ->
+                            if (isChecked) {
+                                pendingFeature = "photos"
+                                permissionLauncher.launch(permissionsToRequest.toTypedArray())
+                            } else {
+                                viewModel.setAutoIndexPhotos(false)
                             }
                         }
                     )

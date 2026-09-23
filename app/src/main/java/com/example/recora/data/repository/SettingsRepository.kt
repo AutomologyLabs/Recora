@@ -25,18 +25,23 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
 
-    private val masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
-    private val encryptedPrefs = EncryptedSharedPreferences.create(
-        "secure_settings",
-        masterKeyAlias,
-        context,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    // Keystore access is deferred to the first API-key read/write so app start
+    // and preference-only flows do not require AndroidKeyStore.
+    private val masterKeyAlias: String by lazy { MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC) }
+    private val encryptedPrefs: android.content.SharedPreferences by lazy {
+        EncryptedSharedPreferences.create(
+            "secure_settings",
+            masterKeyAlias,
+            context,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+    }
 
     private object PreferencesKeys {
         val API_KEY_PLAINTEXT = stringPreferencesKey("api_key") // Old key for migration
         val AUTO_INDEX_SCREENSHOTS = booleanPreferencesKey("auto_index_screenshots")
+        val AUTO_INDEX_PHOTOS = booleanPreferencesKey("auto_index_photos")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val NOTIFICATION_FILTER = stringPreferencesKey("notification_filter") // "ALL", "EVENTS", "TODOS"
         val SHOW_IN_SHARE_SHEET = booleanPreferencesKey("show_in_share_sheet")
@@ -168,6 +173,17 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setAutoIndexScreenshots(enabled: Boolean) {
         context.dataStore.edit { settings ->
             settings[PreferencesKeys.AUTO_INDEX_SCREENSHOTS] = enabled
+        }
+    }
+
+    val autoIndexPhotosFlow: Flow<Boolean> = context.dataStore.data
+        .map { preferences ->
+            preferences[PreferencesKeys.AUTO_INDEX_PHOTOS] ?: false
+        }
+
+    suspend fun setAutoIndexPhotos(enabled: Boolean) {
+        context.dataStore.edit { settings ->
+            settings[PreferencesKeys.AUTO_INDEX_PHOTOS] = enabled
         }
     }
 
