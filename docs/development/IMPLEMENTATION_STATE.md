@@ -1,14 +1,14 @@
 # Implementation State
 
-Current phase: 3 - Recora architecture and persistence foundation
-Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined
-Current milestone: Establish domain/data boundaries and migration-safe persistence design
-Current commit: b8ae180 docs: define R1 retrieval contracts and benchmark
+Current phase: 4 - Content identity and ingestion
+Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented
+Current milestone: Implement content identity and resumable media discovery
+Current commit: c4bae3b docs: establish architecture and persistence boundaries
 Test status: `./gradlew testDebugUnitTest` and `./gradlew assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. No device/emulator runtime tests have run. Upstream emits existing oversized-string/deprecation/native-strip warnings.
 Benchmark status: 30 scenarios and 22 synthetic corpus items defined; JSON/reference validation passed. Lexical, semantic, and hybrid ranking runs await search implementations in Phases 6–8.
 Known issues: Existing origin is `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization. Upstream wrapper lacked executable mode; Recora wrapper mode is fixed. App namespace and visible identity remain inherited pending the rebrand phase. Device/emulator unavailable for runtime verification.
 Deferred work: Full product rebrand; R1 implementation
-Next phase: 3 - Recora architecture and persistence foundation
+Next phase: 4 - Content identity and ingestion
 
 ## Phase 0 gate
 
