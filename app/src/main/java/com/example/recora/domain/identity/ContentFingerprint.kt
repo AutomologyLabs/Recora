@@ -8,6 +8,14 @@ value class ContentFingerprint private constructor(val sha256: String) {
     companion object {
         private const val BUFFER_SIZE = 16 * 1024
         private const val HEX = "0123456789abcdef"
+        private const val SHA_256_HEX_LENGTH = 64
+
+        fun fromHex(value: String): ContentFingerprint {
+            require(value.length == SHA_256_HEX_LENGTH && value.all { it in HEX }) {
+                "Fingerprint must be a 64-character lowercase SHA-256 value"
+            }
+            return ContentFingerprint(value)
+        }
 
         fun from(input: InputStream): ContentFingerprint {
             val digest = MessageDigest.getInstance("SHA-256")

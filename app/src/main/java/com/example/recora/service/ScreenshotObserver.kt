@@ -1,8 +1,8 @@
 package com.example.recora.service
 
 import android.Manifest
-import android.content.ContentResolver
 import android.content.Context
+import android.content.ContentUris
 import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
@@ -13,6 +13,7 @@ import android.provider.MediaStore
 import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.work.Data
+import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.recora.data.repository.SettingsRepository
@@ -23,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,8 +33,7 @@ private const val TAG = "ScreenshotObserver"
 @Singleton
 class ScreenshotObserver @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val settingsRepository: SettingsRepository,
-    private val memoryDao: com.example.recora.data.local.dao.MemoryDao
+    private val settingsRepository: SettingsRepository
 ) : ContentObserver(Handler(Looper.getMainLooper())) {
 
     private val workManager by lazy { WorkManager.getInstance(context) }
@@ -40,123 +41,144 @@ class ScreenshotObserver @Inject constructor(
     private val job = SupervisorJob()
     private val scope = CoroutineScope(Dispatchers.IO + job)
     private var isStarted = false
+    private var registeredPermission: Boolean? = null
+    private var lastAutoIndexSetting: Boolean? = null
 
     init {
         Log.d(TAG, "ScreenshotObserver instance created: ${System.identityHashCode(this)}")
     }
 
     fun start() {
-        if (isStarted) {
-            Log.w(TAG, "ScreenshotObserver.start() called when already started")
+        val hasPermission = hasImagePermission()
+        if (registeredPermission == hasPermission) {
+            if (hasPermission && !isStarted) registerObserver()
             return
         }
 
-        val hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
-        } else {
-            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+        if (isStarted) {
+            context.contentResolver.unregisterContentObserver(this)
+            isStarted = false
         }
+        lastAutoIndexSetting = null
+        registeredPermission = hasPermission
+        if (!hasPermission) return
 
-        val contentResolver: ContentResolver = context.contentResolver
-        if (hasPermission) {
-            contentResolver.registerContentObserver(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                true,
-                this
-            )
-            Log.d(TAG, "ScreenshotObserver started with full permissions")
-        } else {
-            // Fallback: Limited observer (may miss some screenshots)
-            contentResolver.registerContentObserver(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                false, // Not recursive
-                this
-            )
-            Log.d(TAG, "ScreenshotObserver started in limited mode (no permission)")
+        registerObserver()
+        scope.launch { scanIfIndexingEnabled() }
+    }
+
+    fun refresh() {
+        if (registeredPermission != hasImagePermission()) {
+            start()
+            return
         }
+        if (isStarted) scope.launch { scanIfIndexingEnabled() }
+    }
+
+    private fun registerObserver() {
+        context.contentResolver.registerContentObserver(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            true,
+            this
+        )
         isStarted = true
     }
 
     fun stop() {
-        if (!isStarted) return
-        context.contentResolver.unregisterContentObserver(this)
-        // Don't cancel scope as this singleton might be restarted? 
-        // Actually usage in Application.onCreate implies it lives forever.
-        // job.cancel() 
+        if (isStarted) context.contentResolver.unregisterContentObserver(this)
         isStarted = false
+        registeredPermission = null
+        lastAutoIndexSetting = null
         Log.d(TAG, "ScreenshotObserver stopped")
     }
 
-    private val recentlyProcessedUris = mutableSetOf<Uri>()
-    private val recentlyProcessedPaths = mutableSetOf<String>()
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onChange(selfChange: Boolean, uri: Uri?) {
         super.onChange(selfChange, uri)
-        Log.d(TAG, "onChange triggered - isStarted: $isStarted, uri: $uri")
-        uri?.let {
-            if (recentlyProcessedUris.contains(it)) {
-                Log.d(TAG, "Ignoring already processed URI: $it")
-                return
+        if (!isStarted) return
+        if (uri == null) {
+            scope.launch { scanIfIndexingEnabled() }
+            return
+        }
+
+        scope.launch {
+            if (!settingsRepository.autoIndexScreenshotsFlow.first()) return@launch
+            if (!isPendingOrTrashed(uri) && isScreenshot(uri)) {
+                enqueueScreenshot(uri, showToast = true)
             }
-            
-            scope.launch {
-                if (settingsRepository.autoIndexScreenshotsFlow.first()) {
-                    Log.d(TAG, "New media detected: $it")
+        }
+    }
 
-                    // Check if memory already exists for this original URI
-                    if (memoryDao.getMemoryByOriginalUri(it.toString()) != null) {
-                        Log.d(TAG, "Memory already exists for URI: $it. Skipping.")
-                        return@launch
-                    }
+    private suspend fun scanIfIndexingEnabled() {
+        val enabled = settingsRepository.autoIndexScreenshotsFlow.first()
+        val shouldScan = enabled && lastAutoIndexSetting != true
+        lastAutoIndexSetting = enabled
+        if (!shouldScan) return
 
-                    // Check if file is pending or trashed (Android 10+)
-                    if (isPendingOrTrashed(it)) {
-                        Log.d(TAG, "Ignoring pending or trashed file: $it")
-                        return@launch
-                    }
+        val projection = arrayOf(
+            MediaStore.Images.Media._ID,
+            MediaStore.Images.Media.DISPLAY_NAME
+        )
+        val selection = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                "${MediaStore.MediaColumns.IS_PENDING} = 0 AND ${MediaStore.MediaColumns.IS_TRASHED} = 0"
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
+                "${MediaStore.MediaColumns.IS_PENDING} = 0"
+            else -> null
+        }
 
-                    // Check file path for deduplication
-                    val filePath = getFilePathFromUri(it)
-                    if (filePath != null && recentlyProcessedPaths.contains(filePath)) {
-                        Log.d(TAG, "Ignoring already processed file path: $filePath")
-                        return@launch
-                    }
-
-                    if (isScreenshot(it)) {
-                        recentlyProcessedUris.add(it)
-                        
-                        if (filePath != null) {
-                            recentlyProcessedPaths.add(filePath)
-                            handler.postDelayed({ recentlyProcessedPaths.remove(filePath) }, 10000) // 10-second cooldown for path
-                        }
-                        
-                        handler.postDelayed({ recentlyProcessedUris.remove(it) }, 5000) // 5-second cooldown for URI
-
-                        Log.d(TAG, "New screenshot detected: $it, enqueuing for processing.")
-                        val inputData = Data.Builder()
-                            .putString(MemoryProcessingWorker.KEY_IMAGE_URI, it.toString())
-                            .build()
-
-
-                        val workRequest = OneTimeWorkRequestBuilder<MemoryProcessingWorker>()
-                            .setInputData(inputData)
-                            .setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-                            .build()
-                        workManager.enqueue(workRequest)
-                        
-                        // Show Toast feedback
-                        handler.post {
-                            android.widget.Toast.makeText(
-                                context,
-                                "Screenshot saved to Recora!",
-                                android.widget.Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    }
+        context.contentResolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            projection,
+            selection,
+            null,
+            null
+        )?.use { cursor ->
+            val idIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+            val nameIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+            while (cursor.moveToNext()) {
+                val name = cursor.getString(nameIndex).orEmpty()
+                if (isScreenshotName(name)) {
+                    val imageUri = ContentUris.withAppendedId(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        cursor.getLong(idIndex)
+                    )
+                    enqueueScreenshot(imageUri, showToast = false)
                 }
             }
         }
+    }
+
+    private fun enqueueScreenshot(uri: Uri, showToast: Boolean) {
+        val inputData = Data.Builder()
+            .putString(MemoryProcessingWorker.KEY_IMAGE_URI, uri.toString())
+            .build()
+        val workRequest = OneTimeWorkRequestBuilder<MemoryProcessingWorker>()
+            .setInputData(inputData)
+            .setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .build()
+        val workName = "screenshot-${UUID.nameUUIDFromBytes(uri.toString().toByteArray())}"
+        workManager.enqueueUniqueWork(workName, ExistingWorkPolicy.KEEP, workRequest)
+
+        if (showToast) {
+            handler.post {
+                android.widget.Toast.makeText(
+                    context,
+                    "Screenshot saved to Recora!",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private fun hasImagePermission(): Boolean {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_IMAGES
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+        return ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun isPendingOrTrashed(uri: Uri): Boolean {
@@ -184,20 +206,6 @@ class ScreenshotObserver @Inject constructor(
         return false
     }
 
-    private fun getFilePathFromUri(uri: Uri): String? {
-        val projection = arrayOf(MediaStore.Images.Media.DATA)
-        return try {
-            context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATA))
-                } else null
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error getting file path from URI", e)
-            null
-        }
-    }
-
     private fun isScreenshot(uri: Uri): Boolean {
         Log.d(TAG, "isScreenshot checking URI: $uri")
         val projection = arrayOf(MediaStore.Images.Media.DISPLAY_NAME)
@@ -206,7 +214,7 @@ class ScreenshotObserver @Inject constructor(
                 if (cursor.moveToFirst()) {
                     val displayName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME))
                     Log.d(TAG, "Checking file: $displayName")
-                    val isScreen = displayName.contains("screenshot", ignoreCase = true) && !displayName.contains("thumbnail", ignoreCase = true)
+                    val isScreen = isScreenshotName(displayName)
                     Log.d(TAG, "Is screenshot? $isScreen")
                     return isScreen
                 } else {
@@ -220,4 +228,8 @@ class ScreenshotObserver @Inject constructor(
         }
         return false
     }
+
+    private fun isScreenshotName(displayName: String): Boolean =
+        displayName.contains("screenshot", ignoreCase = true) &&
+            !displayName.contains("thumbnail", ignoreCase = true)
 }

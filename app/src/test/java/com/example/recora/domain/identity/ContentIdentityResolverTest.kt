@@ -69,6 +69,23 @@ class ContentIdentityResolverTest {
     }
 
     @Test
+    fun ambiguousSourceReferencesAreNotPickedArbitrarily() {
+        val fingerprint = fingerprint("image")
+        val existing = listOf(
+            TrackedContent(12, "content://images/shared", fingerprint),
+            TrackedContent(19, "content://images/shared", fingerprint)
+        )
+
+        val resolution = ContentIdentityResolver.resolve(
+            "content://images/shared",
+            fingerprint,
+            existing
+        )
+
+        assertEquals(ContentIdentityResolution.AmbiguousReference(listOf(12, 19)), resolution)
+    }
+
+    @Test
     fun unknownSourceAndFingerprintCreateNewItem() {
         val existing = listOf(TrackedContent(12, "content://images/12", fingerprint("image-a")))
 

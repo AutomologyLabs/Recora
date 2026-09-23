@@ -12,6 +12,10 @@ import com.example.recora.service.MemoryProcessingWorker
 import com.example.recora.utils.FileUtils
 import com.example.recora.data.repository.SettingsRepository
 import com.example.recora.ui.widget.WidgetRefreshManager
+import com.example.recora.domain.identity.ContentFingerprint
+import com.example.recora.domain.identity.ContentIdentityResolution
+import com.example.recora.domain.identity.ContentIdentityResolver
+import com.example.recora.domain.identity.TrackedContent
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
@@ -427,12 +431,53 @@ class MemoryRepository @Inject constructor(
             return
         }
 
+        val fingerprint = storedFile.fingerprint
+        val sourceUri = uri.toString()
+        val sourceMatches = memoryDao.getMemoriesByOriginalUri(sourceUri)
+        val fingerprintMatches = memoryDao.getMemoriesBySourceFingerprint(fingerprint.sha256)
+        val trackedContent = (sourceMatches + fingerprintMatches)
+            .distinctBy { it.id }
+            .map { memory ->
+                TrackedContent(
+                    itemId = memory.id,
+                    sourceReference = memory.originalMediaUri,
+                    fingerprint = memory.sourceFingerprint?.let {
+                        runCatching { ContentFingerprint.fromHex(it) }.getOrNull()
+                    }
+                )
+            }
+
+        when (val identity = ContentIdentityResolver.resolve(sourceUri, fingerprint, trackedContent)) {
+            is ContentIdentityResolution.ExistingReference -> {
+                val existing = sourceMatches.singleOrNull { it.id == identity.itemId }
+                if (existing != null && !identity.contentChanged) {
+                    fileUtils.deleteFile(storedFile.uri)
+                    return
+                }
+                if (existing != null) {
+                    updateMemoryFromChangedSource(existing, storedFile.uri, fingerprint.sha256)
+                    return
+                }
+            }
+            is ContentIdentityResolution.ExistingFingerprint -> {
+                val existing = fingerprintMatches.singleOrNull { it.id == identity.itemId }
+                if (existing != null && !isSourceReferenceAvailable(existing.originalMediaUri)) {
+                    memoryDao.updateMemory(existing.copy(originalMediaUri = sourceUri))
+                    fileUtils.deleteFile(storedFile.uri)
+                    return
+                }
+            }
+            is ContentIdentityResolution.AmbiguousFingerprint,
+            is ContentIdentityResolution.AmbiguousReference,
+            ContentIdentityResolution.NewContent -> Unit
+        }
+
         val memoryEntity = MemoryEntity(
             userText = null,
             imageUri = storedFile.uri.toString(),
             audioFilePath = null,
-            originalMediaUri = uri.toString(), // Store the original URI
-            sourceFingerprint = storedFile.fingerprint.sha256,
+            originalMediaUri = sourceUri,
+            sourceFingerprint = fingerprint.sha256,
             aiTitle = "New Screenshot", // Placeholder title
             aiSummary = null,
             aiTags = null,
@@ -445,6 +490,46 @@ class MemoryRepository @Inject constructor(
         memoryDao.insertMemory(memoryEntity)
         Log.d(TAG, "Inserted new pending memory from URI: $uri")
         enqueueMemoryProcessing()
+    }
+
+    private suspend fun updateMemoryFromChangedSource(
+        existing: MemoryEntity,
+        updatedImageUri: Uri,
+        fingerprint: String
+    ) {
+        val oldImageUri = existing.imageUri
+        memoryDao.updateMemory(
+            existing.copy(
+                imageUri = updatedImageUri.toString(),
+                imageUris = listOf(updatedImageUri.toString()),
+                sourceFingerprint = fingerprint,
+                aiTitle = null,
+                aiSummary = null,
+                aiTags = null,
+                aiImageAnalysis = null,
+                aiAudioTranscription = null,
+                aiActions = null,
+                status = "PENDING"
+            )
+        )
+        oldImageUri?.let { oldUri ->
+            Uri.parse(oldUri).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
+        }
+        enqueueMemoryProcessing()
+    }
+
+    private fun isSourceReferenceAvailable(sourceReference: String?): Boolean {
+        if (sourceReference.isNullOrBlank()) return false
+        val sourceUri = Uri.parse(sourceReference)
+        return try {
+            when (sourceUri.scheme) {
+                "content" -> context.contentResolver.openInputStream(sourceUri)?.use { true } ?: false
+                "file" -> sourceUri.path?.let { java.io.File(it).exists() } ?: false
+                else -> false
+            }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     suspend fun reprocessMemory(memoryId: Int) {

@@ -12,14 +12,14 @@ The inherited model identifies memories with auto-incrementing database IDs and 
 
 ## Decision
 
-Recora's persistent content-item identity is independent of a mutable source locator. Track references and source revisions separately; select the identity/deduplication algorithm only after platform and corpus tests.
+Keep the inherited Room row ID as current item identity and store SHA-256 as source revision, never as the item ID. Exact source reference wins and a changed hash updates that row. A unique hash match across references can retain identity only if previous reference is unavailable; accessible identical items remain separate; ambiguous matches are never merged. This is incremental policy, not final multi-reference schema.
 
 ## Alternatives
 
 - Use URI as permanent item ID: rejected because provider locators can change or become inaccessible.
 - Use filename/date/size alone: rejected because collisions and edits cannot be reliably distinguished.
-- Hash all bytes as the only identity: deferred because full-file I/O has battery/performance cost and identical bytes may represent separate user saves.
+- Hash all bytes as the only ID: rejected because changed bytes would change item ID, full-file I/O has battery/performance cost, and identical bytes may represent separate user saves.
 
 ## Consequences
 
-Phase 4 must define identity, revision, duplicate policy, and permission behavior with tests. No identity migration or algorithm is selected by this ADR.
+Phase 4 implements revision hashing and a conservative match resolver. Remaining risk: current entity stores only one original reference; complete alias/history, moved-and-modified resolution, and stale/deleted-reference lifecycle require further model work and tests.
