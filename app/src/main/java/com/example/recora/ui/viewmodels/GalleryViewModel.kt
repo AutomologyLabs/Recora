@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.recora.data.repository.MemoryRepository
 import com.example.recora.data.local.entity.MemoryEntity
+import com.example.recora.search.IndexedContent
+import com.example.recora.search.LexicalSearchEngine
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,11 +80,26 @@ class GalleryViewModel @Inject constructor(
         val filteredBySearch = if (text.isBlank()) {
             allMemories
         } else {
-            allMemories.filter {
-                it.aiTitle?.contains(text, ignoreCase = true) ?: false ||
-                it.aiSummary?.contains(text, ignoreCase = true) ?: false ||
-                it.aiTags?.any { tag -> tag.contains(text, ignoreCase = true) } ?: false
-            }
+            val ranked = LexicalSearchEngine.search(
+                text,
+                allMemories.map { memory ->
+                    IndexedContent(
+                        id = memory.id.toString(),
+                        title = memory.aiTitle,
+                        body = listOfNotNull(
+                            memory.userText,
+                            memory.aiSummary,
+                            memory.ocrText,
+                            memory.aiTags?.joinToString(" ")
+                        ).joinToString(" ").takeIf { it.isNotBlank() },
+                        kind = memory.type
+                    )
+                }
+            )
+            val rankById = ranked.withIndex().associate { it.value.id to it.index }
+            allMemories
+                .filter { rankById.containsKey(it.id.toString()) }
+                .sortedBy { rankById[it.id.toString()] }
         }
 
         when (filter) {
