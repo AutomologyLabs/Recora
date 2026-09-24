@@ -57,18 +57,8 @@ fun SettingsScreen(
     val taskScreenEnabled by viewModel.taskScreenEnabled.collectAsState()
     val backupUiState by viewModel.backupUiState.collectAsState()
     
-    // Updates State
-    val latestAvailableVersion by viewModel.latestAvailableVersion.collectAsState()
-    val latestChangeLog by viewModel.latestChangeLog.collectAsState()
-    val hasShownUpdateLog by viewModel.hasShownUpdateLog.collectAsState()
-    val updateCheckState by viewModel.updateCheckState.collectAsState()
-    
     var showAboutScreen by remember { mutableStateOf(false) }
-    var showUpdateLogSheet by remember { mutableStateOf(false) }
     var pendingFeature by remember { mutableStateOf<String?>(null) }
-    
-    // Performance: Only collect these when AboutScreen is shown
-    val lastSeenVersion by if (showAboutScreen) viewModel.lastSeenVersion.collectAsState() else remember { mutableStateOf<String?>(null) }
     
     val context = LocalContext.current
     val scrollState = rememberScrollState()
@@ -772,15 +762,6 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-
-                    if (latestAvailableVersion != null && latestAvailableVersion != com.example.recora.BuildConfig.VERSION_NAME) {
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(8.dp)
-                        ) {}
-                        Spacer(modifier = Modifier.width(8.dp))
                     }
 
                     Icon(
@@ -1536,11 +1517,6 @@ fun AboutScreenOverlay(
     viewModel: SettingsViewModel,
     onBack: () -> Unit
 ) {
-    val latestAvailableVersion by viewModel.latestAvailableVersion.collectAsState()
-    val latestChangeLog by viewModel.latestChangeLog.collectAsState()
-    val updateCheckState by viewModel.updateCheckState.collectAsState()
-    var showLogSheet by remember { mutableStateOf(false) }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -1595,96 +1571,6 @@ fun AboutScreenOverlay(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-
-            Spacer(modifier = Modifier.height(48.dp))
-
-            // Update Card
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                ),
-                shape = RoundedCornerShape(24.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    if (latestAvailableVersion != null && latestAvailableVersion != com.example.recora.BuildConfig.VERSION_NAME) {
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    stringResource(R.string.settings_about_update_available_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    stringResource(R.string.settings_about_update_available_body, latestAvailableVersion ?: ""),
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                        }
-                    }
-
-                    // Status Message
-                    when (updateCheckState) {
-                        is ApiKeyUiState.Loading -> {
-                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
-                            Text(stringResource(R.string.settings_about_checking), style = MaterialTheme.typography.bodySmall)
-                        }
-                        is ApiKeyUiState.Success -> {
-                            Text(
-                                (updateCheckState as ApiKeyUiState.Success).message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        is ApiKeyUiState.Error -> {
-                            Text(
-                                (updateCheckState as ApiKeyUiState.Error).message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        }
-                        else -> {
-                           Text(stringResource(R.string.settings_about_up_to_date), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    
-                    Button(
-                        onClick = { viewModel.checkForUpdates() },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Default.Refresh, null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.settings_about_check_updates))
-                    }
-
-                    if (latestChangeLog != null) {
-                        OutlinedButton(
-                            onClick = { showLogSheet = true },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Icon(Icons.Default.List, null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(R.string.settings_about_view_changelog))
-                        }
-                    }
-                }
-            }
             
             Spacer(modifier = Modifier.weight(1f))
             
@@ -1695,14 +1581,6 @@ fun AboutScreenOverlay(
                 modifier = Modifier.padding(bottom = 32.dp)
             )
         }
-    }
-
-    if (showLogSheet && latestChangeLog != null) {
-        com.example.recora.ui.components.ChangeLogBottomSheet(
-            versionName = latestAvailableVersion ?: com.example.recora.BuildConfig.VERSION_NAME,
-            changeLog = latestChangeLog!!,
-            onDismiss = { showLogSheet = false }
-        )
     }
 }
 

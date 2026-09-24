@@ -12,11 +12,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
-import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
-import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
-import com.example.recora.data.remote.github.GitHubService
 
 
 @Module
@@ -78,28 +73,5 @@ object AppModule {
     @Singleton
     fun provideChatDao(appDatabase: AppDatabase): com.example.recora.data.local.dao.ChatDao {
         return appDatabase.chatDao()
-    }
-    @Provides
-    @Singleton
-    fun provideGitHubService(): GitHubService {
-        val logging = HttpLoggingInterceptor().apply {
-            level = if (com.example.recora.BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY
-            } else {
-                HttpLoggingInterceptor.Level.BASIC
-            }
-            // Important: Redact the auth token so it never appears in logs
-            redactHeader("Authorization")
-        }
-        val client = OkHttpClient.Builder()
-            .addInterceptor(logging)
-            .build()
-            
-        return Retrofit.Builder()
-            .baseUrl("https://api.github.com/")
-            .client(client)
-            .addConverterFactory(GsonConverterFactory.create())
-            .build()
-            .create(GitHubService::class.java)
     }
 }
