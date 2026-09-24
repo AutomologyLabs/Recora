@@ -22,7 +22,7 @@ import com.example.recora.data.local.entity.MemoryCollectionCrossRef
         com.example.recora.data.local.entity.ChatEntity::class,
         com.example.recora.data.local.entity.ChatMessageEntity::class
     ], 
-    version = 20,
+    version = 21,
     exportSchema = true
 )
 @TypeConverters(TagListConverter::class, com.example.recora.data.local.converters.ActionListConverter::class, com.example.recora.data.local.converters.IntListConverter::class)
@@ -58,6 +58,13 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE memories ADD COLUMN ocrText TEXT")
                 database.execSQL("ALTER TABLE memories ADD COLUMN ocrProcessorVersion TEXT")
+            }
+        }
+
+        val MIGRATION_20_21 = object : androidx.room.migration.Migration(20, 21) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE memories ADD COLUMN embedding TEXT")
+                database.execSQL("ALTER TABLE memories ADD COLUMN embeddingModelVersion TEXT")
             }
         }
 

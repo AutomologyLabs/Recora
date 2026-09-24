@@ -20,7 +20,7 @@ import org.robolectric.RuntimeEnvironment
 @Config(application = Application::class, sdk = [35])
 class AppDatabaseMigrationTest {
     @Test
-    fun migration17To20PreservesMemoryAndAddsSourceIndexes() {
+    fun migration17To21PreservesMemoryAndAddsSourceIndexes() {
         val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase(TEST_DATABASE_NAME)
         try {
@@ -39,7 +39,8 @@ class AppDatabaseMigrationTest {
             ).addMigrations(
                 AppDatabase.MIGRATION_17_18,
                 AppDatabase.MIGRATION_18_19,
-                AppDatabase.MIGRATION_19_20
+                AppDatabase.MIGRATION_19_20,
+                AppDatabase.MIGRATION_20_21
             ).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
@@ -76,7 +77,7 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun migration18To20PreservesFingerprintAndAddsSourceMetadata() {
+    fun migration18To21PreservesFingerprintAndAddsSourceMetadata() {
         val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase(TEST_DATABASE_NAME)
         try {
@@ -94,7 +95,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20).build()
+            ).addMigrations(AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -131,7 +132,7 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun migration19To20PreservesSourceMetadataAndAddsOcrColumns() {
+    fun migration19To21PreservesSourceMetadataAndAddsOcrColumns() {
         val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase(TEST_DATABASE_NAME)
         try {
@@ -149,7 +150,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_19_20).build()
+            ).addMigrations(AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
