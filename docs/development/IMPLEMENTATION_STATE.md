@@ -43,7 +43,8 @@ Next phase: 9 - AI provider abstraction
 - Hybrid engine merges normalized lexical and semantic scores with configurable weights and evidence from both engines, falling back to either engine alone.
 - Room v20→21 migration stores nullable embeddings and model version; migration tests run 17→21, 18→21, and 19→21 with preserved rows.
 - Workers generate local embeddings for OCR/user text when a user-set embedding model path exists; gallery search merges persisted embeddings with a query embedding through the hybrid engine and falls back to lexical-only without a model.
-- Remaining: capability-based AI provider boundary, provider payload/consent isolation, and phase gate records for 5–8.
+- Cloud enrichment consent follows RED/GREEN and defaults to disabled. Workers complete memories with local data only when consent is off, so no content leaves the device without explicit opt-in.
+- Remaining: capability-based provider boundary consolidation, provider payload isolation in chat, and phase gate records for 5–8.
 - Remaining: multi-reference history, stale/deleted source state, multi-image fingerprints, worker cancellation contracts, and emulator validation.
 
 ## Phase 0 gate

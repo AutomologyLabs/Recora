@@ -114,6 +114,14 @@ class MemoryProcessingWorker @AssistedInject constructor(
             // so the AI actually sees text content to summarize/tag.
             val textForAi = if (memory.type == "CHAT") memory.chatExport else memory.userText
 
+            // Cloud enrichment is explicit opt-in; without consent, local data completes here
+            val cloudConsent = settingsRepository.cloudEnrichmentEnabledFlow.first()
+            if (!cloudConsent) {
+                memoryDao.updateMemory(freshMemory.copy(status = "COMPLETED"))
+                Log.d(TAG, "Cloud enrichment disabled; memory ${memory.id} completed with local data")
+                continue
+            }
+
             val result = memoryRepository.processMemoryWithAI(
                 memoryId = memory.id,
                 imageUris = imagesToProcess,
