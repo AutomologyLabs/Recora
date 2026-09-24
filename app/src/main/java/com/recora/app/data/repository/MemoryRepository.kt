@@ -98,7 +98,7 @@ class MemoryRepository @Inject constructor(
         userText: String?,
         bookmarkUrl: String? = null
     ): Result<Long> = try {
-        Log.d(TAG, "savePendingMemory called with imageUris count: ${imageUris.size}, audioUri: $audioUri, userText: $userText, bookmarkUrl: $bookmarkUrl")
+        Log.d(TAG, "savePendingMemory called with imageUris count: ${imageUris.size}")
 
         // Extract URL metadata if bookmarkUrl is present
         var bookmarkTitle: String? = null
@@ -117,7 +117,7 @@ class MemoryRepository @Inject constructor(
                     val downloadedUri = fileUtils.downloadImageFromUrl(metadata.imageUrl)
                     if (downloadedUri != null) {
                         bookmarkImageUrl = downloadedUri.toString()
-                        Log.d(TAG, "Bookmark image downloaded to: $bookmarkImageUrl")
+                        Log.d(TAG, "Bookmark image downloaded")
                     } else {
                         bookmarkImageUrl = metadata.imageUrl // Fallback to remote URL if download fails
                     }
@@ -140,7 +140,7 @@ class MemoryRepository @Inject constructor(
         
         for (uriString in imageUris) {
             try {
-                Log.d(TAG, "Copying image to internal storage from: $uriString")
+                Log.d(TAG, "Copying image to internal storage")
                 val newUri = if (imageUris.size == 1) {
                     fileUtils.copyFileToInternalStorageWithFingerprint(Uri.parse(uriString), "image")
                         ?.also { sourceFingerprint = it.fingerprint.sha256 }
@@ -153,20 +153,20 @@ class MemoryRepository @Inject constructor(
                     permanentImageUris.add(newUri.toString())
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to copy image: $uriString", e)
+                Log.e(TAG, "Failed to copy image", e)
             }
         }
 
         // If no main images provided but we have a bookmark image, use it as a main image
         if (permanentImageUris.isEmpty() && bookmarkImageUrl != null) {
              permanentImageUris.add(bookmarkImageUrl)
-             Log.d(TAG, "Using bookmark image as main image: $bookmarkImageUrl")
+             Log.d(TAG, "Using bookmark image as main image")
         }
         
         val primaryImageUri = permanentImageUris.firstOrNull()
 
         val permanentAudioUri = audioUri?.let {
-            Log.d(TAG, "Copying audio to internal storage from: $it")
+            Log.d(TAG, "Copying audio to internal storage")
             val newUri = fileUtils.copyFileToInternalStorage(Uri.parse(it), "audio")
             Log.d(TAG, "Audio copied to: $newUri")
             newUri?.toString()
@@ -347,21 +347,21 @@ class MemoryRepository @Inject constructor(
             val isSyncDeletionEnabled = settingsRepository.syncDeletionEnabledFlow.first()
             if (isSyncDeletionEnabled && !memory.originalMediaUri.isNullOrBlank()) {
                 val originalUri = Uri.parse(memory.originalMediaUri)
-                Log.d(TAG, "Attempting synchronized deletion of: $originalUri")
+                Log.d(TAG, "Attempting synchronized deletion")
                 
                 // Only attempt to delete content:// URIs (external files)
                 if (originalUri.scheme == "content") {
                     try {
                         val rows = context.contentResolver.delete(originalUri, null, null)
                         if (rows > 0) {
-                            Log.d(TAG, "Successfully deleted original file: $originalUri")
+                            Log.d(TAG, "Successfully deleted original file")
                         } else {
                             Log.w(TAG, "Could not delete original file (0 rows affected). Permission might be required.")
                         }
                     } catch (e: Exception) {
                         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && 
                             e is android.app.RecoverableSecurityException) {
-                            Log.d(TAG, "Permission required for synchronized deletion of $originalUri")
+                            Log.d(TAG, "Permission required for synchronized deletion")
                             throw e // Pass up to the ViewModel to handle UI flow
                         }
                         Log.e(TAG, "Failed to delete original file: ${e.message}")
@@ -432,11 +432,11 @@ class MemoryRepository @Inject constructor(
 
     // TODO: This is a simplified version. The full AI processing should be triggered.
     suspend fun createMemoryFromUri(uri: Uri) {
-        Log.d(TAG, "Creating memory from URI: $uri")
+        Log.d(TAG, "Creating memory from source")
         val storedFile = fileUtils.copyFileToInternalStorageWithFingerprint(uri, "image")
 
         if (storedFile == null) {
-            Log.e(TAG, "Failed to copy image from URI: $uri. Aborting memory creation.")
+            Log.e(TAG, "Failed to copy image. Aborting memory creation.")
             return
         }
 
@@ -519,7 +519,7 @@ class MemoryRepository @Inject constructor(
             status = "PENDING"
         )
         memoryDao.insertMemory(memoryEntity)
-        Log.d(TAG, "Inserted new pending memory from URI: $uri")
+        Log.d(TAG, "Inserted new pending memory")
         enqueueMemoryProcessing()
     }
 

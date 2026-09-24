@@ -398,7 +398,7 @@ class OpenAICompatibleProvider @Inject constructor(
                 if (toolCalls == null || toolCalls.length() == 0) {
                     // No tool calls - this is the final response
                     val content = assistantMsgJson.optString("content", "")
-                    Log.d(TAG, "Final response received (no tool calls): ${content.take(100)}...")
+                    Log.d(TAG, "Final response received (no tool calls)")
                     return Result.success(content)
                 }
 
@@ -429,7 +429,7 @@ class OpenAICompatibleProvider @Inject constructor(
                         "Tool execution error: ${e.message}"
                     }
                     
-                    Log.d(TAG, "Tool $fnName result: ${result.take(200)}...")
+                    Log.d(TAG, "Tool $fnName result received")
                     
                     currentMessages.put(JSONObject().apply {
                         put("role", "tool")

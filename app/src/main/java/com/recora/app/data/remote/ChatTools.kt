@@ -352,7 +352,7 @@ object ChatTools {
                 lastDisplayedMemoryIds = validIds
                 
                 val result = "Successfully queued ${validIds.size} memories for display: ${validIds.joinToString(", ")}. The user will see interactive memory cards below your response."
-                Log.i(TAG, "📤 RESULT: $result")
+                Log.i(TAG, "📤 RESULT: ${result.length} chars")
                 Log.i(TAG, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
                 
                 _toolEvents.tryEmit(ToolEvent.Finished("Displaying Memories", "Showing ${validIds.size} items"))

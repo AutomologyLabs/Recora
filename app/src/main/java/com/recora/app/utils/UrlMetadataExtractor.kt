@@ -19,10 +19,15 @@ data class UrlMetadata(
 class UrlMetadataExtractor @Inject constructor() {
 
     suspend fun extract(url: String): UrlMetadata = withContext(Dispatchers.IO) {
+        val scheme = runCatching { java.net.URI(url).scheme }.getOrNull()
+        if (scheme != "http" && scheme != "https") {
+            return@withContext UrlMetadata(url, null, null, null, null)
+        }
         try {
             val doc = Jsoup.connect(url)
                 .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
                 .timeout(10000) // 10 seconds timeout
+                .maxBodySize(2 * 1024 * 1024)
                 .get()
 
             // Extract Title

@@ -40,7 +40,7 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
         fileType: String,
         fingerprint: Boolean
     ): CopyResult? {
-        Log.d(TAG, "Attempting to copy file from URI: $uri")
+        Log.d(TAG, "Copying file to internal storage")
         var attempt = 0
         val maxAttempts = 5
         val delayMs = 500L
@@ -82,7 +82,7 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                     }
                 }
                 val newFileUri = Uri.fromFile(file)
-                Log.d(TAG, "File copied successfully. New URI: $newFileUri")
+                Log.d(TAG, "File copied successfully")
                 val contentFingerprint = digest?.digest()?.let(ContentFingerprint::fromDigest)
                 return CopyResult(newFileUri, contentFingerprint)
             } catch (e: IllegalStateException) {
@@ -127,10 +127,10 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                     val file = File(uri.path!!)
                     if (file.exists()) {
                         file.delete().also {
-                            Log.d(TAG, "File deleted: ${uri.path} - $it")
+                            Log.d(TAG, "File deleted: $it")
                         }
                     } else {
-                        Log.d(TAG, "File does not exist: ${uri.path}")
+                        Log.d(TAG, "File does not exist")
                         false
                     }
                 }
@@ -147,18 +147,27 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to delete file: $uri", e)
+            Log.e(TAG, "Failed to delete file", e)
             false
         }
     }
     suspend fun downloadImageFromUrl(imageUrl: String): Uri? {
-        Log.d(TAG, "Attempting to download image from URL: $imageUrl")
+        Log.d(TAG, "Downloading image")
         return withContext(Dispatchers.IO) {
             try {
                 val url = java.net.URL(imageUrl)
-                val connection = url.openConnection()
+                val protocol = url.protocol
+                if (protocol != "http" && protocol != "https") return@withContext null
+                val connection = url.openConnection() as? java.net.HttpURLConnection
+                    ?: return@withContext null
+                connection.connectTimeout = 10000
+                connection.readTimeout = 10000
+                connection.instanceFollowRedirects = false
                 connection.connect()
-                val inputStream = connection.getInputStream()
+                if (connection.responseCode !in 200..299) return@withContext null
+                val contentType = connection.contentType
+                if (contentType != null && !contentType.startsWith("image/")) return@withContext null
+                val inputStream = connection.inputStream
 
                 val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                 val fileName = "DOWNLOAD_$timeStamp.jpg"
@@ -171,10 +180,10 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                     }
                 }
                 val newFileUri = Uri.fromFile(file)
-                Log.d(TAG, "Image downloaded successfully. New URI: $newFileUri")
+                Log.d(TAG, "Image downloaded successfully")
                 newFileUri
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to download image from URL: $imageUrl", e)
+                Log.e(TAG, "Failed to download image", e)
                 null
             }
         }

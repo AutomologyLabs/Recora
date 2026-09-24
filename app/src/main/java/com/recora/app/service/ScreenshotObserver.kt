@@ -229,27 +229,25 @@ class ScreenshotObserver @Inject constructor(
                 }
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to check pending/trashed status for $uri: ${e.message}")
+            Log.w(TAG, "Failed to check pending/trashed status: ${e.message}")
         }
         return false
     }
 
     private fun isScreenshot(uri: Uri): Boolean {
-        Log.d(TAG, "isScreenshot checking URI: $uri")
         val projection = arrayOf(MediaStore.Images.Media.DISPLAY_NAME)
         try {
             context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val displayName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME))
-                    Log.d(TAG, "Checking file: $displayName")
                     val isScreen = isScreenshotName(displayName)
                     Log.d(TAG, "Is screenshot? $isScreen")
                     return isScreen
                 } else {
-                    Log.d(TAG, "Cursor is empty for URI: $uri")
+                    Log.d(TAG, "Cursor is empty")
                 }
             } ?: run {
-                Log.d(TAG, "Query returned null cursor for URI: $uri")
+                Log.d(TAG, "Query returned null cursor")
             }
         } catch (e: Exception) {
             Log.e(TAG, "Error checking if screenshot", e)

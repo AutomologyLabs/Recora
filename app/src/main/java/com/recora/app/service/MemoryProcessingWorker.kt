@@ -58,7 +58,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
 
         val imageUriString = inputData.getString(KEY_IMAGE_URI)
         if (imageUriString != null) {
-            Log.d(TAG, "Processing screenshot from URI: $imageUriString")
+            Log.d(TAG, "Processing screenshot source")
             val imageUri = Uri.parse(imageUriString)
             memoryRepository.createMemoryFromUri(imageUri)
             return Result.success()

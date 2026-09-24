@@ -200,7 +200,7 @@ class ChatGeminiService @Inject constructor(
         }
 
         try {
-            Log.d(TAG, "Sending message with media - audio: $audioUri, image: $imageUri")
+            Log.d(TAG, "Sending message with media")
 
             ensureSearchClientInitialized()
 
@@ -366,7 +366,7 @@ class ChatGeminiService @Inject constructor(
         }
 
         try {
-            Log.d(TAG, "Sending media message: audio=$audioUri, image=$imageUri")
+            Log.d(TAG, "Sending media message")
 
             ensureSearchClientInitialized()
 

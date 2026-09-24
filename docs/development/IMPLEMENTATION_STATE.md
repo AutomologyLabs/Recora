@@ -46,7 +46,8 @@ Next phase: 9 - AI provider abstraction
 - Removed inherited Recora update checker, feedback endpoints, GitHub issue/release services, change-log sheet, and version-tracking storage; telemetry surface no longer targets the old product.
 - Rebranded namespace and application ID to `com.recora.app`, application class to RecoraApplication, themes to Theme.Recora/RecoraTheme, deep link to `recora://detail`, database file to `recora_db`, app label and user-facing strings to Recora across all locales, and exported schema directory to the new package.
 - Icon artwork still uses inherited launcher assets; visual icon redesign remains deferred pending design assets.
-- Remaining: final Recora UX review, privacy/security validation, reliability/performance, and phase gate records.
+- Privacy hardening: removed raw-content logging (URIs, user text, bookmark URLs, provider payloads, full results) from production paths, deleted dead log-collection code, moved the Gemini model-list API key from URL query to a header, added http(s)-only URL validation with size/type/redirect limits for page fetches and image downloads, and made the camera feature optional so no-camera devices can install.
+- Remaining: retrieval-first home UX review, prompt-injection boundary tests, reliability/performance, and phase gate records.
 - Remaining: multi-reference history, stale/deleted source state, multi-image fingerprints, worker cancellation contracts, and emulator validation.
 
 ## Phase 0 gate
