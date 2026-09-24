@@ -173,6 +173,46 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migration20To21PreservesOcrAndAddsEmbeddingColumns() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(TEST_DATABASE_NAME)
+        try {
+            createDatabaseFromSchema(
+                context,
+                version = 20,
+                insertSql = """INSERT INTO memories
+                    (id, userText, originalMediaUri, sourceFingerprint, ocrText, creationTimestamp, status, isHidden, type)
+                    VALUES (45, 'preserve embedding baseline', 'content://media/images/10',
+                        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+                        'extracted text', 123459, 'COMPLETED', 0, 'MEMORY')"""
+            )
+
+            val roomDatabase = Room.databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                TEST_DATABASE_NAME
+            ).addMigrations(AppDatabase.MIGRATION_20_21).build()
+            try {
+                val database = roomDatabase.openHelper.writableDatabase
+                database.query(
+                    "SELECT userText, ocrText, embedding, embeddingModelVersion " +
+                        "FROM memories WHERE id = 45"
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("preserve embedding baseline", cursor.getString(0))
+                    assertEquals("extracted text", cursor.getString(1))
+                    assertTrue(cursor.isNull(2))
+                    assertTrue(cursor.isNull(3))
+                }
+            } finally {
+                roomDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
     private fun createDatabaseFromSchema(context: Context, version: Int, insertSql: String) {
         val schemaResource =
             "com.example.recora.data.local.database.AppDatabase/$version.json"
