@@ -1,11 +1,10 @@
 # Implementation State
 
-Current phase: 9 - AI provider abstraction; Phases 5–8 cores complete and wired
-Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented; 5 - OCR processing; 6 - lexical retrieval; 7 - semantic embeddings; 8 - hybrid ranking
-Current milestone: Establish capability-based AI provider boundary
-Current commit: 8fdcb16 feat: gate cloud enrichment behind consent
-Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Migration, identity, fingerprint, photo-indexing, lexical, semantic, and hybrid engine tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
-Benchmark status: Lexical baseline passes all 30 queries (zero zero-result, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives controlled, evidence present). Semantic and hybrid comparisons against real embeddings await device model runs.
+Current phase: 10 - Recora UX and complete rebrand
+Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented; 5 - OCR processing; 6 - lexical retrieval; 7 - semantic embeddings; 8 - hybrid ranking; 9 - cloud enrichment consent and Recora service removal
+Current milestone: Complete Recora product identity across code and resources
+Current commit: e175dd0 remove Recora update and feedback services
+Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Migration, identity, fingerprint, photo-indexing, lexical, semantic, and hybrid engine tests pass under Robolectric. Emulator SIGSEGV prevents device tests.Benchmark status: Lexical baseline passes all 30 queries (zero zero-result, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives controlled, evidence present). Semantic and hybrid comparisons against real embeddings await device model runs.
 Known issues: Existing origin is `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
 Deferred work: Full product rebrand; R2/R3 features; multi-reference history; stale/deleted source state
 Next phase: 9 - AI provider abstraction
@@ -44,7 +43,10 @@ Next phase: 9 - AI provider abstraction
 - Room v20→21 migration stores nullable embeddings and model version; migration tests run 17→21, 18→21, and 19→21 with preserved rows.
 - Workers generate local embeddings for OCR/user text when a user-set embedding model path exists; gallery search merges persisted embeddings with a query embedding through the hybrid engine and falls back to lexical-only without a model.
 - Cloud enrichment consent follows RED/GREEN and defaults to disabled. Workers complete memories with local data only when consent is off, so no content leaves the device without explicit opt-in.
-- Remaining: capability-based provider boundary consolidation, provider payload isolation in chat, and phase gate records for 5–8.
+- Removed inherited Recora update checker, feedback endpoints, GitHub issue/release services, change-log sheet, and version-tracking storage; telemetry surface no longer targets the old product.
+- Rebranded namespace and application ID to `com.recora.app`, application class to RecoraApplication, themes to Theme.Recora/RecoraTheme, deep link to `recora://detail`, database file to `recora_db`, app label and user-facing strings to Recora across all locales, and exported schema directory to the new package.
+- Icon artwork still uses inherited launcher assets; visual icon redesign remains deferred pending design assets.
+- Remaining: final Recora UX review, privacy/security validation, reliability/performance, and phase gate records.
 - Remaining: multi-reference history, stale/deleted source state, multi-image fingerprints, worker cancellation contracts, and emulator validation.
 
 ## Phase 0 gate

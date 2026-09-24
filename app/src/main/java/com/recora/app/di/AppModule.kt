@@ -1,0 +1,77 @@
+package com.recora.app.di
+
+import android.content.Context
+import androidx.room.Room
+import androidx.work.WorkManager
+import com.recora.app.data.local.dao.MemoryDao
+import com.recora.app.data.local.database.AppDatabase
+import com.google.gson.Gson
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+
+@Module
+@InstallIn(SingletonComponent::class)
+object AppModule {
+
+    @Provides
+    @Singleton
+    fun provideAppDatabase(@ApplicationContext context: Context): AppDatabase {
+        return Room.databaseBuilder(
+            context,
+            AppDatabase::class.java,
+            "recora_db"
+        )
+        .addMigrations(
+            AppDatabase.MIGRATION_8_9, 
+            AppDatabase.MIGRATION_9_10, 
+            AppDatabase.MIGRATION_10_11,
+            AppDatabase.MIGRATION_11_12,
+            AppDatabase.MIGRATION_12_13,
+            AppDatabase.MIGRATION_13_14,
+            AppDatabase.MIGRATION_14_15,
+            AppDatabase.MIGRATION_15_16,
+            AppDatabase.MIGRATION_16_17,
+            AppDatabase.MIGRATION_17_18,
+            AppDatabase.MIGRATION_18_19,
+            AppDatabase.MIGRATION_19_20,
+            AppDatabase.MIGRATION_20_21
+        )
+        .build()
+    }
+
+    @Provides
+    @Singleton
+    fun provideMemoryDao(appDatabase: AppDatabase): MemoryDao {
+        return appDatabase.memoryDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideCollectionDao(appDatabase: AppDatabase): com.recora.app.data.local.dao.CollectionDao {
+        return appDatabase.collectionDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideGson(): Gson {
+        return Gson()
+    }
+
+
+    @Provides
+    @Singleton
+    fun provideTaskDao(appDatabase: AppDatabase): com.recora.app.data.local.dao.TaskDao {
+        return appDatabase.taskDao()
+    }
+
+    @Provides
+    @Singleton
+    fun provideChatDao(appDatabase: AppDatabase): com.recora.app.data.local.dao.ChatDao {
+        return appDatabase.chatDao()
+    }
+}

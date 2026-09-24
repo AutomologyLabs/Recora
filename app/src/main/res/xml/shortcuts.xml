@@ -10,8 +10,8 @@
         android:shortcutLongLabel="@string/shortcut_add_memory">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.example.recora"
-            android:targetClass="com.example.recora.ShortcutOverlayActivity">
+            android:targetPackage="com.recora.app"
+            android:targetClass="com.recora.app.ShortcutOverlayActivity">
             <extra android:name="shortcut_action" android:value="add_memory" />
         </intent>
         <categories android:name="android.shortcut.conversation" />
@@ -26,8 +26,8 @@
         android:shortcutLongLabel="@string/shortcut_record_audio">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.example.recora"
-            android:targetClass="com.example.recora.MainActivity">
+            android:targetPackage="com.recora.app"
+            android:targetClass="com.recora.app.MainActivity">
             <extra android:name="shortcut_action" android:value="record_audio" />
         </intent>
     </shortcut>
@@ -41,8 +41,8 @@
         android:shortcutLongLabel="@string/shortcut_create_note">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="com.example.recora"
-            android:targetClass="com.example.recora.MainActivity">
+            android:targetPackage="com.recora.app"
+            android:targetClass="com.recora.app.MainActivity">
             <extra android:name="shortcut_action" android:value="text_note" />
         </intent>
     </shortcut>

@@ -1,0 +1,45 @@
+package com.recora.app.data.local.dao
+
+import androidx.room.*
+import com.recora.app.data.local.entity.CollectionEntity
+import com.recora.app.data.local.entity.MemoryCollectionCrossRef
+import com.recora.app.data.local.entity.MemoryEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface CollectionDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCollection(collection: CollectionEntity): Long
+
+    @Query("SELECT * FROM collections ORDER BY creationTimestamp DESC")
+    fun getAllCollections(): Flow<List<CollectionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addMemoryToCollection(crossRef: MemoryCollectionCrossRef)
+
+    @Delete
+    suspend fun removeMemoryFromCollection(crossRef: MemoryCollectionCrossRef)
+
+    @Transaction
+    @Query("""
+        SELECT memories.* FROM memories 
+        INNER JOIN memory_collection_cross_ref ON memories.id = memory_collection_cross_ref.memoryId 
+        WHERE memory_collection_cross_ref.collectionId = :collectionId
+        ORDER BY creationTimestamp DESC
+    """)
+    fun getMemoriesForCollection(collectionId: Int): Flow<List<MemoryEntity>>
+
+    @Query("DELETE FROM collections WHERE id = :collectionId")
+    suspend fun deleteCollection(collectionId: Int)
+    
+    @Query("SELECT * FROM collections WHERE name = :name LIMIT 1")
+    suspend fun getCollectionByName(name: String): CollectionEntity?
+
+    /** Backup: list every collection eagerly (one-shot, not Flow). */
+    @Query("SELECT * FROM collections ORDER BY id ASC")
+    suspend fun getAllCollectionsRaw(): List<CollectionEntity>
+
+    /** Backup: list every memory↔collection link. */
+    @Query("SELECT * FROM memory_collection_cross_ref")
+    suspend fun getAllCrossRefs(): List<MemoryCollectionCrossRef>
+}
