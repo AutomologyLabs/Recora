@@ -1,14 +1,14 @@
 # Implementation State
 
-Current phase: 5 - Content processing and derived intelligence
-Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented
-Current milestone: Build staged processing pipeline with local-first extraction
-Current commit: 3f59f9b test: gate lexical search with benchmark scenarios
-Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Resolver, fingerprint, file-copy, migration, recovery, and photo-indexing tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
-Benchmark status: 30 scenarios and 22 synthetic corpus items defined; JSON/reference validation passed. Lexical, semantic, and hybrid ranking runs await search implementations in Phases 6–8.
+Current phase: 8 - Hybrid ranking and search evidence (engines); Phases 5–7 cores complete
+Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented; 5 - OCR processing core; 6 - lexical retrieval core; 7 - semantic engine core
+Current milestone: Wire hybrid search into app queries with embedding persistence
+Current commit: 07844f8 feat: add hybrid search ranking
+Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Resolver, fingerprint, file-copy, migration, recovery, photo-indexing, lexical, semantic, and hybrid engine tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
+Benchmark status: Lexical baseline passes all 30 queries (zero zero-result, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives controlled, evidence present). Semantic and hybrid score comparisons against real embeddings await device model runs.
 Known issues: Existing origin is `git@github.com:K2K22K2K22/Recora.gi`; do not push without authorization. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
 Deferred work: Full product rebrand; R2/R3 features; multi-reference history; stale/deleted source state
-Next phase: 5 - Content processing and derived intelligence
+Next phase: Complete hybrid wiring, then Phase 9 - AI provider abstraction
 
 ## Phase 4 progress
 
@@ -31,6 +31,17 @@ Next phase: 5 - Content processing and derived intelligence
 - v18→v19 migration test updated to run 17→19 through both migrations; targeted test and full unit suite passed.
 - Recovery test followed RED/GREEN: a DAO reclaim returns only PROCESSING rows to PENDING. App startup reclaims orphaned rows before scheduling workers, so a killed process resumes instead of leaving stuck rows.
 - Photo indexing setting followed RED/GREEN; keystore access in settings is deferred to first API-key use so preference flows work without AndroidKeyStore. Observer scans non-screenshot photos when the photo setting is enabled, and settings expose a separate photo toggle. Translated strings fall back to the new default English entries.
+
+## Phases 5–8 progress
+
+- Room v19→20 migration stores nullable OCR text and processor version; migration tests run 17→20, 18→20, and 19→20 with preserved rows.
+- ML Kit bundled text recognition is the local OCR engine; OCR runs locally before cloud enrichment and persists extracted text with processor version. OCR failure is non-fatal.
+- Lexical engine ranks by token matches over titles, extracted text, and types with normalized scores and matched-field evidence; benchmark gates pass on all 30 queries offline.
+- Gallery search ranks through the lexical engine over titles, summaries, OCR text, tags, and user text instead of unranked substring filtering.
+- Semantic engine ranks by cosine similarity with RED/GREEN tests for ordering, empty queries, dimension mismatches, normalization, and zero vectors.
+- MediaPipe text embedder adapter loads a user-provided model file for offline embeddings; approved local-embeddings direction.
+- Hybrid engine merges normalized lexical and semantic scores with configurable weights and evidence from both engines, falling back to either engine alone.
+- Remaining: embedding persistence and runtime hybrid wiring into app queries, semantic baseline with real embeddings on device, and phase gate records for 5–8.
 - Remaining: multi-reference history, stale/deleted source state, multi-image fingerprints, worker cancellation contracts, and emulator validation.
 
 ## Phase 0 gate
