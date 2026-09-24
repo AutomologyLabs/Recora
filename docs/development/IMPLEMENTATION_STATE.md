@@ -3,7 +3,7 @@
 Current phase: 9 - AI provider abstraction; Phases 5–8 cores complete and wired
 Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented; 5 - OCR processing; 6 - lexical retrieval; 7 - semantic embeddings; 8 - hybrid ranking
 Current milestone: Establish capability-based AI provider boundary
-Current commit: Phase 8 wiring checkpoint; exact hash recorded by Git HEAD
+Current commit: 8fdcb16 feat: gate cloud enrichment behind consent
 Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Migration, identity, fingerprint, photo-indexing, lexical, semantic, and hybrid engine tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
 Benchmark status: Lexical baseline passes all 30 queries (zero zero-result, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives controlled, evidence present). Semantic and hybrid comparisons against real embeddings await device model runs.
 Known issues: Existing origin is `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
