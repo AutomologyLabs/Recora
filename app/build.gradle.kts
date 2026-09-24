@@ -130,6 +130,7 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.okhttp.sse)
     implementation(libs.mediapipe.tasks.genai)
+    implementation(libs.mediapipe.tasks.text)
     implementation(libs.mlkit.text.recognition)
     implementation(libs.kotlinx.coroutines.play.services)
 
