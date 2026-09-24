@@ -61,7 +61,7 @@
     <string name="gallery_cd_settings">Configurações</string>
     <string name="gallery_no_collections">Nenhuma coleção ainda</string>
     <string name="gallery_section_all_memories">Todas as memórias</string>
-    <string name="gallery_search_placeholder">Pesquisar memórias…</string>
+    <string name="gallery_search_placeholder">Find something…</string>
     <string name="gallery_filter_all">Tudo</string>
     <string name="gallery_filter_images">Imagens</string>
     <string name="gallery_filter_notes">Notas</string>
