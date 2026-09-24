@@ -26,6 +26,8 @@ data class MemoryEntity(
     val sourceSizeBytes: Long? = null,
     val ocrText: String? = null,
     val ocrProcessorVersion: String? = null,
+    val embedding: String? = null,
+    val embeddingModelVersion: String? = null,
     
     // Bookmark Data
     val bookmarkUrl: String? = null,
