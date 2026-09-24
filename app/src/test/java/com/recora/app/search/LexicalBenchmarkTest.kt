@@ -57,6 +57,17 @@ class LexicalBenchmarkTest {
         assertTrue(results.all { it.matchedFields.isNotEmpty() })
     }
 
+    @Test
+    fun allQueriesCompleteWithinLatencyBudget() {
+        val start = System.nanoTime()
+        scenarios.forEach { scenario ->
+            LexicalSearchEngine.search(scenario.query, corpus)
+        }
+        val elapsedMs = (System.nanoTime() - start) / 1_000_000
+
+        assertTrue("30 queries took ${elapsedMs}ms, over the 2000ms diagnostic budget", elapsedMs < 2000)
+    }
+
     private fun hitRate(k: Int): Double {
         if (scenarios.isEmpty()) return 0.0
         val hits = scenarios.count { scenario ->
