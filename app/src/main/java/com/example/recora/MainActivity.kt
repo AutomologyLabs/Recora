@@ -6,7 +6,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -14,8 +13,6 @@ import com.example.recora.data.repository.SettingsRepository
 import com.example.recora.navigation.AppNavigation
 import com.example.recora.ui.theme.RecoraTheme
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -59,23 +56,6 @@ class MainActivity : ComponentActivity() {
                 amoledMode = amoledMode,
                 customColor = selectedColor
             ) {
-                val latestChangeLog by settingsRepository.latestChangeLogFlow.collectAsState(initial = null)
-                val hasShownUpdateLog by settingsRepository.hasShownUpdateLogFlow.collectAsState(initial = true)
-                val lastSeenVersion by settingsRepository.lastSeenVersionFlow.collectAsState(initial = null)
-                var showLogSheet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-
-                androidx.compose.runtime.LaunchedEffect(lastSeenVersion) {
-                    val currentVersion = BuildConfig.VERSION_NAME
-                    if (lastSeenVersion != null && lastSeenVersion != currentVersion) {
-                        if (!hasShownUpdateLog) {
-                            showLogSheet = true
-                        }
-                    }
-                    if (lastSeenVersion != currentVersion) {
-                        settingsRepository.setLastSeenVersion(currentVersion)
-                    }
-                }
-
                 AppNavigation(
                     isOnboardingCompleted = isOnboardingCompleted,
                     sharedImageUri = sharedData?.imageUri,
@@ -83,19 +63,6 @@ class MainActivity : ComponentActivity() {
                     shortcutAction = shortcutAction,
                     navigateToRoute = navigateToRoute
                 )
-
-                if (showLogSheet && latestChangeLog != null) {
-                    com.example.recora.ui.components.ChangeLogBottomSheet(
-                        versionName = BuildConfig.VERSION_NAME,
-                        changeLog = latestChangeLog!!,
-                        onDismiss = {
-                            showLogSheet = false
-                            lifecycleScope.launch {
-                                settingsRepository.setHasShownUpdateLog(true)
-                            }
-                        }
-                    )
-                }
             }
         }
     }

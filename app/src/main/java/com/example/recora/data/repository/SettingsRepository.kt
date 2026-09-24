@@ -91,6 +91,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val LATEST_AVAILABLE_VERSION = stringPreferencesKey("latest_available_version")
         val LATEST_CHANGE_LOG = stringPreferencesKey("latest_change_log")
         val HAS_SHOWN_UPDATE_LOG = booleanPreferencesKey("has_shown_update_log")
+
         
         // Custom Provider
         val CUSTOM_BASE_URL = stringPreferencesKey("custom_base_url")
@@ -559,36 +560,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.dataStore.edit { settings ->
             settings[PreferencesKeys.LOCAL_MODEL_PATH] = path
         }
-    }
-
-    // Version Tracking - Flows
-    val lastSeenVersionFlow: Flow<String?> = context.dataStore.data
-        .map { preferences -> preferences[PreferencesKeys.LAST_SEEN_VERSION] }
-
-    val latestAvailableVersionFlow: Flow<String?> = context.dataStore.data
-        .map { preferences -> preferences[PreferencesKeys.LATEST_AVAILABLE_VERSION] }
-
-    val latestChangeLogFlow: Flow<String?> = context.dataStore.data
-        .map { preferences -> preferences[PreferencesKeys.LATEST_CHANGE_LOG] }
-
-    val hasShownUpdateLogFlow: Flow<Boolean> = context.dataStore.data
-        .map { preferences -> preferences[PreferencesKeys.HAS_SHOWN_UPDATE_LOG] ?: true }
-
-    // Version Tracking - Setters
-    suspend fun setLastSeenVersion(version: String) {
-        context.dataStore.edit { settings -> settings[PreferencesKeys.LAST_SEEN_VERSION] = version }
-    }
-
-    suspend fun setLatestAvailableVersion(version: String) {
-        context.dataStore.edit { settings -> settings[PreferencesKeys.LATEST_AVAILABLE_VERSION] = version }
-    }
-
-    suspend fun setLatestChangeLog(log: String) {
-        context.dataStore.edit { settings -> settings[PreferencesKeys.LATEST_CHANGE_LOG] = log }
-    }
-
-    suspend fun setHasShownUpdateLog(shown: Boolean) {
-        context.dataStore.edit { settings -> settings[PreferencesKeys.HAS_SHOWN_UPDATE_LOG] = shown }
     }
 
     // Custom / OpenAI Compatible Provider
