@@ -95,8 +95,10 @@ class GeminiProvider @Inject constructor(
      */
     suspend fun listAvailableModels(apiKey: String): Result<List<String>> = withContext(Dispatchers.IO) {
         try {
-            val url = "https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey"
-            val request = Request.Builder().url(url).build()
+            val request = Request.Builder()
+                .url("https://generativelanguage.googleapis.com/v1beta/models")
+                .addHeader("x-goog-api-key", apiKey)
+                .build()
             OkHttpClient().newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(

@@ -175,13 +175,13 @@ class GeminiService @Inject constructor(
                         imageDataList.add(ImageData(resizedImageBytes, mimeType))
                     }
                 } catch (e: Exception) {
-                    Log.e(TAG, "Error processing image $uriString", e)
+                    Log.e(TAG, "Error processing image", e)
                 }
             }
 
             // Convert audio URI to AudioData
             val audioData = if (audioUri != null) {
-                Log.d(TAG, "Processing audio URI: $audioUri")
+                Log.d(TAG, "Processing audio")
                 val audioBytes = getBytesFromUri(audioUri)
                     ?: throw IOException("Could not read audio file from URI: $audioUri")
                 val parsedUri = Uri.parse(audioUri)

@@ -533,7 +533,7 @@ class ChatViewModel @Inject constructor(
             // Start progress polling
             startProgressPolling()
         } catch (e: Exception) {
-            android.util.Log.e("ChatViewModel", "Failed to play audio: $path", e)
+            android.util.Log.e("ChatViewModel", "Failed to play audio", e)
             _snackbarMessage.value = context.getString(R.string.chat_snackbar_audio_play_failed)
             stopAudio()
         }

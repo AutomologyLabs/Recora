@@ -124,7 +124,7 @@ class MemoryDetailViewModel @Inject constructor(
             // Start progress polling
             startProgressPolling()
         } catch (e: Exception) {
-            android.util.Log.e("MemoryDetailViewModel", "Failed to play audio: $path", e)
+            android.util.Log.e("MemoryDetailViewModel", "Failed to play audio", e)
             stopAudio()
         }
     }

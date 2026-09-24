@@ -275,7 +275,7 @@ class GroqProvider @Inject constructor(
                 val response = localClient.vision().createCompletion(visionRequest)
                 if (response.isSuccessful) {
                     val content = response.data.choices[0].message.content
-                    Log.d(TAG, "Groq Vision Response: $content")
+                    Log.d(TAG, "Groq Vision Response: ${content.length} chars")
                     if (content.isNullOrBlank()) {
                          Log.e(TAG, "Groq Vision returned empty content!")
                          "Failed to generate analysis."
@@ -438,7 +438,7 @@ class GroqProvider @Inject constructor(
                 
                 Log.d(TAG, "Executing tool: $toolName with args: $arguments")
                 val result = toolExecutor?.executeTool(toolName, arguments) ?: "Tool not found"
-                Log.d(TAG, "Tool Result: ${result.take(200)}...")
+                Log.d(TAG, "Tool result received")
                 
                 val toolMessage = ChatMessage.createToolMessage(toolCall.id, result)
                 messages.add(toolMessage)
