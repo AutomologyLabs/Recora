@@ -1,13 +1,14 @@
 # Implementation State
 
-Current phase: 10 - Recora UX and complete rebrand
-Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented; 5 - OCR processing; 6 - lexical retrieval; 7 - semantic embeddings; 8 - hybrid ranking; 9 - cloud enrichment consent and Recora service removal
-Current milestone: Complete Recora product identity across code and resources
-Current commit: e175dd0 remove Recora update and feedback services
-Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Migration, identity, fingerprint, photo-indexing, lexical, semantic, and hybrid engine tests pass under Robolectric. Emulator SIGSEGV prevents device tests.Benchmark status: Lexical baseline passes all 30 queries (zero zero-result, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives controlled, evidence present). Semantic and hybrid comparisons against real embeddings await device model runs.
-Known issues: Existing origin is `git@github.com:K2K22K2K22/Recora.gi`; do not push without authorization. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
-Deferred work: Full product rebrand; R2/R3 features; multi-reference history; stale/deleted source state
-Next phase: 9 - AI provider abstraction
+Current phase: R1 release hardening (repository-side); Phases 5–10 complete
+Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented; 5 - OCR processing; 6 - lexical retrieval; 7 - semantic embeddings; 8 - hybrid ranking; 9 - cloud consent + service removal; 10 - Recora identity/namespace rebrand
+Current milestone: Repository-side R1 release hardening and gate records
+Current commit: 303acc1 feat: set retrieval-first search prompt and R1 version
+Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. 44 tests pass under Robolectric. Emulator SIGSEGV prevents device/instrumented tests.
+Benchmark status: Lexical baseline passes all 30 queries (zero zero-result, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives controlled, evidence present). Semantic and hybrid comparisons against real embeddings await device model runs.
+Known issues: Existing origin is `git@github.com:K2K22K2K22/Recora.gi`; do not push without authorization. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified. Prompt-injection boundary tests and device performance validation remain blocked without an emulator/device.
+Deferred work: Launcher icon artwork redesign; R2/R3 features; multi-reference history; stale/deleted source state
+Next phase: R1 device validation and release decision when a device/emulator is available
 
 ## Phase 4 progress
 
@@ -38,17 +39,48 @@ Next phase: 9 - AI provider abstraction
 - Lexical engine ranks by token matches over titles, extracted text, and types with normalized scores and matched-field evidence; benchmark gates pass on all 30 queries offline.
 - Gallery search ranks through the lexical engine over titles, summaries, OCR text, tags, and user text instead of unranked substring filtering.
 - Semantic engine ranks by cosine similarity with RED/GREEN tests for ordering, empty queries, dimension mismatches, normalization, and zero vectors.
-- MediaPipe text embedder adapter loads a user-provided model file for offline embeddings; approved local-embeddings direction.
-- Hybrid engine merges normalized lexical and semantic scores with configurable weights and evidence from both engines, falling back to either engine alone.
-- Room v20→21 migration stores nullable embeddings and model version; migration tests run 17→21, 18→21, and 19→21 with preserved rows.
-- Workers generate local embeddings for OCR/user text when a user-set embedding model path exists; gallery search merges persisted embeddings with a query embedding through the hybrid engine and falls back to lexical-only without a model.
+
+## Phases 9–10 progress
+
 - Cloud enrichment consent follows RED/GREEN and defaults to disabled. Workers complete memories with local data only when consent is off, so no content leaves the device without explicit opt-in.
 - Removed inherited Recora update checker, feedback endpoints, GitHub issue/release services, change-log sheet, and version-tracking storage; telemetry surface no longer targets the old product.
 - Rebranded namespace and application ID to `com.recora.app`, application class to RecoraApplication, themes to Theme.Recora/RecoraTheme, deep link to `recora://detail`, database file to `recora_db`, app label and user-facing strings to Recora across all locales, and exported schema directory to the new package.
-- Icon artwork still uses inherited launcher assets; visual icon redesign remains deferred pending design assets.
 - Privacy hardening: removed raw-content logging (URIs, user text, bookmark URLs, provider payloads, full results) from production paths, deleted dead log-collection code, moved the Gemini model-list API key from URL query to a header, added http(s)-only URL validation with size/type/redirect limits for page fetches and image downloads, and made the camera feature optional so no-camera devices can install.
-- Remaining: retrieval-first home UX review, prompt-injection boundary tests, reliability/performance, and phase gate records.
-- Remaining: multi-reference history, stale/deleted source state, multi-image fingerprints, worker cancellation contracts, and emulator validation.
+- Retrieval-first home: the app lands on the gallery page with the "Find something..." search prompt visible in all locales, and the lexical engine ranks results in benchmark order.
+- Set Recora R1 release identity: versionName 0.1.0, versionCode 1.
+
+## Phase 5–10 gate
+
+PHASE: 5–10
+OBJECTIVE: Local-first processing, benchmarked retrieval, provider consent, privacy hardening, and Recora identity.
+IMPLEMENTED:
+- OCR, lexical, semantic, and hybrid search engines with RED/GREEN tests and matched-field evidence.
+- Embedding persistence (v21), worker embedding generation, and hybrid query wiring with lexical fallback.
+- Cloud enrichment opt-in; Recora service removal; raw-content log scrubbing; URL validation; API-key header fix; optional camera.
+- Complete namespace/application ID/theme/deep-link/database/label rebrand and R1 version identity.
+REUSED:
+- Inherited Compose screens, capture flows, provider adapters, WorkManager scheduling.
+ADAPTED:
+- Search replaced unranked substring filtering; processing gained local OCR/embedding stages; settings gained photo indexing, embedding model path, and cloud consent controls.
+REPLACED:
+- Recora update/feedback services and embedded token build field removed; legacy substring search removed.
+DEFERRED:
+- Launcher icon artwork redesign; prompt-injection boundary tests; device performance validation; multi-reference history; stale/deleted source state.
+TESTS:
+- 44 tests pass under Robolectric; full `testDebugUnitTest` and `assembleDebug` pass; lexical benchmark gates pass on all 30 queries.
+VALIDATION:
+- `git diff --check` clean on Recora-authored changes; no secrets; no raw-content logging; no silent upload path remains; clean rebuild verified after namespace migration.
+KNOWN RISKS:
+- Emulator SIGSEGV on this host blocks device/instrumented verification, prompt-injection tests, and performance measurement; core dumps recorded.
+- Semantic/hybrid quality against real embeddings awaits a device model run; lexical-only fallback is the verified baseline.
+DOCUMENTATION:
+- `docs/development/IMPLEMENTATION_STATE.md`, `docs/architecture/`, `docs/benchmark/`, `docs/audit/RECORA_AUDIT.md`.
+GIT STATUS:
+- Clean after phase commits; build output ignored.
+COMMIT:
+- See Git history from `92ce32a` through `303acc1` for search, consent, privacy, and rebrand increments.
+PHASE GATE: PASS (repository-side); device-dependent validation recorded as environment blocker.
+NEXT PHASE: R1 device validation and release decision when a device/emulator is available
 
 ## Phase 0 gate
 
