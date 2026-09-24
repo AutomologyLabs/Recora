@@ -1,14 +1,14 @@
 # Implementation State
 
-Current phase: 8 - Hybrid ranking and search evidence (engines); Phases 5–7 cores complete
-Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented; 5 - OCR processing core; 6 - lexical retrieval core; 7 - semantic engine core
-Current milestone: Wire hybrid search into app queries with embedding persistence
-Current commit: 07844f8 feat: add hybrid search ranking
-Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Resolver, fingerprint, file-copy, migration, recovery, photo-indexing, lexical, semantic, and hybrid engine tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
-Benchmark status: Lexical baseline passes all 30 queries (zero zero-result, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives controlled, evidence present). Semantic and hybrid score comparisons against real embeddings await device model runs.
+Current phase: 9 - AI provider abstraction; Phases 5–8 cores complete and wired
+Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented; 5 - OCR processing; 6 - lexical retrieval; 7 - semantic embeddings; 8 - hybrid ranking
+Current milestone: Establish capability-based AI provider boundary
+Current commit: Phase 8 wiring checkpoint; exact hash recorded by Git HEAD
+Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. Migration, identity, fingerprint, photo-indexing, lexical, semantic, and hybrid engine tests pass under Robolectric. Emulator SIGSEGV prevents device tests.
+Benchmark status: Lexical baseline passes all 30 queries (zero zero-result, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives controlled, evidence present). Semantic and hybrid comparisons against real embeddings await device model runs.
 Known issues: Existing origin is `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization. App namespace and visible identity remain inherited pending the rebrand phase. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified.
 Deferred work: Full product rebrand; R2/R3 features; multi-reference history; stale/deleted source state
-Next phase: Complete hybrid wiring, then Phase 9 - AI provider abstraction
+Next phase: 9 - AI provider abstraction
 
 ## Phase 4 progress
 
@@ -41,7 +41,9 @@ Next phase: Complete hybrid wiring, then Phase 9 - AI provider abstraction
 - Semantic engine ranks by cosine similarity with RED/GREEN tests for ordering, empty queries, dimension mismatches, normalization, and zero vectors.
 - MediaPipe text embedder adapter loads a user-provided model file for offline embeddings; approved local-embeddings direction.
 - Hybrid engine merges normalized lexical and semantic scores with configurable weights and evidence from both engines, falling back to either engine alone.
-- Remaining: embedding persistence and runtime hybrid wiring into app queries, semantic baseline with real embeddings on device, and phase gate records for 5–8.
+- Room v20→21 migration stores nullable embeddings and model version; migration tests run 17→21, 18→21, and 19→21 with preserved rows.
+- Workers generate local embeddings for OCR/user text when a user-set embedding model path exists; gallery search merges persisted embeddings with a query embedding through the hybrid engine and falls back to lexical-only without a model.
+- Remaining: capability-based AI provider boundary, provider payload/consent isolation, and phase gate records for 5–8.
 - Remaining: multi-reference history, stale/deleted source state, multi-image fingerprints, worker cancellation contracts, and emulator validation.
 
 ## Phase 0 gate

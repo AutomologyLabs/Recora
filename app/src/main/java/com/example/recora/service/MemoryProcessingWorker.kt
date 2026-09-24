@@ -7,7 +7,10 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.recora.data.local.dao.MemoryDao
 import com.example.recora.data.repository.MemoryRepository
+import com.example.recora.data.repository.SettingsRepository
+import com.example.recora.ai.MediaPipeTextEmbedder
 import com.example.recora.processing.OcrTextExtractor
+import com.google.gson.Gson
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.flow.first
@@ -30,6 +33,9 @@ class MemoryProcessingWorker @AssistedInject constructor(
     private val memoryRepository: MemoryRepository,
     private val memoryDao: MemoryDao,
     private val ocrTextExtractor: OcrTextExtractor,
+    private val textEmbedder: MediaPipeTextEmbedder,
+    private val settingsRepository: SettingsRepository,
+    private val gson: Gson,
     private val actionNotificationHandler: ActionNotificationHandler
 ) : CoroutineWorker(appContext, workerParams) {
 
@@ -80,15 +86,16 @@ class MemoryProcessingWorker @AssistedInject constructor(
 
             // Use imageUris if available, otherwise fallback to single imageUri wrapped in list
             val imagesToProcess = memory.imageUris ?: listOfNotNull(memory.imageUri)
+            val freshMemory = memoryDao.getMemoryById(memory.id).first() ?: memory
 
             // Local OCR runs first so searchable text survives without network or AI
             val primaryImage = imagesToProcess.firstOrNull()
-            if (primaryImage != null && memory.ocrText == null) {
+            if (primaryImage != null && freshMemory.ocrText == null) {
                 ocrTextExtractor.extractText(Uri.parse(primaryImage))
                     .onSuccess { text ->
                         if (text.isNotEmpty()) {
                             memoryDao.updateMemory(
-                                memory.copy(
+                                freshMemory.copy(
                                     ocrText = text,
                                     ocrProcessorVersion = OcrTextExtractor.PROCESSOR_VERSION
                                 )
@@ -99,6 +106,9 @@ class MemoryProcessingWorker @AssistedInject constructor(
                         Log.w(TAG, "OCR failed for memory ${memory.id}: ${e.message}")
                     }
             }
+
+            // Local embeddings make semantic retrieval work offline at query time
+            generateEmbeddingIfNeeded(freshMemory)
 
             // For CHAT memories the conversation lives in chatExport; route it into userText
             // so the AI actually sees text content to summarize/tag.
@@ -141,6 +151,24 @@ class MemoryProcessingWorker @AssistedInject constructor(
         }
 
         return Result.success()
+    }
+
+    private suspend fun generateEmbeddingIfNeeded(memory: com.example.recora.data.local.entity.MemoryEntity) {
+        if (memory.embedding != null) return
+        val modelPath = settingsRepository.embeddingModelPathFlow.first() ?: return
+        if (!textEmbedder.isModelAvailable(modelPath)) return
+
+        val searchableText = listOfNotNull(memory.ocrText, memory.userText, memory.aiSummary)
+            .joinToString(" ")
+            .ifBlank { return }
+
+        val embedding = textEmbedder.embed(searchableText, modelPath).getOrNull() ?: return
+        memoryDao.updateMemory(
+            memory.copy(
+                embedding = gson.toJson(embedding),
+                embeddingModelVersion = com.example.recora.ai.MediaPipeTextEmbedder.PROCESSOR_VERSION
+            )
+        )
     }
 
     private fun isNetworkError(t: Throwable?): Boolean {

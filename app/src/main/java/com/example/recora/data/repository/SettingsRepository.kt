@@ -42,6 +42,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val API_KEY_PLAINTEXT = stringPreferencesKey("api_key") // Old key for migration
         val AUTO_INDEX_SCREENSHOTS = booleanPreferencesKey("auto_index_screenshots")
         val AUTO_INDEX_PHOTOS = booleanPreferencesKey("auto_index_photos")
+        val EMBEDDING_MODEL_PATH = stringPreferencesKey("embedding_model_path")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val NOTIFICATION_FILTER = stringPreferencesKey("notification_filter") // "ALL", "EVENTS", "TODOS"
         val SHOW_IN_SHARE_SHEET = booleanPreferencesKey("show_in_share_sheet")
@@ -184,6 +185,21 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setAutoIndexPhotos(enabled: Boolean) {
         context.dataStore.edit { settings ->
             settings[PreferencesKeys.AUTO_INDEX_PHOTOS] = enabled
+        }
+    }
+
+    val embeddingModelPathFlow: Flow<String?> = context.dataStore.data
+        .map { preferences ->
+            preferences[PreferencesKeys.EMBEDDING_MODEL_PATH]
+        }
+
+    suspend fun setEmbeddingModelPath(path: String?) {
+        context.dataStore.edit { settings ->
+            if (path == null) {
+                settings.remove(PreferencesKeys.EMBEDDING_MODEL_PATH)
+            } else {
+                settings[PreferencesKeys.EMBEDDING_MODEL_PATH] = path
+            }
         }
     }
 

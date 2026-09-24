@@ -4,9 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.recora.data.repository.MemoryRepository
 import com.example.recora.data.local.entity.MemoryEntity
+import com.example.recora.search.EmbeddedContent
+import com.example.recora.search.HybridSearchEngine
 import com.example.recora.search.IndexedContent
 import com.example.recora.search.LexicalSearchEngine
+import com.example.recora.ai.MediaPipeTextEmbedder
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,12 +20,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
 class GalleryViewModel @Inject constructor(
     private val memoryRepository: MemoryRepository,
-    private val settingsRepository: com.example.recora.data.repository.SettingsRepository
+    private val settingsRepository: com.example.recora.data.repository.SettingsRepository,
+    private val textEmbedder: MediaPipeTextEmbedder,
+    private val gson: com.google.gson.Gson
 ) : ViewModel() {
 
     private val _searchText = MutableStateFlow("")
@@ -80,22 +88,30 @@ class GalleryViewModel @Inject constructor(
         val filteredBySearch = if (text.isBlank()) {
             allMemories
         } else {
-            val ranked = LexicalSearchEngine.search(
-                text,
-                allMemories.map { memory ->
-                    IndexedContent(
-                        id = memory.id.toString(),
-                        title = memory.aiTitle,
-                        body = listOfNotNull(
-                            memory.userText,
-                            memory.aiSummary,
-                            memory.ocrText,
-                            memory.aiTags?.joinToString(" ")
-                        ).joinToString(" ").takeIf { it.isNotBlank() },
-                        kind = memory.type
-                    )
+            val items = allMemories.map { memory ->
+                IndexedContent(
+                    id = memory.id.toString(),
+                    title = memory.aiTitle,
+                    body = listOfNotNull(
+                        memory.userText,
+                        memory.aiSummary,
+                        memory.ocrText,
+                        memory.aiTags?.joinToString(" ")
+                    ).joinToString(" ").takeIf { it.isNotBlank() },
+                    kind = memory.type
+                )
+            }
+            val embeddedItems = allMemories.mapNotNull { memory ->
+                val vector = memory.embedding?.let { decodeEmbedding(it) } ?: return@mapNotNull null
+                EmbeddedContent(memory.id.toString(), vector)
+            }
+            val queryVector = if (embeddedItems.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    embedQuery(text)
                 }
-            )
+            } else null
+
+            val ranked = HybridSearchEngine.search(text, queryVector, items, embeddedItems)
             val rankById = ranked.withIndex().associate { it.value.id to it.index }
             allMemories
                 .filter { rankById.containsKey(it.id.toString()) }
@@ -117,6 +133,19 @@ class GalleryViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+    private fun embedQuery(query: String): FloatArray? {
+        if (query.isBlank()) return null
+        val modelPath = runBlocking { settingsRepository.embeddingModelPathFlow.first() } ?: return null
+        if (!textEmbedder.isModelAvailable(modelPath)) return null
+        return textEmbedder.embed(query, modelPath).getOrNull()
+    }
+
+    private fun decodeEmbedding(json: String): FloatArray? = try {
+        gson.fromJson(json, FloatArray::class.java)
+    } catch (_: Exception) {
+        null
+    }
 
     fun createCollection(name: String, description: String, memoriesToAdd: List<Int> = emptyList()) {
         viewModelScope.launch {
