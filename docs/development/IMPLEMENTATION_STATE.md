@@ -82,6 +82,30 @@ COMMIT:
 PHASE GATE: PASS (repository-side); device-dependent validation recorded as environment blocker.
 NEXT PHASE: R1 device validation and release decision when a device/emulator is available
 
+## R1 release readiness (repository-side)
+
+- Fresh Recora repository with clean history: verified.
+- Recora source audited with evidence-based dispositions: verified.
+- License/attribution compliant (MIT + NOTICE): verified; third-party dependency license review remains open.
+- Recora branding complete: namespace, application ID, themes, deep link, database, labels, strings across locales verified. Launcher icon artwork deferred pending design assets.
+- Recora architecture established: boundaries, data model, and eight ADRs recorded.
+- Persistence model verified: schema export on, migrations 17→21 tested with preserved rows; versions 1–7 upgrade support remains unresolved.
+- Content identity reliable: fingerprints, source metadata, conservative resolver tested; multi-reference history deferred.
+- Ingestion resumable: startup recovery, metadata comparison scans, unique work; worker cancellation contracts deferred.
+- OCR/extraction functional: ML Kit local OCR; device recognition quality awaits device run.
+- Lexical retrieval functional: benchmark-green on all 30 queries offline.
+- Semantic/hybrid retrieval functional: engines tested; real-embedding comparisons await device model run.
+- Search evidence functional: matched-field evidence carried through results.
+- AI provider abstraction: capability seams (OCR, embedder) isolated; cloud consent opt-in; chat payload isolation deferred.
+- Secrets protected: secret-pattern scan clean; embedded token build field removed; keys in EncryptedSharedPreferences.
+- No raw-content telemetry: production logging scrubbed; no analytics SDK.
+- Repository clean: no generated artifacts, no agent files, .gitignore current.
+- Documentation current: architecture, benchmark, audit, doctrine, implementation state.
+
+Blocked without a device/emulator (environment): prompt-injection boundary tests, device performance validation, reliability scenarios on-device, representative-device testing, semantic/hybrid benchmark with real embeddings.
+
+Stop condition: R2/R3 require separate approved scope.
+
 ## Phase 0 gate
 
 PHASE: 0 - Create clean Recora repository
