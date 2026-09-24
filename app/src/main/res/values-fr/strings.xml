@@ -61,7 +61,7 @@
     <string name="gallery_cd_settings">Paramètres</string>
     <string name="gallery_no_collections">Aucune collection pour le moment</string>
     <string name="gallery_section_all_memories">Tous les souvenirs</string>
-    <string name="gallery_search_placeholder">Rechercher des souvenirs…</string>
+    <string name="gallery_search_placeholder">Find something…</string>
     <string name="gallery_filter_all">Tous</string>
     <string name="gallery_filter_images">Images</string>
     <string name="gallery_filter_notes">Notes</string>

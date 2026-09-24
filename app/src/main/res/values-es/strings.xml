@@ -61,7 +61,7 @@
     <string name="gallery_cd_settings">Ajustes</string>
     <string name="gallery_no_collections">Aún no hay colecciones</string>
     <string name="gallery_section_all_memories">Todos los recuerdos</string>
-    <string name="gallery_search_placeholder">Buscar recuerdos…</string>
+    <string name="gallery_search_placeholder">Find something…</string>
     <string name="gallery_filter_all">Todos</string>
     <string name="gallery_filter_images">Imágenes</string>
     <string name="gallery_filter_notes">Notas</string>

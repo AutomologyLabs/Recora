@@ -24,8 +24,8 @@ android {
         applicationId = "com.recora.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 19
-        versionName = "0.3.3"
+        versionCode = 1
+        versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

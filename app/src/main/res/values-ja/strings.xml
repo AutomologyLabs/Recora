@@ -61,7 +61,7 @@
     <string name="gallery_cd_settings">設定</string>
     <string name="gallery_no_collections">コレクションがありません</string>
     <string name="gallery_section_all_memories">すべてのメモリー</string>
-    <string name="gallery_search_placeholder">メモリーを検索…</string>
+    <string name="gallery_search_placeholder">Find something…</string>
     <string name="gallery_filter_all">すべて</string>
     <string name="gallery_filter_images">画像</string>
     <string name="gallery_filter_notes">ノート</string>

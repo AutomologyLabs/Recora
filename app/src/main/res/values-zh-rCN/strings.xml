@@ -61,7 +61,7 @@
     <string name="gallery_cd_settings">设置</string>
     <string name="gallery_no_collections">暂无合集</string>
     <string name="gallery_section_all_memories">全部记忆</string>
-    <string name="gallery_search_placeholder">搜索记忆…</string>
+    <string name="gallery_search_placeholder">Find something…</string>
     <string name="gallery_filter_all">全部</string>
     <string name="gallery_filter_images">图片</string>
     <string name="gallery_filter_notes">笔记</string>
