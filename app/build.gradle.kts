@@ -17,11 +17,11 @@ if (localPropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.example.recora"
+    namespace = "com.recora.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.recora"
+        applicationId = "com.recora.app"
         minSdk = 24
         targetSdk = 36
         versionCode = 19
@@ -54,10 +54,8 @@ android {
                 "proguard-rules.pro"
             )
             signingConfig = signingConfigs.getByName("release")
-            buildConfigField("String", "GITHUB_TOKEN", "\"${localProperties.getProperty("GITHUB_TOKEN") ?: ""}\"")
         }
         debug {
-            buildConfigField("String", "GITHUB_TOKEN", "\"${localProperties.getProperty("GITHUB_TOKEN") ?: ""}\"")
         }
     }
     compileOptions {
