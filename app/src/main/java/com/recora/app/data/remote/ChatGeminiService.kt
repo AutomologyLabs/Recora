@@ -108,11 +108,11 @@ class ChatGeminiService @Inject constructor(
             }
 
             val result = provider.generateUserContext(memoryText)
-            
+
             result.onSuccess { summary ->
                 settingsRepository.saveUserContextSummary(summary)
             }
-            
+
             result
         } catch (e: Exception) {
             Log.e(TAG, "Error generating user context", e)
@@ -137,39 +137,40 @@ class ChatGeminiService @Inject constructor(
         }
 
         try {
-            Log.d(TAG, "Sending message using ${provider.providerName}: $message")
+            // Never log user message content - it is sensitive PII.
+            Log.d(TAG, "Sending message using ${provider.providerName}")
 
             ensureSearchClientInitialized()
 
             // Get Chat History (last 10 messages to prevent token bloat)
             val history = chatDao.getMessagesForChat(chatId).first().takeLast(10)
             val historyText = history.joinToString("\n") { "${it.role}: ${it.content}" }
-            
+
             // Build System Instruction
             val systemPrompt = buildSystemPrompt()
-            
+
             // Clear displayed memory IDs before each request
             ChatTools.clearDisplayedMemoryIds()
-            
+
             Log.i(TAG, "Sending message with ${provider.providerName}")
-            
+
             val result = provider.sendMessage(
                 conversationHistory = historyText,
                 message = message,
                 systemPrompt = systemPrompt,
                 toolExecutor = toolExecutor
             )
-            
+
             result.onSuccess { responseText ->
-                Log.d(TAG, "Received response: $responseText")
+                // Never log AI response content - it mirrors user memory/chat content.
                 chatDao.insertMessage(ChatMessageEntity(
-                    chatId = chatId, 
-                    role = "model", 
+                    chatId = chatId,
+                    role = "model",
                     content = responseText,
                     displayedMemoryIds = ChatTools.lastDisplayedMemoryIds
                 ))
             }
-            
+
             result
 
         } catch (e: Exception) {
@@ -223,14 +224,14 @@ class ChatGeminiService @Inject constructor(
                     AudioData(audioBytes, mimeType)
                 } else null
             } else null
-            
+
             // Convert image URI to ImageData
             val imageData = if (imageUri != null) {
                 val mediaBytes = getBytesFromUri(imageUri)
                 if (mediaBytes != null) {
                     val parsedUri = Uri.parse(imageUri)
                     val mimeType = context.contentResolver.getType(parsedUri) ?: "image/jpeg"
-                    
+
                     if (mimeType.startsWith("image/")) {
                         val bitmap = BitmapFactory.decodeByteArray(mediaBytes, 0, mediaBytes.size)
                         if (bitmap != null) {
@@ -245,9 +246,9 @@ class ChatGeminiService @Inject constructor(
                     }
                 } else null
             } else null
-            
+
             Log.i(TAG, "Sending message with media using ${provider.providerName}")
-            
+
             val result = provider.sendMessageWithMedia(
                 conversationHistory = historyText,
                 message = message,
@@ -256,17 +257,17 @@ class ChatGeminiService @Inject constructor(
                 systemPrompt = systemPrompt,
                 toolExecutor = toolExecutor
             )
-            
+
             result.onSuccess { responseText ->
-                Log.d(TAG, "Received response: $responseText")
+                // Never log AI response content - it mirrors user memory/chat content.
                 chatDao.insertMessage(ChatMessageEntity(
-                    chatId = chatId, 
-                    role = "model", 
+                    chatId = chatId,
+                    role = "model",
                     content = responseText,
                     displayedMemoryIds = ChatTools.lastDisplayedMemoryIds
                 ))
             }
-            
+
             result
 
         } catch (e: Exception) {

@@ -49,6 +49,20 @@ private const val AUDIO_DIR = "assets/audio/"
 // 2 = Recora v0.3.1+: + tasks.json, collections.json, cross_refs.json, manifest.json
 private const val FORMAT_VERSION = 2
 
+// Import hardening limits. Backup files come from arbitrary sources (other apps,
+// downloads, other users), so the importer must not trust the archive contents.
+// - Entry names must match a flat, safe charset with a known media/text extension
+//   (no traversal, no subdirectories, no arbitrary file overwrites)
+// - Total extracted bytes are capped to limit zip-bomb disk exhaustion
+// - Entry count is capped to limit resource exhaustion
+private const val MAX_IMPORT_ENTRIES = 20_000
+private const val MAX_IMPORT_TOTAL_BYTES = 2L * 1024 * 1024 * 1024 // 2 GB
+private const val MAX_JSON_ENTRY_BYTES = 64 * 1024 * 1024 // 64 MB per JSON entry
+private val SAFE_ASSET_ENTRY = Regex(
+    """^assets/(images|audio)/[A-Za-z0-9._\-]+\.(jpg|jpeg|png|webp|gif|m4a|mp4|mp3|wav|txt|pdf|bin)$""",
+    RegexOption.IGNORE_CASE
+)
+
 /**
  * Manifest written at the root of the export so future importers can branch on the format.
  * Older backups (v1) won't have this file; the importer treats its absence as format = 1.
@@ -160,17 +174,46 @@ class BackupRepository @Inject constructor(
             context.contentResolver.openInputStream(uri)?.use { inputStream ->
                 ZipInputStream(BufferedInputStream(inputStream)).use { zipIn ->
                     var entry: ZipEntry? = zipIn.nextEntry
+                    var extractedEntries = 0
+                    var extractedBytes = 0L
                     while (entry != null) {
+                        if (extractedEntries >= MAX_IMPORT_ENTRIES || extractedBytes > MAX_IMPORT_TOTAL_BYTES) {
+                            emit(Result.failure(IllegalStateException("Backup exceeds import limits")))
+                            return@flow
+                        }
                         when (val name = entry!!.name) {
-                            MANIFEST_FILENAME -> manifestJson = String(zipIn.readBytes(), Charsets.UTF_8)
-                            MEMORIES_JSON -> memoriesJson = String(zipIn.readBytes(), Charsets.UTF_8)
-                            TASKS_JSON -> tasksJson = String(zipIn.readBytes(), Charsets.UTF_8)
-                            COLLECTIONS_JSON -> collectionsJson = String(zipIn.readBytes(), Charsets.UTF_8)
-                            CROSS_REFS_JSON -> crossRefsJson = String(zipIn.readBytes(), Charsets.UTF_8)
-                            else -> if (name.startsWith(IMAGES_DIR) || name.startsWith(AUDIO_DIR)) {
-                                val fileName = File(name).name
-                                val targetFile = File(context.filesDir, fileName)
-                                FileOutputStream(targetFile).use { out -> zipIn.copyTo(out) }
+                            MANIFEST_FILENAME -> manifestJson = readJsonEntryLimited(zipIn) ?: run { emit(Result.failure(IllegalStateException("Backup JSON entry too large"))); return@flow }
+                            MEMORIES_JSON -> memoriesJson = readJsonEntryLimited(zipIn) ?: run { emit(Result.failure(IllegalStateException("Backup JSON entry too large"))); return@flow }
+                            TASKS_JSON -> tasksJson = readJsonEntryLimited(zipIn) ?: run { emit(Result.failure(IllegalStateException("Backup JSON entry too large"))); return@flow }
+                            COLLECTIONS_JSON -> collectionsJson = readJsonEntryLimited(zipIn) ?: run { emit(Result.failure(IllegalStateException("Backup JSON entry too large"))); return@flow }
+                            CROSS_REFS_JSON -> crossRefsJson = readJsonEntryLimited(zipIn) ?: run { emit(Result.failure(IllegalStateException("Backup JSON entry too large"))); return@flow }
+                            else -> {
+                                // Only accept flat, safely-named asset entries. Anything else
+                                // (traversal, nested paths, unexpected files) is skipped.
+                                if (SAFE_ASSET_ENTRY.matches(name)) {
+                                    val fileName = name.substringAfterLast('/')
+                                    if (fileName != "." && fileName != "..") {
+                                        val targetFile = File(context.filesDir, fileName)
+                                        // Defense in depth: canonical path must stay under filesDir.
+                                        val canonicalParent = targetFile.canonicalFile.parentFile
+                                        if (canonicalParent == context.filesDir.canonicalFile) {
+                                            FileOutputStream(targetFile).use { out ->
+                                                // Cap per-entry copy to remaining budget.
+                                                val copied = copyWithLimit(zipIn, out, MAX_IMPORT_TOTAL_BYTES - extractedBytes)
+                                                extractedBytes += copied
+                                            }
+                                            if (extractedBytes > MAX_IMPORT_TOTAL_BYTES) {
+                                                emit(Result.failure(IllegalStateException("Backup exceeds import limits")))
+                                                return@flow
+                                            }
+                                            extractedEntries++
+                                        }
+                                    }
+                                } else {
+                                    // Drain skipped entries with a cap so the stream stays
+                                    // consistent without exposing us to a zip bomb.
+                                    drainLimited(zipIn)
+                                }
                             }
                         }
                         zipIn.closeEntry()
@@ -198,7 +241,11 @@ class BackupRepository @Inject constructor(
             var memoriesImported = 0
 
             for (memory in parsedMemories) {
-                val rewritten = rewriteMemoryAssetPaths(memory).copy(id = 0)
+                // Gson bypasses Kotlin default values, so fields like `type`/`isHidden`
+                // arrive as null from hand-edited or truncated backups and would crash
+                // data-class copy() later. Normalize before use.
+                val normalized = memory.copy(type = memory.type ?: "MEMORY", isHidden = memory.isHidden ?: false)
+                val rewritten = rewriteMemoryAssetPaths(normalized).copy(id = 0)
                 val newId = memoryDao.insertMemory(rewritten).toInt()
                 memoryIdMap[memory.id] = newId
                 memoriesImported++
@@ -331,6 +378,59 @@ class BackupRepository @Inject constructor(
         zipOut.putNextEntry(entry)
         zipOut.write(gson.toJson(payload).toByteArray(Charsets.UTF_8))
         zipOut.closeEntry()
+    }
+
+    /**
+     * Copies at most [limit] bytes from [input] to [output].
+     * Returns the number of bytes actually copied. Used to cap extraction
+     * from untrusted backup archives (zip-bomb protection).
+     */
+    private fun copyWithLimit(input: java.io.InputStream, output: java.io.OutputStream, limit: Long): Long {
+        require(limit > 0) { "Extraction limit reached" }
+        val buffer = ByteArray(64 * 1024)
+        var copied = 0L
+        while (copied < limit) {
+            val toRead = minOf(buffer.size.toLong(), limit - copied).toInt()
+            val read = input.read(buffer, 0, toRead)
+            if (read == -1) break
+            output.write(buffer, 0, read)
+            copied += read
+        }
+        return copied
+    }
+
+    /**
+     * Reads a JSON zip entry fully but refuses entries above [MAX_JSON_ENTRY_BYTES].
+     * Returns null when the entry is too large (zip-bomb / OOM protection).
+     */
+    private fun readJsonEntryLimited(input: java.io.InputStream): String? {
+        val buffer = java.io.ByteArrayOutputStream()
+        val chunk = ByteArray(64 * 1024)
+        var total = 0
+        while (true) {
+            val read = input.read(chunk)
+            if (read == -1) break
+            total += read
+            if (total > MAX_JSON_ENTRY_BYTES) return null
+            buffer.write(chunk, 0, read)
+        }
+        return String(buffer.toByteArray(), Charsets.UTF_8)
+    }
+
+    /**
+     * Reads and discards up to [MAX_JSON_ENTRY_BYTES] bytes from the current entry.
+     * Keeps ZipInputStream position consistent for skipped entries without
+     * buffering unbounded data in memory.
+     */
+    private fun drainLimited(input: java.io.InputStream) {
+        val chunk = ByteArray(64 * 1024)
+        var total = 0
+        while (true) {
+            val read = input.read(chunk)
+            if (read == -1) break
+            total += read
+            if (total > MAX_JSON_ENTRY_BYTES) return
+        }
     }
 
     private fun appVersionName(): String = try {

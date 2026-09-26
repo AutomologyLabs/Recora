@@ -65,7 +65,7 @@ class OverlayService : Service() {
     private var overlayView: ComposeView? = null
     private lateinit var lifecycleOwner: OverlayLifecycleOwner
     private val serviceScope = MainScope()
-    
+
     private var currentMode by mutableStateOf("ADD_MEMORY")
     private var overlayAudioRecorder: OverlayAudioRecorder? = null
 
@@ -82,7 +82,7 @@ class OverlayService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val mode = intent?.getStringExtra("mode") ?: "ADD_MEMORY"
         currentMode = mode
-        
+
         startForegroundService()
 
         if (overlayView == null) {
@@ -158,16 +158,16 @@ class OverlayService : Service() {
     private fun saveUrl(url: String) {
         serviceScope.launch {
             val behavior = settingsRepository.postCaptureBehaviorFlow.first()
-            
+
             // Always save the memory first
-            android.util.Log.d("OverlayService", "Attempting to save URL: $url")
+            // Never log URL content - it is user browsing data.
             val result = memoryRepository.savePendingMemory(
                 imageUris = emptyList(),
                 audioUri = null,
                 userText = null,
                 bookmarkUrl = url
             )
-            
+
             if (behavior == "FOREGROUND") {
                 // Open app to PostCaptureScreen with URL data
                 result.onSuccess { id ->
@@ -219,14 +219,14 @@ class OverlayService : Service() {
     private fun saveText(text: String) {
         serviceScope.launch {
             val behavior = settingsRepository.postCaptureBehaviorFlow.first()
-            
+
             // Always save the memory first
             val result = memoryRepository.savePendingMemory(
                 imageUris = emptyList(),
                 audioUri = null,
                 userText = text
             )
-            
+
             if (behavior == "FOREGROUND") {
                 // Open app to PostCaptureScreen with text data
                 result.onSuccess { id ->
@@ -256,7 +256,7 @@ class OverlayService : Service() {
     private fun saveAudio(path: String) {
         serviceScope.launch {
             val behavior = settingsRepository.postCaptureBehaviorFlow.first()
-            
+
             // Always save the memory first
             val uri = Uri.fromFile(java.io.File(path)).toString()
             val result = memoryRepository.savePendingMemory(
@@ -264,7 +264,7 @@ class OverlayService : Service() {
                 audioUri = uri,
                 userText = null
             )
-            
+
             if (behavior == "FOREGROUND") {
                 // Open app to PostCaptureScreen with audio data
                 result.onSuccess { id ->
@@ -312,7 +312,7 @@ class OverlayService : Service() {
                 val appThemeMode by settingsRepository.appThemeModeFlow.collectAsState(initial = "SYSTEM")
                 val amoledMode by settingsRepository.amoledModeEnabledFlow.collectAsState(initial = false)
                 val selectedColor by settingsRepository.selectedColorFlow.collectAsState(initial = -1)
-                
+
                 val audioAutoStart by settingsRepository.audioAutoStartFlow.collectAsState(initial = false)
 
                 RecoraTheme(
@@ -456,7 +456,7 @@ class OverlayAudioRecorder(private val context: android.content.Context, private
             }
         }
     }
-    
+
     fun cleanup() {
         if (isRecording) {
             stopRecording()
@@ -487,7 +487,7 @@ private fun OverlayContent(
     fun dismiss() {
         scope.launch {
             visibleState.targetState = false
-            delay(300) 
+            delay(300)
             onDismiss()
         }
     }
@@ -530,10 +530,10 @@ private fun OverlayContent(
                         state = draggableState,
                         orientation = Orientation.Vertical,
                         onDragStopped = {
-                            if (offsetY > 150f) { 
+                            if (offsetY > 150f) {
                                 dismiss()
                             } else {
-                                offsetY = 0f 
+                                offsetY = 0f
                             }
                         }
                     )
@@ -553,7 +553,7 @@ private fun OverlayContent(
                             .clip(RoundedCornerShape(2.dp))
                             .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
                     )
-                    
+
                     when (mode) {
                         "ADD_MEMORY" -> {
                             AddMemorySheet(

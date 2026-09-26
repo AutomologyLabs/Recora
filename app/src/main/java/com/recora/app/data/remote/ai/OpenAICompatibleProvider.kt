@@ -87,7 +87,7 @@ class OpenAICompatibleProvider @Inject constructor(
         try {
             val cleanUrl = baseUrl.trim().removeSuffix("/")
             val finalUrl = "$cleanUrl/chat/completions"
-            
+
             val jsonBody = JSONObject().apply {
                 put("model", modelName.trim())
                 put("messages", JSONArray().apply {
@@ -142,7 +142,7 @@ class OpenAICompatibleProvider @Inject constructor(
             // 1. Text Prompt construction
             val promptBuilder = StringBuilder()
             promptBuilder.append(systemPrompt).append("\n\n")
-            
+
             if (bookmarkUrl != null) {
                 promptBuilder.append("Analyze this bookmark: $bookmarkUrl\n")
                 if (!bookmarkTitle.isNullOrBlank()) promptBuilder.append("Title: $bookmarkTitle\n")
@@ -165,7 +165,7 @@ class OpenAICompatibleProvider @Inject constructor(
                 } else {
                    android.util.Base64.encodeToString(img.bytes, android.util.Base64.NO_WRAP)
                 }
-                
+
                 contentList.put(JSONObject().apply {
                     put("type", "image_url")
                     put("image_url", JSONObject().apply {
@@ -175,12 +175,12 @@ class OpenAICompatibleProvider @Inject constructor(
             }
 
             // 3. Construct Request Body
-            // NOTE: Audio is not standard in OpenAI Chat Completions (usually Whisper API). 
-            // We'll skip raw audio bytes here or handle via separate call if needed, 
+            // NOTE: Audio is not standard in OpenAI Chat Completions (usually Whisper API).
+            // We'll skip raw audio bytes here or handle via separate call if needed,
             // but for "Compatible" providers, text+vision is safest overlap.
-            // If audioData exists, we ideally need to transcribe it first. 
+            // If audioData exists, we ideally need to transcribe it first.
             // For now, we'll append a note if audio was dropped or implement transcription later.
-            
+
             val jsonBody = JSONObject().apply {
                 put("model", modelName)
                 put("messages", JSONArray().apply {
@@ -207,24 +207,25 @@ class OpenAICompatibleProvider @Inject constructor(
                 val jsonResponse = JSONObject(bodyStr)
                 val choices = jsonResponse.getJSONArray("choices")
                 val content = choices.getJSONObject(0).getJSONObject("message").getString("content")
-                
+
                 // Parse the JSON content - robustly handle potential markdown wrapping
                 val cleanContent = content.trim().run {
                     if (startsWith("```json")) {
-                        removePrefix("```json").removeSuffix("```").trim() 
+                        removePrefix("```json").removeSuffix("```").trim()
                     } else if (startsWith("```")) {
                         removePrefix("```").removeSuffix("```").trim()
                     } else {
                         this
                     }
                 }
-                
+
                 // Parse the JSON content
                 try {
                     val resultDto = gson.fromJson(content, AiAnalysisDto::class.java)
                     Result.success(resultDto)
                 } catch (e: Exception) {
-                    Result.failure(Exception("Failed to parse JSON from AI: $content", e))
+                    // Do not embed raw AI content in the error message - it may echo user memories.
+                    Result.failure(Exception("Failed to parse JSON from AI response", e))
                 }
             }
         } catch (e: Exception) {
@@ -301,7 +302,7 @@ class OpenAICompatibleProvider @Inject constructor(
                     put("text", message)
                 })
             }
-            
+
             if (imageData != null) {
                 val base64Params = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
                    Base64.getEncoder().encodeToString(imageData.bytes)
@@ -310,7 +311,7 @@ class OpenAICompatibleProvider @Inject constructor(
                 }
                 contentArray.put(JSONObject().apply {
                     put("type", "image_url")
-                    put("image_url", JSONObject().apply { 
+                    put("image_url", JSONObject().apply {
                          put("url", "data:${imageData.mimeType};base64,$base64Params")
                     })
                 })
@@ -372,7 +373,7 @@ class OpenAICompatibleProvider @Inject constructor(
             try {
                 val response = client.newCall(request).execute()
                 val bodyStr = response.body?.string()
-                
+
                 if (!response.isSuccessful || bodyStr == null) {
                     response.close()
                     throw IOException("API request failed (${response.code}): $bodyStr")
@@ -382,19 +383,19 @@ class OpenAICompatibleProvider @Inject constructor(
                 val jsonResponse = JSONObject(bodyStr)
                 val choices = jsonResponse.optJSONArray("choices")
                 if (choices == null || choices.length() == 0) {
-                    Log.e(TAG, "No choices in response: $bodyStr")
+                    Log.e(TAG, "No choices in API response")
                     return Result.failure(Exception("Invalid API response: no choices"))
                 }
-                
+
                 val choice = choices.getJSONObject(0)
                 val assistantMsgJson = choice.getJSONObject("message")
-                
+
                 // Add assistant message to history for potential next turn
                 currentMessages.put(assistantMsgJson)
 
                 // Check if the assistant wants to call tools
                 val toolCalls = assistantMsgJson.optJSONArray("tool_calls")
-                
+
                 if (toolCalls == null || toolCalls.length() == 0) {
                     // No tool calls - this is the final response
                     val content = assistantMsgJson.optString("content", "")
@@ -412,8 +413,9 @@ class OpenAICompatibleProvider @Inject constructor(
                     val fnName = function.getString("name")
                     val fnArgsStr = function.optString("arguments", "{}")
 
-                    Log.d(TAG, "Executing tool: $fnName with args: $fnArgsStr")
-                    
+                    // Never log tool arguments - they contain user memory-derived content.
+                    Log.d(TAG, "Executing tool: $fnName")
+
                     val argsMap = try {
                         @Suppress("UNCHECKED_CAST")
                         gson.fromJson(fnArgsStr, Map::class.java) as? Map<String, Any?> ?: emptyMap()
@@ -428,27 +430,27 @@ class OpenAICompatibleProvider @Inject constructor(
                         Log.e(TAG, "Tool execution failed: $fnName", e)
                         "Tool execution error: ${e.message}"
                     }
-                    
+
                     Log.d(TAG, "Tool $fnName result received")
-                    
+
                     currentMessages.put(JSONObject().apply {
                         put("role", "tool")
                         put("tool_call_id", callId)
                         put("name", fnName)
                         put("content", result)
                     })
-                    
+
                     toolCallCount++
                 }
                 // Continue the loop to send tool results back to the model
-                
+
             } catch (e: IOException) {
                 // Check if error is related to tools not being supported
                 val msg = e.message ?: ""
-                val isToolError = msg.contains("404") || msg.contains("400") || 
+                val isToolError = msg.contains("404") || msg.contains("400") ||
                                   msg.contains("tools") || msg.contains("tool use") ||
                                   msg.contains("not supported")
-                
+
                 if (isToolError && toolCallCount == 0 && toolExecutor != null) {
                     Log.w(TAG, "Tool request failed ($msg). Retrying without tools.")
                     // Retry without tools
@@ -499,8 +501,8 @@ class OpenAICompatibleProvider @Inject constructor(
              emit(ChatStreamEvent.Thinking("Processing..."))
              // Fallback to blocking sendMessage to ensure tool execution loops work correctly.
              val result = sendMessage(conversationHistory, message, systemPrompt, toolExecutor)
-             result.onSuccess { 
-                 emit(ChatStreamEvent.Content(it)) 
+             result.onSuccess {
+                 emit(ChatStreamEvent.Content(it))
                  emit(ChatStreamEvent.Done)
              }.onFailure { emit(ChatStreamEvent.Error(it)) }
          } catch (e: Exception) {
@@ -519,8 +521,8 @@ class OpenAICompatibleProvider @Inject constructor(
         try {
              emit(ChatStreamEvent.Thinking("Processing media..."))
              val result = sendMessageWithMedia(conversationHistory, message, audioData, imageData, systemPrompt, toolExecutor)
-             result.onSuccess { 
-                 emit(ChatStreamEvent.Content(it)) 
+             result.onSuccess {
+                 emit(ChatStreamEvent.Content(it))
                  emit(ChatStreamEvent.Done)
              }.onFailure { emit(ChatStreamEvent.Error(it)) }
         } catch (e: Exception) {

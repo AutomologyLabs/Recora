@@ -7,6 +7,7 @@ import com.recora.app.domain.identity.ContentFingerprint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.security.DigestInputStream
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -21,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val TAG = "FileUtils"
+private const val MAX_IMAGE_DOWNLOAD_BYTES = 10L * 1024 * 1024 // 10 MB
 
 data class FingerprintedFile(val uri: Uri, val fingerprint: ContentFingerprint)
 
@@ -167,6 +169,9 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 if (connection.responseCode !in 200..299) return@withContext null
                 val contentType = connection.contentType
                 if (contentType != null && !contentType.startsWith("image/")) return@withContext null
+                // Cap download size to prevent disk exhaustion from a malicious URL.
+                val contentLength = connection.contentLengthLong
+                if (contentLength > MAX_IMAGE_DOWNLOAD_BYTES) return@withContext null
                 val inputStream = connection.inputStream
 
                 val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
@@ -174,9 +179,19 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 val file = File(context.filesDir, fileName)
                 val outputStream = FileOutputStream(file)
 
+                var written = 0L
                 inputStream.use { input ->
                     outputStream.use { output ->
-                        input.copyTo(output)
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read == -1) break
+                            written += read
+                            if (written > MAX_IMAGE_DOWNLOAD_BYTES) {
+                                throw IOException("Image download exceeded size limit")
+                            }
+                            output.write(buffer, 0, read)
+                        }
                     }
                 }
                 val newFileUri = Uri.fromFile(file)
