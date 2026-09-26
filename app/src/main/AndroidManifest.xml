@@ -63,6 +63,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="recora" android:host="detail" />
+                <data android:scheme="recora" android:host="post-capture-edit" />
             </intent-filter>
 
             <!-- Shortcuts Reference -->

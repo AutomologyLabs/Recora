@@ -94,9 +94,11 @@ class MemoryRepository @Inject constructor(
 
     suspend fun savePendingMemory(
         imageUris: List<String> = emptyList(),
+        videoUris: List<String> = emptyList(),
         audioUri: String?,
         userText: String?,
-        bookmarkUrl: String? = null
+        bookmarkUrl: String? = null,
+        tags: List<String> = emptyList()
     ): Result<Long> = try {
         Log.d(TAG, "savePendingMemory called with imageUris count: ${imageUris.size}")
 
@@ -168,7 +170,14 @@ class MemoryRepository @Inject constructor(
         val permanentAudioUri = audioUri?.let {
             Log.d(TAG, "Copying audio to internal storage")
             val newUri = fileUtils.copyFileToInternalStorage(Uri.parse(it), "audio")
-            Log.d(TAG, "Audio copied to: $newUri")
+            Log.d(TAG, "Audio copied")
+            newUri?.toString()
+        }
+
+        val permanentVideoUri = videoUris.firstOrNull()?.let {
+            Log.d(TAG, "Copying video to internal storage")
+            val newUri = fileUtils.copyFileToInternalStorage(Uri.parse(it), "video")
+            Log.d(TAG, "Video copied")
             newUri?.toString()
         }
 
@@ -177,6 +186,7 @@ class MemoryRepository @Inject constructor(
             imageUri = primaryImageUri,
             imageUris = permanentImageUris,
             audioFilePath = permanentAudioUri,
+            videoFilePath = permanentVideoUri,
             originalMediaUri = imageUris.firstOrNull(), // Store the first input URI as the original source
             sourceFingerprint = sourceFingerprint,
             sourceModifiedAt = sourceMetadata?.modifiedAt,
@@ -189,7 +199,7 @@ class MemoryRepository @Inject constructor(
             bookmarkFaviconUrl = bookmarkFaviconUrl,
             aiTitle = null, // Will be filled by AI
             aiSummary = null, // Will be filled by AI
-            aiTags = null, // Will be filled by AI
+            aiTags = if (tags.isEmpty()) null else tags,
             aiImageAnalysis = null,
             aiAudioTranscription = null,
             aiActions = null,

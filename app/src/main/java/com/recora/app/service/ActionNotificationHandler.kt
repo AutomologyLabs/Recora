@@ -104,4 +104,44 @@ class ActionNotificationHandler @Inject constructor(
             else -> context.getString(R.string.notif_title_action)
         }
     }
+
+    // Posted after a captured item is indexed so the user can add tags
+    // without opening the app first.
+    suspend fun notifyCaptureReady(memoryId: Int, sourceName: String?) {
+        val notificationsEnabled = settingsRepository.notificationsEnabledFlow.first()
+        if (!notificationsEnabled) return
+
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
+        val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("recora://post-capture-edit/$memoryId")).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            10_000 + memoryId,
+            intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(context.getString(R.string.notif_capture_ready_title))
+            .setContentText(
+                sourceName?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.notif_capture_ready_body)
+            )
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .build()
+
+        NotificationManagerCompat.from(context).notify(10_000 + memoryId, notification)
+    }
 }

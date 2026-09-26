@@ -28,6 +28,7 @@ import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.recora.app.R
 import com.recora.app.navigation.Screen
+import com.google.accompanist.flowlayout.FlowRow
 import com.recora.app.ui.viewmodels.MemoryCreationViewModel
 import com.recora.app.ui.viewmodels.MemoryCreationUiState
 import com.recora.app.ui.viewmodels.MemoryUpdateViewModel
@@ -41,6 +42,7 @@ import java.util.*
 fun PostCaptureScreen(
     navController: NavController,
     initialImageUri: String? = null,
+    initialVideoUris: List<String>? = null,
     initialAudioUri: String? = null,
     initialUserText: String? = null,
     initialBookmarkUrl: String? = null,
@@ -56,6 +58,7 @@ fun PostCaptureScreen(
     val draftAudioUri by creationViewModel.draftAudioUri.collectAsState()
     val draftUserText by creationViewModel.draftUserText.collectAsState()
     val draftBookmarkUrl by creationViewModel.draftBookmarkUrl.collectAsState()
+    val draftVideoUris by creationViewModel.draftVideoUris.collectAsState()
     val uiState by creationViewModel.uiState.collectAsState()
 
     val context = LocalContext.current
@@ -106,13 +109,19 @@ fun PostCaptureScreen(
             if (initialAudioUri == null) creationViewModel.setDraftAudioUri(memory!!.audioFilePath)
             if (initialUserText == null) creationViewModel.setDraftUserText(memory!!.userText)
             if (initialBookmarkUrl == null) creationViewModel.setDraftBookmarkUrl(memory!!.bookmarkUrl)
+            creationViewModel.setDraftTags(memory!!.aiTags.orEmpty())
         }
     }
 
     // Set initial draft values from navigation arguments
-    LaunchedEffect(initialImageUri, initialAudioUri, initialUserText, initialBookmarkUrl) {
+    LaunchedEffect(initialImageUri, initialVideoUris, initialAudioUri, initialUserText, initialBookmarkUrl) {
         if (initialImageUri != null && draftImageUris.isEmpty()) {
-             creationViewModel.addDraftImageUri(initialImageUri)
+            initialImageUri.split(",").forEach { uri ->
+                if (uri.isNotBlank()) creationViewModel.addDraftImageUri(uri.trim())
+            }
+        }
+        if (!initialVideoUris.isNullOrEmpty() && draftVideoUris.isEmpty()) {
+            creationViewModel.setDraftVideoUris(initialVideoUris)
         }
         if (initialAudioUri != null) creationViewModel.setDraftAudioUri(initialAudioUri)
         if (initialBookmarkUrl != null) creationViewModel.setDraftBookmarkUrl(initialBookmarkUrl)
@@ -327,6 +336,54 @@ fun PostCaptureScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Tags
+            val draftTags by creationViewModel.draftTags.collectAsState()
+            Text(
+                text = stringResource(R.string.post_capture_tags_title),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            if (draftTags.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    draftTags.forEach { tag ->
+                        InputChip(
+                            selected = true,
+                            onClick = { creationViewModel.removeDraftTag(tag) },
+                            label = { Text(tag) },
+                            trailingIcon = {
+                                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.post_capture_cd_remove_tag), modifier = Modifier.size(16.dp))
+                            }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+            var tagInput by remember { mutableStateOf("") }
+            androidx.compose.material3.OutlinedTextField(
+                value = tagInput,
+                onValueChange = { tagInput = it },
+                singleLine = true,
+                placeholder = { Text(stringResource(R.string.post_capture_tags_placeholder)) },
+                trailingIcon = {
+                    IconButton(
+                        onClick = {
+                            creationViewModel.addDraftTag(tagInput)
+                            tagInput = ""
+                        },
+                        enabled = tagInput.isNotBlank()
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.post_capture_cd_add_tag))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             // Save Now Button
             Button(
                 onClick = {
@@ -337,7 +394,8 @@ fun PostCaptureScreen(
                                 imageUri = draftImageUris.firstOrNull(), // Backward compatibility
                                 imageUris = draftImageUris,
                                 audioFilePath = draftAudioUri,
-                                bookmarkUrl = draftBookmarkUrl
+                                bookmarkUrl = draftBookmarkUrl,
+                                aiTags = draftTags.ifEmpty { null }
                             )
                             updateViewModel.updateMemory(updatedMemory)
                             navController.popBackStack(route = Screen.Gallery.route, inclusive = false)

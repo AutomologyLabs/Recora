@@ -33,14 +33,15 @@ sealed class Screen(val route: String) {
         }
     }
 
-    object PostCapture : Screen("post_capture?imageUri={imageUri}&audioUri={audioUri}&userText={userText}&bookmarkUrl={bookmarkUrl}&memoryId={memoryId}") {
-        fun createRoute(imageUri: String? = null, audioUri: String? = null, userText: String? = null, bookmarkUrl: String? = null, memoryId: Int? = null): String {
-            return "post_capture?imageUri=${imageUri ?: ""}&audioUri=${audioUri ?: ""}&userText=${userText ?: ""}&bookmarkUrl=${bookmarkUrl ?: ""}&memoryId=${memoryId ?: ""}"
+    object PostCapture : Screen("post_capture?imageUri={imageUri}&videoUris={videoUris}&audioUri={audioUri}&userText={userText}&bookmarkUrl={bookmarkUrl}&memoryId={memoryId}") {
+        fun createRoute(imageUri: String? = null, videoUris: String? = null, audioUri: String? = null, userText: String? = null, bookmarkUrl: String? = null, memoryId: Int? = null): String {
+            return "post_capture?imageUri=${imageUri ?: ""}&videoUris=${videoUris ?: ""}&audioUri=${audioUri ?: ""}&userText=${userText ?: ""}&bookmarkUrl=${bookmarkUrl ?: ""}&memoryId=${memoryId ?: ""}"
         }
     }
 
     object PostCaptureEdit : Screen("post_capture_edit/{memoryId}") {
         fun createRoute(memoryId: Int) = "post_capture_edit/$memoryId"
+        const val URI_PATTERN = "recora://post-capture-edit/{memoryId}"
     }
 
     object Detail : Screen("detail/{memoryId}") {
@@ -223,6 +224,7 @@ fun AppNavigation(
             route = Screen.PostCapture.route,
             arguments = listOf(
                 navArgument("imageUri") { type = NavType.StringType; nullable = true },
+                navArgument("videoUris") { type = NavType.StringType; nullable = true },
                 navArgument("audioUri") { type = NavType.StringType; nullable = true },
                 navArgument("userText") { type = NavType.StringType; nullable = true },
                 navArgument("bookmarkUrl") { type = NavType.StringType; nullable = true },
@@ -230,6 +232,7 @@ fun AppNavigation(
             )
         ) { backStackEntry ->
             val imageUri = backStackEntry.arguments?.getString("imageUri")?.takeIf { it.isNotEmpty() }
+            val videoUris = backStackEntry.arguments?.getString("videoUris")?.takeIf { it.isNotEmpty() }
             val audioUri = backStackEntry.arguments?.getString("audioUri")?.takeIf { it.isNotEmpty() }
             val userText = backStackEntry.arguments?.getString("userText")?.takeIf { it.isNotEmpty() }
             val bookmarkUrl = backStackEntry.arguments?.getString("bookmarkUrl")?.takeIf { it.isNotEmpty() }
@@ -239,6 +242,7 @@ fun AppNavigation(
             PostCaptureScreen(
                 navController = navController,
                 initialImageUri = imageUri,
+                initialVideoUris = videoUris?.split(","),
                 initialAudioUri = audioUri,
                 initialUserText = userText,
                 initialBookmarkUrl = bookmarkUrl,
@@ -259,7 +263,8 @@ fun AppNavigation(
 
         composable(
             route = Screen.PostCaptureEdit.route,
-            arguments = listOf(navArgument("memoryId") { type = NavType.IntType })
+            arguments = listOf(navArgument("memoryId") { type = NavType.IntType }),
+            deepLinks = listOf(androidx.navigation.navDeepLink { uriPattern = Screen.PostCaptureEdit.URI_PATTERN })
         ) { backStackEntry ->
             val memoryId = backStackEntry.arguments?.getInt("memoryId") ?: 0
             PostCaptureScreen(

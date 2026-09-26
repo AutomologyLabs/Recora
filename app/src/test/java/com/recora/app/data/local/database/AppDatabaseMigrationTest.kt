@@ -41,7 +41,8 @@ class AppDatabaseMigrationTest {
                 AppDatabase.MIGRATION_18_19,
                 AppDatabase.MIGRATION_19_20,
                 AppDatabase.MIGRATION_20_21,
-                AppDatabase.MIGRATION_21_22
+                AppDatabase.MIGRATION_21_22,
+                AppDatabase.MIGRATION_22_23
             ).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
@@ -96,7 +97,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22).build()
+            ).addMigrations(AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -151,7 +152,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22).build()
+            ).addMigrations(AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -194,7 +195,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22).build()
+            ).addMigrations(AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -234,7 +235,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_21_22).build()
+            ).addMigrations(AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(

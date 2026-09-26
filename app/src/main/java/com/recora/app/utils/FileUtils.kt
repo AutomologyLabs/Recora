@@ -64,6 +64,7 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 val fileExtension = when (fileType) {
                     "image" -> ".jpg"
                     "audio" -> ".m4a"
+                    "video" -> ".mp4"
                     else -> ""
                 }
                 val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())

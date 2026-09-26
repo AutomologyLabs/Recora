@@ -30,6 +30,7 @@ data class MemoryEntity(
     val embeddingModelVersion: String? = null,
     val userTitle: String? = null,
     val sourceName: String? = null,
+    val videoFilePath: String? = null,
     
     // Bookmark Data
     val bookmarkUrl: String? = null,
