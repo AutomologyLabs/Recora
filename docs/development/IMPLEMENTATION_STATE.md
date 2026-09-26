@@ -111,7 +111,7 @@ Stop condition: R2/R3 require separate approved scope.
 - Emulator boots on API 36 with host GPU passthrough; SwiftShader software rendering crashes remain a host-specific limitation.
 - Three instrumented tests pass on device: Room v21 opens at version 21 with persistence and recovery, ML Kit OCR extracts expected tokens from a rendered image, and the instrumentation framework runs.
 - App smoke test on device: install succeeds, permissions grant, MainActivity launches, process stays alive without crashes, and the launcher shows Recora.
-- Published release v0.1.0 with the debug APK attached at the GitHub Releases page; main branch and tag pushed to the AutomologyLabs repository.
+- Published release v0.1.0 at the GitHub Releases page with per-ABI split APKs (arm64-v8a and x86_64) attached; the stale pre-hardening universal APK was removed. Main branch and tag pushed to the AutomologyLabs repository.
 - Semantic benchmark with real embeddings: instrumented device test embeds the 30-query corpus with Universal Sentence Encoder and measures lexical, semantic, and hybrid results; recorded in the benchmark methodology.
 - APK size review: per-ABI split APKs enabled (arm64-v8a 66 MB, armeabi-v7a 55 MB, x86_64 70 MB) replacing the 160 MB universal build for installs; legacy 32-bit x86 dropped. Instrumented tests pass with splits. Both the universal and arm64 APKs are attached to release v0.1.0.
 - Third-party dependency license audit: NOTICE lists Apache 2.0, MIT, and Google ML Kit terms for all declared dependencies.
