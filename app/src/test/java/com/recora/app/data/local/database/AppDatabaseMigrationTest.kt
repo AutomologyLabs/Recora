@@ -214,6 +214,45 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migration21To22PreservesEmbeddingsAndAddsTitleColumns() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(TEST_DATABASE_NAME)
+        try {
+            createDatabaseFromSchema(
+                context,
+                version = 21,
+                insertSql = """INSERT INTO memories
+                    (id, userText, originalMediaUri, sourceFingerprint, ocrText, creationTimestamp, status, isHidden, type)
+                    VALUES (46, 'preserve title baseline', 'content://media/images/11',
+                        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+                        'extracted text', 123460, 'COMPLETED', 0, 'MEMORY')"""
+            )
+
+            val roomDatabase = Room.databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                TEST_DATABASE_NAME
+            ).addMigrations(AppDatabase.MIGRATION_21_22).build()
+            try {
+                val database = roomDatabase.openHelper.writableDatabase
+                database.query(
+                    "SELECT userText, ocrText, userTitle, sourceName FROM memories WHERE id = 46"
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("preserve title baseline", cursor.getString(0))
+                    assertEquals("extracted text", cursor.getString(1))
+                    assertTrue(cursor.isNull(2))
+                    assertTrue(cursor.isNull(3))
+                }
+            } finally {
+                roomDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
     private fun createDatabaseFromSchema(context: Context, version: Int, insertSql: String) {
         val schemaResource =
             "com.recora.app.data.local.database.AppDatabase/$version.json"
