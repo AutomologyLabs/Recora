@@ -49,6 +49,18 @@ No baseline may call a hosted model to reinterpret the query unless the evaluate
 - Do not claim semantic or hybrid improvement without measured improvement on agreed success metrics and no unexplained critical-query regression.
 - Product thresholds for Top-k, zero-result, time-to-find, abandonment, and first success remain unresolved; Phase 13 must set them with product owner before release decision.
 
+## Measured baseline (API 36 emulator, Universal Sentence Encoder float32)
+
+On-device instrumented run over the 30-query corpus with USE embeddings:
+
+```text
+LEXICAL:  Top-1 1.00  Top-3 1.00  Top-5 1.00  zero-results 0/30
+SEMANTIC: Top-1 0.87  Top-3 0.90  Top-5 0.90  zero-results 0/30
+HYBRID:   Top-1 1.00  Top-3 1.00  Top-5 1.00  zero-results 0/30
+```
+
+Hybrid maintains the lexical baseline's perfect results while adding semantic candidate recall; no regression observed on this corpus. Semantic-only falls short on exact-code queries (booking references, model numbers), which the hybrid ranker covers through lexical scoring. Corpus is small (22 records); rerun on larger synthetic corpora and representative devices before claiming production-scale quality.
+
 ## Reproducibility
 
 Keep scenario IDs stable. Change expected/acceptable labels only with written rationale and review; preserve previous corpus/scenario revision in Git history. New ranking code must not edit its own expected labels to make tests pass. Add representative device/runtime and offline conditions when Android harness is available.

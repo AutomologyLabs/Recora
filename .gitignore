@@ -27,6 +27,8 @@ credentials.json
 *.task
 *.literlm
 *.onnx
+# Test-only embedding model is part of the benchmark fixture
+!app/src/androidTest/assets/*.tflite
 
 # Diagnostics and OS noise
 *.hprof
