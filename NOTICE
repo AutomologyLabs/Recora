@@ -4,3 +4,25 @@ See LICENSE for the retained copyright notice.
 
 The inherited source is licensed under the MIT License. Copyright notice retained in LICENSE:
 Copyright (c) 2025 Ayanda Phaketsi
+
+Third-party dependencies and their licenses:
+
+Apache License 2.0:
+- AndroidX (core, Compose, Room, WorkManager, Glance, security-crypto, lifecycle, navigation)
+- Dagger Hilt
+- Retrofit, OkHttp
+- Gson
+- Coil
+- Accompanist
+- Markwon
+- Kotlin coroutines
+- MediaPipe tasks (text embedder, GenAI)
+- Google GenAI SDK
+- Android desugar_jdk_libs
+
+MIT License:
+- Jsoup
+- Groq Java SDK
+
+Google ML Kit text recognition is bundled under the Google ML Kit terms of service:
+https://developers.google.com/ml-kit/terms
