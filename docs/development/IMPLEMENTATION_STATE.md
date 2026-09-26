@@ -1,14 +1,14 @@
 # Implementation State
 
-Current phase: R1 release hardening (repository-side); Phases 5–10 complete
-Completed phases: 0 - clean repository baseline established; 1 - source audit documented; 2 - R1 contracts and benchmark scenarios defined; 3 - architecture and persistence plan documented; 4 - content identity and ingestion implemented; 5 - OCR processing; 6 - lexical retrieval; 7 - semantic embeddings; 8 - hybrid ranking; 9 - cloud consent + service removal; 10 - Recora identity/namespace rebrand
-Current milestone: Repository-side R1 release hardening and gate records
-Current commit: 303acc1 feat: set retrieval-first search prompt and R1 version
-Test status: Full `testDebugUnitTest` and `assembleDebug` pass with Temurin JDK 17.0.20.1 and Android SDK 36. 44 tests pass under Robolectric. Emulator SIGSEGV prevents device/instrumented tests.
-Benchmark status: Lexical baseline passes all 30 queries (zero zero-result, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives controlled, evidence present). Semantic and hybrid comparisons against real embeddings await device model runs.
-Known issues: Existing origin is `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization. Emulator 37.1.11 and 37.3.1 crash in bundled SwiftShader; device runtime remains unverified. Prompt-injection boundary tests and device performance validation remain blocked without an emulator/device.
+Current phase: R1 device validation complete; release published
+Completed phases: 0 through 10 as listed; device validation; release v0.1.0
+Current milestone: R1 published at GitHub Releases
+Current commit: 9d023ee test: add on-device database and OCR tests
+Test status: 46 Robolectric tests pass; 3 instrumented tests pass on API 36 emulator (Room v21 on-device persistence, on-device OCR extracting expected tokens, instrumentation framework). App installs, launches, and runs without crash; launcher shows Recora. Emulator boots with host GPU passthrough; SwiftShader software rendering crashes remain a host limitation.
+Benchmark status: Lexical baseline passes all 30 queries (zero zero-result, Top-5 inclusive at or above 0.8, Top-1 inclusive at or above 0.4, hard negatives controlled, evidence present, latency budget met). On-device OCR verified. Semantic and hybrid comparisons against real embeddings still await a device model run.
+Known issues: Debug APK is 160 MB; evaluate ABI splits or on-demand native libs before a production release. Third-party dependency license review remains open. Prompt-injection boundary tests and on-device reliability scenarios (battery, Doze, storage pressure) remain open.
 Deferred work: Launcher icon artwork redesign; R2/R3 features; multi-reference history; stale/deleted source state
-Next phase: R1 device validation and release decision when a device/emulator is available
+Next phase: Remaining R1 hardening items or R2 scope by separate approval
 
 ## Phase 4 progress
 
@@ -105,6 +105,13 @@ NEXT PHASE: R1 device validation and release decision when a device/emulator is 
 Blocked without a device/emulator (environment): prompt-injection boundary tests, device performance validation, reliability scenarios on-device, representative-device testing, semantic/hybrid benchmark with real embeddings.
 
 Stop condition: R2/R3 require separate approved scope.
+
+## Device validation and release
+
+- Emulator boots on API 36 with host GPU passthrough; SwiftShader software rendering crashes remain a host-specific limitation.
+- Three instrumented tests pass on device: Room v21 opens at version 21 with persistence and recovery, ML Kit OCR extracts expected tokens from a rendered image, and the instrumentation framework runs.
+- App smoke test on device: install succeeds, permissions grant, MainActivity launches, process stays alive without crashes, and the launcher shows Recora.
+- Published release v0.1.0 with the debug APK attached at the GitHub Releases page; main branch and tag pushed to the AutomologyLabs repository.
 
 ## Phase 0 gate
 
