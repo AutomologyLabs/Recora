@@ -53,6 +53,13 @@ class MemoryDetailViewModel @Inject constructor(
         }
     }
 
+    fun renameMemory(userTitle: String) {
+        val memory = _memory.value ?: return
+        viewModelScope.launch {
+            memoryRepository.updateMemory(memory.copy(userTitle = userTitle.takeIf { it.isNotBlank() }))
+        }
+    }
+
     fun createTask(
         memoryId: Int,
         title: String,

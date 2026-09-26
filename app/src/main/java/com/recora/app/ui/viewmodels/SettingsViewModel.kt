@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -44,6 +45,7 @@ class SettingsViewModel @Inject constructor(
     private val screenshotObserver: ScreenshotObserver,
     private val chatGeminiService: com.recora.app.data.remote.ChatGeminiService,
     private val backupRepository: com.recora.app.data.repository.BackupRepository,
+    private val memoryRepository: com.recora.app.data.repository.MemoryRepository,
     private val openAICompatibleProvider: com.recora.app.data.remote.ai.OpenAICompatibleProvider,
     private val geminiProvider: com.recora.app.data.remote.ai.GeminiProvider
 ) : ViewModel() {
@@ -65,6 +67,21 @@ class SettingsViewModel @Inject constructor(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = false
+        )
+
+    data class ProcessingCounts(val pending: Int, val processing: Int, val indexed: Int)
+
+    val processingCounts: StateFlow<ProcessingCounts> =
+        memoryRepository.getMemories().map { memories ->
+            ProcessingCounts(
+                pending = memories.count { it.status == "PENDING" || it.status == "FAILED" },
+                processing = memories.count { it.status == "PROCESSING" },
+                indexed = memories.count { it.status == "COMPLETED" }
+            )
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = ProcessingCounts(0, 0, 0)
         )
 
     // API Key State

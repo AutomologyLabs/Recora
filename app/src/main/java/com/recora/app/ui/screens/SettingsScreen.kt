@@ -516,6 +516,18 @@ fun SettingsScreen(
                 description = stringResource(R.string.settings_card_data_description)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val processingCounts by viewModel.processingCounts.collectAsState()
+                    Text(
+                        text = stringResource(
+                            R.string.settings_processing_status,
+                            processingCounts.pending,
+                            processingCounts.processing,
+                            processingCounts.indexed
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
                     OutlinedButton(
                         onClick = { 
                             val fileName = "recora_backup_${java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())}.zip"
