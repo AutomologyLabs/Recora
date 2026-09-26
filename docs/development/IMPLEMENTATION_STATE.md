@@ -117,6 +117,7 @@ Stop condition: R2/R3 require separate approved scope.
 - Third-party dependency license audit: NOTICE lists Apache 2.0, MIT, and Google ML Kit terms for all declared dependencies.
 - Security review with fixes: backup import hardened against zip-slip/path traversal with entry allowlists and size caps; content removed from all logcat logging; keystore failure falls back to volatile in-memory preferences with secure_settings excluded from backups; network security config blocks cleartext except localhost for locally hosted runtimes; invisible overlay handles pass through touches; image downloads capped; malformed backup JSON normalized. Regression tests added for backup import security.
 - Item naming: Room v21→22 migration adds user title and source name columns; ingestion records the source display name; placeholder titles removed; display chain is user title, then AI title, then source name; rename dialog in detail view; names indexed in lexical search; indexing status shown in settings.
+- Capture tagging: Room v22→23 migration adds a video file path column; post-capture screen gains tag input with chips; camera captures multiple photos and videos in one session with a Done summary; indexed captures post a notification that opens the tagging screen via deep link. Release APKs refreshed.
 
 ## Phase 0 gate
 
