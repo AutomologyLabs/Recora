@@ -254,6 +254,44 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migration22To23PreservesTitlesAndAddsVideoColumn() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(TEST_DATABASE_NAME)
+        try {
+            createDatabaseFromSchema(
+                context,
+                version = 22,
+                insertSql = """INSERT INTO memories
+                    (id, userText, originalMediaUri, sourceFingerprint, ocrText, userTitle, sourceName, creationTimestamp, status, isHidden, type)
+                    VALUES (47, 'preserve video baseline', 'content://media/video/12',
+                        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+                        'extracted text', 'My clip', 'VID_1.mp4', 123461, 'COMPLETED', 0, 'MEMORY')"""
+            )
+
+            val roomDatabase = Room.databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                TEST_DATABASE_NAME
+            ).addMigrations(AppDatabase.MIGRATION_22_23).build()
+            try {
+                val database = roomDatabase.openHelper.writableDatabase
+                database.query(
+                    "SELECT userTitle, sourceName, videoFilePath FROM memories WHERE id = 47"
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("My clip", cursor.getString(0))
+                    assertEquals("VID_1.mp4", cursor.getString(1))
+                    assertTrue(cursor.isNull(2))
+                }
+            } finally {
+                roomDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
     private fun createDatabaseFromSchema(context: Context, version: Int, insertSql: String) {
         val schemaResource =
             "com.recora.app.data.local.database.AppDatabase/$version.json"
