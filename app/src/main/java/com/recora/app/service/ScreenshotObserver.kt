@@ -94,7 +94,6 @@ class ScreenshotObserver @Inject constructor(
         Log.d(TAG, "ScreenshotObserver stopped")
     }
 
-    private val handler = Handler(Looper.getMainLooper())
 
     override fun onChange(selfChange: Boolean, uri: Uri?) {
         super.onChange(selfChange, uri)
@@ -114,7 +113,7 @@ class ScreenshotObserver @Inject constructor(
                 settingsRepository.autoIndexPhotosFlow.first()
             }
             if (enabled) {
-                enqueueScreenshot(uri, showToast = isScreenshot)
+                enqueueScreenshot(uri)
             }
         }
     }
@@ -173,12 +172,12 @@ class ScreenshotObserver @Inject constructor(
                     existing.sourceModifiedAt != cursor.getLong(modifiedIndex) ||
                     existing.sourceSizeBytes != cursor.getLong(sizeIndex)
                 val interrupted = existing?.status == "PENDING" || existing?.status == "PROCESSING"
-                if (sourceChanged || interrupted) enqueueScreenshot(imageUri, showToast = false)
+                if (sourceChanged || interrupted) enqueueScreenshot(imageUri)
             }
         }
     }
 
-    private fun enqueueScreenshot(uri: Uri, showToast: Boolean) {
+    private fun enqueueScreenshot(uri: Uri) {
         val inputData = Data.Builder()
             .putString(MemoryProcessingWorker.KEY_IMAGE_URI, uri.toString())
             .build()
@@ -188,16 +187,6 @@ class ScreenshotObserver @Inject constructor(
             .build()
         val workName = "screenshot-${UUID.nameUUIDFromBytes(uri.toString().toByteArray())}"
         workManager.enqueueUniqueWork(workName, ExistingWorkPolicy.KEEP, workRequest)
-
-        if (showToast) {
-            handler.post {
-                android.widget.Toast.makeText(
-                    context,
-                    "Screenshot saved to Recora!",
-                    android.widget.Toast.LENGTH_SHORT
-                ).show()
-            }
-        }
     }
 
     private fun hasImagePermission(): Boolean {

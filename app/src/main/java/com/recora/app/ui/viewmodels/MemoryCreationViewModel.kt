@@ -43,6 +43,30 @@ class MemoryCreationViewModel @Inject constructor(
     private val _draftBookmarkUrl = MutableStateFlow<String?>(null)
     val draftBookmarkUrl: StateFlow<String?> = _draftBookmarkUrl.asStateFlow()
 
+    private val _draftTags = MutableStateFlow<List<String>>(emptyList())
+    val draftTags: StateFlow<List<String>> = _draftTags.asStateFlow()
+
+    private val _draftVideoUris = MutableStateFlow<List<String>>(emptyList())
+    val draftVideoUris: StateFlow<List<String>> = _draftVideoUris.asStateFlow()
+
+    fun setDraftVideoUris(uris: List<String>) {
+        _draftVideoUris.value = uris
+    }
+
+    fun addDraftTag(tag: String) {
+        val trimmed = tag.trim()
+        if (trimmed.isEmpty() || _draftTags.value.any { it.equals(trimmed, ignoreCase = true) }) return
+        _draftTags.value = _draftTags.value + trimmed
+    }
+
+    fun removeDraftTag(tag: String) {
+        _draftTags.value = _draftTags.value.filterNot { it.equals(tag, ignoreCase = true) }
+    }
+
+    fun setDraftTags(tags: List<String>) {
+        _draftTags.value = tags
+    }
+
     fun addDraftImageUri(uri: String) {
         _draftImageUris.value = _draftImageUris.value + uri
     }
@@ -84,11 +108,13 @@ class MemoryCreationViewModel @Inject constructor(
 
     fun createMemory() {
         val imageUris = _draftImageUris.value
+        val videoUris = _draftVideoUris.value
         val audioUri = _draftAudioUri.value
         val userText = _draftUserText.value
         val bookmarkUrl = _draftBookmarkUrl.value
+        val tags = _draftTags.value
 
-        if (imageUris.isEmpty() && audioUri == null && userText.isNullOrBlank() && bookmarkUrl.isNullOrBlank()) {
+        if (imageUris.isEmpty() && videoUris.isEmpty() && audioUri == null && userText.isNullOrBlank() && bookmarkUrl.isNullOrBlank()) {
             _uiState.value = MemoryCreationUiState.Error(context.getString(R.string.vm_memory_required))
             return
         }
@@ -98,9 +124,11 @@ class MemoryCreationViewModel @Inject constructor(
 
             val result = memoryRepository.savePendingMemory(
                 imageUris = imageUris,
+                videoUris = videoUris,
                 audioUri = audioUri,
                 userText = userText,
-                bookmarkUrl = bookmarkUrl
+                bookmarkUrl = bookmarkUrl,
+                tags = tags
             )
 
             result.onSuccess { newId ->
@@ -114,8 +142,10 @@ class MemoryCreationViewModel @Inject constructor(
     fun resetState() {
         _uiState.value = MemoryCreationUiState.Idle
         _draftImageUris.value = emptyList()
+        _draftVideoUris.value = emptyList()
         _draftAudioUri.value = null
         _draftUserText.value = null
         _draftBookmarkUrl.value = null
+        _draftTags.value = emptyList()
     }
 }

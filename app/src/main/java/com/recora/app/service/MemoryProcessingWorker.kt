@@ -119,6 +119,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
             if (!cloudConsent) {
                 memoryDao.updateMemory(freshMemory.copy(status = "COMPLETED"))
                 Log.d(TAG, "Cloud enrichment disabled; memory ${memory.id} completed with local data")
+                notifyCaptureReadyIfCaptured(freshMemory)
                 continue
             }
 
@@ -142,6 +143,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
                         actionNotificationHandler.notifyAction(action, memory.id)
                     }
                 }
+                notifyCaptureReadyIfCaptured(freshMemory)
             } else {
                 val e = result.exceptionOrNull()
                 Log.e(TAG, "Failed to process memory ${memory.id}", e)
@@ -159,6 +161,13 @@ class MemoryProcessingWorker @AssistedInject constructor(
         }
 
         return Result.success()
+    }
+
+    private suspend fun notifyCaptureReadyIfCaptured(memory: com.recora.app.data.local.entity.MemoryEntity) {
+        // Only captured sources (screenshots, photos, videos) get the tag prompt;
+        // manual saves already went through the tagging screen.
+        if (memory.originalMediaUri.isNullOrBlank()) return
+        actionNotificationHandler.notifyCaptureReady(memory.id, memory.sourceName)
     }
 
     private suspend fun generateEmbeddingIfNeeded(memory: com.recora.app.data.local.entity.MemoryEntity) {
