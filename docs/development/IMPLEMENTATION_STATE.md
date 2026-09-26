@@ -6,8 +6,8 @@ Current milestone: R1 published at GitHub Releases
 Current commit: 9d023ee test: add on-device database and OCR tests
 Test status: 46 Robolectric tests pass; 3 instrumented tests pass on API 36 emulator (Room v21 on-device persistence, on-device OCR extracting expected tokens, instrumentation framework). App installs, launches, and runs without crash; launcher shows Recora. Emulator boots with host GPU passthrough; SwiftShader software rendering crashes remain a host limitation.
 Benchmark status: On-device benchmark with Universal Sentence Encoder embeddings measured over 30 queries: lexical Top-1/3/5 = 1.00, semantic 0.87/0.90/0.90, hybrid 1.00; zero results 0/30 for all methods. Hybrid maintains the lexical baseline with semantic recall and no regression. Lexical unit-test gates also pass.
-Known issues: Debug APK is 160 MB; evaluate ABI splits or on-demand native libs before a production release. Third-party dependency license review remains open. Prompt-injection boundary tests and on-device reliability scenarios (battery, Doze, storage pressure) remain open.
-Deferred work: Launcher icon artwork redesign; R2/R3 features; multi-reference history; stale/deleted source state
+Known issues: Debug APK is 160 MB universal; per-ABI split APKs (55 to 70 MB) are the release path and the universal build remains available. Prompt-injection boundary is structural (provider system instructions built only from the app resource plus the user's own preference; saved content flows as user-turn data) and is verified by code review; automated injection tests remain open. On-device reliability scenarios (battery, Doze, storage pressure) remain open.
+Deferred work: Launcher icon artwork redesign; production release with a real keystore and minify; R2/R3 features; multi-reference history; stale/deleted source state
 Next phase: Remaining R1 hardening items or R2 scope by separate approval
 
 ## Phase 4 progress
@@ -113,6 +113,8 @@ Stop condition: R2/R3 require separate approved scope.
 - App smoke test on device: install succeeds, permissions grant, MainActivity launches, process stays alive without crashes, and the launcher shows Recora.
 - Published release v0.1.0 with the debug APK attached at the GitHub Releases page; main branch and tag pushed to the AutomologyLabs repository.
 - Semantic benchmark with real embeddings: instrumented device test embeds the 30-query corpus with Universal Sentence Encoder and measures lexical, semantic, and hybrid results; recorded in the benchmark methodology.
+- APK size review: per-ABI split APKs enabled (arm64-v8a 66 MB, armeabi-v7a 55 MB, x86_64 70 MB) replacing the 160 MB universal build for installs; legacy 32-bit x86 dropped. Instrumented tests pass with splits. Both the universal and arm64 APKs are attached to release v0.1.0.
+- Third-party dependency license audit: NOTICE lists Apache 2.0, MIT, and Google ML Kit terms for all declared dependencies.
 
 ## Phase 0 gate
 
