@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Blocks cleartext HTTP for all traffic except localhost.
+
+    API keys are sent as Authorization headers to the configured AI endpoint.
+    Allowing cleartext to remote hosts would expose those keys (and all user
+    memory content sent for AI analysis) to network interception. Localhost is
+    exempt so users can point the OpenAI-compatible provider at on-device or
+    locally-hosted runtimes (Ollama, LM Studio, LocalAI).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

@@ -29,13 +29,22 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     // and preference-only flows do not require AndroidKeyStore.
     private val masterKeyAlias: String by lazy { MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC) }
     private val encryptedPrefs: android.content.SharedPreferences by lazy {
-        EncryptedSharedPreferences.create(
-            "secure_settings",
-            masterKeyAlias,
-            context,
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
+        try {
+            EncryptedSharedPreferences.create(
+                "secure_settings",
+                masterKeyAlias,
+                context,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        } catch (e: Exception) {
+            // The Android Keystore master key never transfers between devices, so after a
+            // cloud/device restore the encrypted file cannot be decrypted and create() throws.
+            // Fall back to volatile in-memory prefs so the app still launches; the user
+            // simply has to re-enter their API key. Never fall back to plaintext storage.
+            android.util.Log.e("SettingsRepository", "Encrypted prefs unavailable; using volatile fallback", e)
+            InMemorySharedPreferences()
+        }
     }
 
     private object PreferencesKeys {
@@ -58,14 +67,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val USER_CONTEXT_SUMMARY = stringPreferencesKey("user_context_summary")
         val USER_CONTEXT_GENERATION_FREQUENCY = stringPreferencesKey("user_context_generation_frequency") // "ALWAYS", "DAILY", "WEEKLY", "MANUAL"
         val LAST_CONTEXT_GENERATION_TIMESTAMP = longPreferencesKey("last_context_generation_timestamp")
-        
+
         // Edge Gesture
         val EDGE_GESTURE_ENABLED = booleanPreferencesKey("edge_gesture_enabled")
         val EDGE_GESTURE_SIDE = stringPreferencesKey("edge_gesture_side") // "LEFT", "RIGHT"
         val EDGE_GESTURE_ACTION_SWIPE_UP = stringPreferencesKey("edge_gesture_action_swipe_up")
         val EDGE_GESTURE_ACTION_SWIPE_DOWN = stringPreferencesKey("edge_gesture_action_swipe_down")
         val EDGE_GESTURE_ACTION_DOUBLE_TAP = stringPreferencesKey("edge_gesture_action_double_tap")
-        
+
         // Edge Gesture Appearance
         val EDGE_GESTURE_POSITION_Y = intPreferencesKey("edge_gesture_position_y") // 0-100 percentage
         val EDGE_GESTURE_HEIGHT_PERCENT = intPreferencesKey("edge_gesture_height_percent") // 10-100
@@ -77,7 +86,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val AUDIO_AUTO_START = booleanPreferencesKey("audio_auto_start")
         val POST_CAPTURE_BEHAVIOR = stringPreferencesKey("post_capture_behavior") // "BACKGROUND", "FOREGROUND"
         val AUTO_REMINDERS_ENABLED = booleanPreferencesKey("auto_reminders_enabled")
-        
+
         // AI Provider
         val AI_PROVIDER = stringPreferencesKey("ai_provider") // "GEMINI", "GROQ"
         val GEMINI_MODEL_ID = stringPreferencesKey("gemini_model_id")
@@ -92,11 +101,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val LATEST_CHANGE_LOG = stringPreferencesKey("latest_change_log")
         val HAS_SHOWN_UPDATE_LOG = booleanPreferencesKey("has_shown_update_log")
 
-        
+
         // Custom Provider
         val CUSTOM_BASE_URL = stringPreferencesKey("custom_base_url")
         val CUSTOM_MODEL_NAME = stringPreferencesKey("custom_model_name")
-        
+
         // Deletion Sync
         val SYNC_DELETION_ENABLED = booleanPreferencesKey("sync_deletion_enabled")
     }
@@ -118,7 +127,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             }
         }
     }
-    
+
     val apiKeyFlow: Flow<String?> = flow {
         emit(encryptedPrefs.getString("api_key_secure", null))
     }
@@ -274,7 +283,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             settings[PreferencesKeys.TASK_SCREEN_ENABLED] = enabled
         }
     }
-    
+
     // Highlights
     val showHighlightsFlow: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
@@ -572,7 +581,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         .map { preferences ->
             preferences[PreferencesKeys.CUSTOM_MODEL_NAME] ?: "gpt-4o"
         }
-    
+
     val customApiKeyFlow: Flow<String?> = flow {
         emit(encryptedPrefs.getString("custom_api_key_secure", null))
     }
@@ -613,5 +622,90 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.dataStore.edit { settings ->
             settings[PreferencesKeys.SYNC_DELETION_ENABLED] = enabled
         }
+    }
+}
+
+/**
+ * Volatile, in-memory SharedPreferences implementation used only when
+ * EncryptedSharedPreferences cannot be created (e.g. after a device restore
+ * where the Keystore master key did not transfer). Data is never persisted to
+ * disk, so no plaintext secrets are written. Values vanish on process death,
+ * which is the intended degradation: the user re-enters their API key.
+ */
+private class InMemorySharedPreferences : android.content.SharedPreferences {
+    private val map = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    private val listeners = java.util.concurrent.CopyOnWriteArrayList<android.content.SharedPreferences.OnSharedPreferenceChangeListener>()
+
+    override fun getAll(): MutableMap<String, *> = HashMap(map)
+    override fun getString(key: String?, defValue: String?): String? = (map[key] as? String) ?: defValue
+    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? =
+        (map[key] as? Set<String>)?.toMutableSet() ?: defValues
+    override fun getInt(key: String?, defValue: Int): Int = (map[key] as? Number)?.toInt() ?: defValue
+    override fun getLong(key: String?, defValue: Long): Long = (map[key] as? Number)?.toLong() ?: defValue
+    override fun getFloat(key: String?, defValue: Float): Float = (map[key] as? Number)?.toFloat() ?: defValue
+    override fun getBoolean(key: String?, defValue: Boolean): Boolean = (map[key] as? Boolean) ?: defValue
+    override fun contains(key: String?): Boolean = map.containsKey(key)
+
+    private fun notifyChange(key: String) {
+        listeners.forEach { it.onSharedPreferenceChanged(this, key) }
+    }
+
+    override fun edit(): android.content.SharedPreferences.Editor {
+        return InMemoryEditor()
+    }
+
+    override fun registerOnSharedPreferenceChangeListener(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener?) {
+        if (listener != null) listeners.add(listener)
+    }
+    override fun unregisterOnSharedPreferenceChangeListener(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener?) {
+        listeners.remove(listener)
+    }
+
+    private inner class InMemoryEditor : android.content.SharedPreferences.Editor {
+        private val pendingRemovals = mutableSetOf<String>()
+        private val pendingValues = mutableMapOf<String, Any>()
+
+        private fun applyPending() {
+            pendingRemovals.forEach {
+                map.remove(it)
+                notifyChange(it)
+            }
+            pendingValues.forEach { (k, v) ->
+                map[k] = v
+                notifyChange(k)
+            }
+        }
+
+        override fun putString(key: String?, value: String?): android.content.SharedPreferences.Editor {
+            if (key != null) value?.let { pendingValues[key] = it } ?: pendingRemovals.add(key)
+            return this
+        }
+        override fun putStringSet(key: String?, values: MutableSet<String>?): android.content.SharedPreferences.Editor {
+            if (key != null) values?.let { pendingValues[key] = it.toSet() } ?: pendingRemovals.add(key)
+            return this
+        }
+        override fun putInt(key: String?, value: Int): android.content.SharedPreferences.Editor {
+            if (key != null) pendingValues[key] = value
+            return this
+        }
+        override fun putLong(key: String?, value: Long): android.content.SharedPreferences.Editor {
+            if (key != null) pendingValues[key] = value
+            return this
+        }
+        override fun putFloat(key: String?, value: Float): android.content.SharedPreferences.Editor {
+            if (key != null) pendingValues[key] = value
+            return this
+        }
+        override fun putBoolean(key: String?, value: Boolean): android.content.SharedPreferences.Editor {
+            if (key != null) pendingValues[key] = value
+            return this
+        }
+        override fun remove(key: String?): android.content.SharedPreferences.Editor {
+            if (key != null) { pendingValues.remove(key); pendingRemovals.add(key) }
+            return this
+        }
+        override fun clear(): android.content.SharedPreferences.Editor { pendingRemovals.addAll(this@InMemorySharedPreferences.map.keys); pendingValues.clear(); return this }
+        override fun commit(): Boolean { applyPending(); return true }
+        override fun apply() { applyPending() }
     }
 }

@@ -93,11 +93,11 @@ class EdgeGestureService : Service() {
 
         if (dual || side == "LEFT") {
             leftHandle = createHandleView(visible)
-            addHandleToWindow(leftHandle!!, true, w, h, y)
+            addHandleToWindow(leftHandle!!, true, w, h, y, visible)
         }
         if (dual || side == "RIGHT") {
             rightHandle = createHandleView(visible)
-            addHandleToWindow(rightHandle!!, false, w, h, y)
+            addHandleToWindow(rightHandle!!, false, w, h, y, visible)
         }
     }
 
@@ -129,11 +129,20 @@ class EdgeGestureService : Service() {
         }
     }
 
-    private fun addHandleToWindow(view: View, left: Boolean, w: Int, h: Int, y: Int) {
+    private fun addHandleToWindow(view: View, left: Boolean, w: Int, h: Int, y: Int, touchable: Boolean) {
         val params = WindowManager.LayoutParams(
             w, h,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            // Invisible handles must not intercept touches: a transparent overlay that
+            // captures input over other apps' edges is an input-interception hazard.
+            // FLAG_NOT_TOUCHABLE lets touches pass through to the underlying app.
+            if (touchable) {
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            } else {
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+            },
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = (if (left) Gravity.START else Gravity.END) or Gravity.TOP
