@@ -645,7 +645,15 @@ private fun MemoryOptionsSheet(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            stringResource(R.string.gallery_options_for, memory.aiTitle ?: stringResource(R.string.gallery_options_memory_fallback)),
+            stringResource(
+                R.string.gallery_options_for,
+                com.recora.app.domain.displayTitle(
+                    userTitle = memory.userTitle,
+                    aiTitle = memory.aiTitle,
+                    sourceName = memory.sourceName,
+                    fallback = stringResource(R.string.gallery_options_memory_fallback)
+                )
+            ),
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(bottom = 16.dp)
         )
@@ -872,7 +880,12 @@ fun HighlightMemoryCard(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = memory.aiTitle ?: stringResource(R.string.gallery_untitled_memory),
+                    text = com.recora.app.domain.displayTitle(
+                        userTitle = memory.userTitle,
+                        aiTitle = memory.aiTitle,
+                        sourceName = memory.sourceName,
+                        fallback = stringResource(R.string.gallery_untitled_memory)
+                    ),
                     style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                     color = Color.White,
                     maxLines = 2,

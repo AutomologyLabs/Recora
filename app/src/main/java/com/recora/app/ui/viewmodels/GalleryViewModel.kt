@@ -91,11 +91,16 @@ class GalleryViewModel @Inject constructor(
             val items = allMemories.map { memory ->
                 IndexedContent(
                     id = memory.id.toString(),
-                    title = memory.aiTitle,
+                    title = com.recora.app.domain.displayTitle(
+                        userTitle = memory.userTitle,
+                        aiTitle = memory.aiTitle,
+                        sourceName = memory.sourceName
+                    ).takeIf { it != "Untitled" },
                     body = listOfNotNull(
                         memory.userText,
                         memory.aiSummary,
                         memory.ocrText,
+                        memory.sourceName,
                         memory.aiTags?.joinToString(" ")
                     ).joinToString(" ").takeIf { it.isNotBlank() },
                     kind = memory.type

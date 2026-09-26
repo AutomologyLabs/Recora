@@ -181,6 +181,7 @@ class MemoryRepository @Inject constructor(
             sourceFingerprint = sourceFingerprint,
             sourceModifiedAt = sourceMetadata?.modifiedAt,
             sourceSizeBytes = sourceMetadata?.sizeBytes,
+            sourceName = imageUris.firstOrNull()?.let { readSourceDisplayName(Uri.parse(it)) },
             bookmarkUrl = bookmarkUrl,
             bookmarkTitle = bookmarkTitle,
             bookmarkDescription = bookmarkDescription,
@@ -509,7 +510,8 @@ class MemoryRepository @Inject constructor(
             sourceFingerprint = fingerprint.sha256,
             sourceModifiedAt = sourceMetadata.modifiedAt,
             sourceSizeBytes = sourceMetadata.sizeBytes,
-            aiTitle = "New Screenshot", // Placeholder title
+            sourceName = readSourceDisplayName(uri),
+            aiTitle = null,
             aiSummary = null,
             aiTags = null,
             aiImageAnalysis = null,
@@ -521,6 +523,28 @@ class MemoryRepository @Inject constructor(
         memoryDao.insertMemory(memoryEntity)
         Log.d(TAG, "Inserted new pending memory")
         enqueueMemoryProcessing()
+    }
+
+    private fun readSourceDisplayName(uri: Uri): String? {
+        return try {
+            when (uri.scheme) {
+                "content" -> context.contentResolver.query(
+                    uri,
+                    arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME))
+                    } else null
+                } ?: null
+                "file" -> uri.lastPathSegment?.takeIf { it.isNotBlank() }
+                else -> null
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private suspend fun updateMemoryFromChangedSource(

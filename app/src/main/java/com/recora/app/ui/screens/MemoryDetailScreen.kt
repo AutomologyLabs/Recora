@@ -178,7 +178,8 @@ fun MemoryDetailScreen(
                 onPlayAudio = viewModel::playAudio,
                 onPauseAudio = viewModel::pauseAudio,
                 onSeekAudio = viewModel::seekAudio,
-                onDelete = viewModel::deleteMemory
+                onDelete = viewModel::deleteMemory,
+                onRename = viewModel::renameMemory
             )
         } ?: run {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -206,12 +207,15 @@ fun MemoryDetailContent(
     onPauseAudio: () -> Unit = {},
     onSeekAudio: (Float) -> Unit = {},
     onDelete: (MemoryEntity) -> Unit = {},
+    onRename: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showFullscreenImage by remember { mutableStateOf(false) }
     var fullscreenInitialIndex by remember { mutableStateOf(0) }
     val context = LocalContext.current
     var showAddTaskSheet by remember { mutableStateOf(false) }
+    var showRenameDialog by remember { mutableStateOf(false) }
+    var renameText by remember { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val density = LocalDensity.current
@@ -380,11 +384,23 @@ fun MemoryDetailContent(
                     // Title & Date
                     item {
                         Text(
-                            text = memory.aiTitle ?: stringResource(R.string.gallery_untitled_memory),
+                            text = com.recora.app.domain.displayTitle(
+                                userTitle = memory.userTitle,
+                                aiTitle = memory.aiTitle,
+                                sourceName = memory.sourceName,
+                                fallback = stringResource(R.string.gallery_untitled_memory)
+                            ),
                             style = MaterialTheme.typography.headlineLarge.copy(
                                 fontWeight = FontWeight.Bold
                             ),
-                            color = MaterialTheme.colorScheme.onBackground
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.clickable { showRenameDialog = true }
+                        )
+                        Text(
+                            text = stringResource(R.string.memory_detail_rename_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clickable { showRenameDialog = true }
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
@@ -605,10 +621,43 @@ fun MemoryDetailContent(
                     onDismissRequest = { showFullscreenImage = false },
                     onShare = onShare,
                     onEdit = onEdit,
-                    memoryTitle = memory.aiTitle ?: stringResource(R.string.memory_detail_fallback),
+                    memoryTitle = com.recora.app.domain.displayTitle(
+                        userTitle = memory.userTitle,
+                        aiTitle = memory.aiTitle,
+                        sourceName = memory.sourceName,
+                        fallback = stringResource(R.string.memory_detail_fallback)
+                    ),
                     creationTimestamp = memory.creationTimestamp
                 )
             }
+        }
+
+        if (showRenameDialog) {
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { showRenameDialog = false },
+                title = { Text(stringResource(R.string.memory_detail_rename_title)) },
+                text = {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = renameText,
+                        onValueChange = { renameText = it },
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.memory_detail_rename_placeholder)) }
+                    )
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            onRename(renameText.trim())
+                            showRenameDialog = false
+                        }
+                    ) { Text(stringResource(R.string.common_save)) }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { showRenameDialog = false }) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                }
+            )
         }
         
         if (showAddTaskSheet) {

@@ -108,7 +108,12 @@ fun MemoryCard(
                     .padding(16.dp)
             ) {
                 Text(
-                    text = memory.aiTitle ?: stringResource(R.string.memory_card_untitled),
+                    text = com.recora.app.domain.displayTitle(
+                        userTitle = memory.userTitle,
+                        aiTitle = memory.aiTitle,
+                        sourceName = memory.sourceName,
+                        fallback = stringResource(R.string.memory_card_untitled)
+                    ),
                     style = MaterialTheme.typography.titleMedium.copy(
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
                     ),
