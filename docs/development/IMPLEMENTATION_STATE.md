@@ -1,14 +1,14 @@
 # Implementation State
 
-Current phase: R1 hardening complete; v0.2.0 signed release published
-Completed phases: 0 through 10 as listed; device validation; security review and fixes; icon, R8, and v0.2.0 release
-Current milestone: Signed minified production builds published
-Current commit: eb4b4de feat: Recora icon, R8 minify, and v0.2.0
-Test status: 51 Robolectric tests pass; 4 instrumented tests pass on API 36 emulator; debug and signed release builds pass; release APK installs and launches without crash on the emulator.
+Current phase: R2/R3 shipped; v0.2.0 release current
+Completed phases: R1 complete (0-10, device validation, security review); R2 UNDERSTAND (summaries/tags via opt-in cloud, related memories, chat Q&A); R3 ACT (tasks default on, AI extraction with per-item approval, reminders, calendar, export)
+Current milestone: R2/R3 capabilities shipped in v0.2.0
+Current commit: d8fe9c8 feat: add related memories to detail view
+Test status: 56 Robolectric tests pass; 4 instrumented tests pass on API 36 emulator; debug and signed release builds pass; release APK installs and launches without crash on the emulator.
 Benchmark status: On-device benchmark with Universal Sentence Encoder embeddings: lexical Top-1/3/5 = 1.00, semantic 0.87/0.90/0.90, hybrid 1.00; zero results 0/30 for all methods.
-Known issues: Debug APK is 160 MB universal; per-ABI split APKs (55 to 70 MB) are the release path and the universal build remains available. Prompt-injection boundary is structural (provider system instructions built only from the app resource plus the user's own preference; saved content flows as user-turn data) and is verified by code review; automated injection tests remain open. On-device reliability scenarios (battery, Doze, storage pressure) remain open.
-Deferred work: Widget tag entry; on-device reliability scenarios (battery, Doze, storage pressure); automated prompt-injection tests; R2/R3 features; multi-reference history; stale/deleted source state
-Next phase: R2 scope by separate approval
+Known issues: Prompt-injection boundary is structural (provider system instructions built only from the app resource plus the user's own preference; saved content flows as user-turn data) and is verified by code review; automated injection tests remain open. On-device reliability scenarios (battery, Doze, storage pressure) remain open.
+Deferred work: Widget tag entry; automated prompt-injection tests; multi-reference history; stale/deleted source state
+Next phase: R2/R3 follow-up polish or new scope by separate approval
 
 ## Icon, R8, and v0.2.0 release
 
@@ -126,6 +126,8 @@ Stop condition: R2/R3 require separate approved scope.
 - Security review with fixes: backup import hardened against zip-slip/path traversal with entry allowlists and size caps; content removed from all logcat logging; keystore failure falls back to volatile in-memory preferences with secure_settings excluded from backups; network security config blocks cleartext except localhost for locally hosted runtimes; invisible overlay handles pass through touches; image downloads capped; malformed backup JSON normalized. Regression tests added for backup import security.
 - Item naming: Room v21→22 migration adds user title and source name columns; ingestion records the source display name; placeholder titles removed; display chain is user title, then AI title, then source name; rename dialog in detail view; names indexed in lexical search; indexing status shown in settings.
 - Capture tagging: Room v22→23 migration adds a video file path column; post-capture screen gains tag input with chips; camera captures multiple photos and videos in one session with a Done summary; indexed captures post a notification that opens the tagging screen via deep link. Release APKs refreshed.
+- R2 related memories: detail view shows a Related row ranking other items by embedding similarity with a shared-tags fallback when no embeddings exist; RED/GREEN tests for the fallback ranking.
+- R3 scope verified: task screen enabled by default, AI task extraction creates unapproved tasks requiring per-item approval, reminder and calendar notifications require explicit user taps, task export available. All inherited and wired.
 
 ## Phase 0 gate
 
