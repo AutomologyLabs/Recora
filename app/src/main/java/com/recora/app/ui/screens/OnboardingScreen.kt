@@ -668,7 +668,9 @@ fun PermissionsPage() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     
-    // Permission Launchers
+    // Permission Launchers. Only core indexing/notification permissions are
+    // offered here; camera and microphone are requested when a capture
+    // feature is actually used.
     val permissionsToRequest = mutableListOf<String>()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
@@ -676,8 +678,6 @@ fun PermissionsPage() {
     } else {
         permissionsToRequest.add(Manifest.permission.READ_EXTERNAL_STORAGE)
     }
-    permissionsToRequest.add(Manifest.permission.CAMERA)
-    permissionsToRequest.add(Manifest.permission.RECORD_AUDIO)
 
     var hasNotificationPermission by remember { mutableStateOf(false) }
     var hasCameraPermission by remember { mutableStateOf(false) }

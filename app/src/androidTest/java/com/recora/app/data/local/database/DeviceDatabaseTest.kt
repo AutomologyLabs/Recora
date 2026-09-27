@@ -30,7 +30,8 @@ class DeviceDatabaseTest {
                 AppDatabase.MIGRATION_20_21,
                 AppDatabase.MIGRATION_21_22,
                 AppDatabase.MIGRATION_22_23,
-                AppDatabase.MIGRATION_23_24
+                AppDatabase.MIGRATION_23_24,
+                AppDatabase.MIGRATION_24_25
             )
             .build()
     }
@@ -42,8 +43,8 @@ class DeviceDatabaseTest {
     }
 
     @Test
-    fun databaseOpensAtVersion24AndPersistsMemory() = runBlocking {
-        assertEquals(24, database.openHelper.readableDatabase.version)
+    fun databaseOpensAtCurrentVersionAndPersistsMemory() = runBlocking {
+        assertEquals(25, database.openHelper.readableDatabase.version)
 
         database.memoryDao().insertMemory(
             MemoryEntity(

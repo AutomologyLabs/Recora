@@ -78,13 +78,21 @@ class GalleryViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
+    val trashedMemories: StateFlow<List<MemoryEntity>> = memoryRepository.getTrashedMemories()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
     private val _memories = memoryRepository.getMemories()
 
     val memories: StateFlow<List<MemoryEntity>> = combine(
         _searchText,
         _memories,
-        _selectedFilter
-    ) { text, allMemories, filter ->
+        _selectedFilter,
+        trashedMemories
+    ) { text, allMemories, filter, trashed ->
         val filteredBySearch = if (text.isBlank()) {
             allMemories
         } else {
@@ -128,6 +136,7 @@ class GalleryViewModel @Inject constructor(
             "Notes" -> filteredBySearch.filter { !it.userText.isNullOrBlank() }
             "Audio" -> filteredBySearch.filter { it.audioFilePath != null }
             "Bookmarks" -> filteredBySearch.filter { it.bookmarkUrl != null }
+            "Trash" -> trashed
             "Collections" -> emptyList() // Handled by UI to show collection list
             "All" -> filteredBySearch
             else -> filteredBySearch // Should not happen with defined filters
@@ -231,14 +240,33 @@ class GalleryViewModel @Inject constructor(
     fun deleteFullMemory(memoryId: Int) {
         viewModelScope.launch {
             try {
-                val memoryToDelete = memoryRepository.getMemory(memoryId).first()
-                memoryToDelete?.let { memoryRepository.deleteMemory(it) }
+                memoryRepository.trashMemory(memoryId)
             } catch (e: Exception) {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && 
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
                     e is android.app.RecoverableSecurityException) {
                     _pendingDeletionIntent.value = e.userAction.actionIntent
                 } else {
                     // Log error or show snackbar
+                }
+            }
+        }
+    }
+
+    fun restoreFromTrash(memoryId: Int) {
+        viewModelScope.launch {
+            memoryRepository.restoreMemory(memoryId)
+        }
+    }
+
+    fun deletePermanently(memoryId: Int) {
+        viewModelScope.launch {
+            try {
+                val memoryToDelete = memoryRepository.getMemory(memoryId).first()
+                memoryToDelete?.let { memoryRepository.deletePermanently(it) }
+            } catch (e: Exception) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
+                    e is android.app.RecoverableSecurityException) {
+                    _pendingDeletionIntent.value = e.userAction.actionIntent
                 }
             }
         }

@@ -88,7 +88,7 @@ class BackupRepository @Inject constructor(
         try {
             emit(Result.success(Unit)) // Signal start
 
-            val memories = memoryDao.getAllMemoriesIncludingHidden().first()
+            val memories = memoryDao.getAllMemoriesForExport().first()
             val tasks = taskDao.getAllTasksRaw()
             val collections = collectionDao.getAllCollectionsRaw()
             val crossRefs = collectionDao.getAllCrossRefs()

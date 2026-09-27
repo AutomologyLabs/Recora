@@ -12,6 +12,7 @@ import com.recora.app.service.ScreenshotObserver
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.service.EdgeGestureService
 import com.recora.app.data.local.dao.MemoryDao
+import com.recora.app.data.repository.MemoryRepository
 import android.content.Intent
 import android.os.Build
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +36,9 @@ class RecoraApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var memoryDao: MemoryDao
 
+    @Inject
+    lateinit var memoryRepository: MemoryRepository
+
     private val applicationScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
 
@@ -44,10 +48,17 @@ class RecoraApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        purgeExpiredTrash()
         recoverInterruptedProcessing()
         ifPaused { screenshotObserver.start() }
         ifNotPaused { enqueueMemoryProcessingWorker() }
         checkAndStartEdgeGestureService()
+    }
+
+    private fun purgeExpiredTrash() {
+        applicationScope.launch {
+            memoryRepository.purgeExpiredTrash()
+        }
     }
 
     private fun ifNotPaused(action: () -> Unit) {
