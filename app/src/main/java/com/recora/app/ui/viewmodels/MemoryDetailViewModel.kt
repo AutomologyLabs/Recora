@@ -11,6 +11,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -22,6 +24,55 @@ class MemoryDetailViewModel @Inject constructor(
 
     private val _memory = MutableStateFlow<MemoryEntity?>(null)
     val memory: StateFlow<MemoryEntity?> = _memory.asStateFlow()
+
+    val relatedMemories: StateFlow<List<MemoryEntity>> =
+        combine(
+            _memory,
+            memoryRepository.getMemories()
+        ) { current, allMemories ->
+            val others = allMemories.filter { it.id != current?.id }
+            if (current == null || others.isEmpty()) return@combine emptyList()
+
+            val embedding = current.embedding?.let { decodeEmbedding(it) }
+            if (embedding != null) {
+                val embeddedOthers = others.mapNotNull { other ->
+                    val vector = other.embedding?.let { decodeEmbedding(it) } ?: return@mapNotNull null
+                    com.recora.app.search.EmbeddedContent(other.id.toString(), vector)
+                }
+                val ranked = com.recora.app.search.SemanticSearchEngine.search(embedding, embeddedOthers)
+                    .take(RELATED_LIMIT)
+                val scoreById = ranked.associate { it.id to it.similarity }
+                others
+                    .filter { scoreById.containsKey(it.id.toString()) }
+                    .sortedByDescending { scoreById[it.id.toString()] }
+            } else {
+                val ranked = com.recora.app.domain.rankRelatedTags(
+                    tags = current.aiTags.orEmpty(),
+                    candidates = others.map { other ->
+                        com.recora.app.domain.TrackedTagsItem(other.id.toLong(), other.aiTags.orEmpty())
+                    },
+                    excludeId = current.id.toLong()
+                ).take(RELATED_LIMIT)
+                val orderById = ranked.withIndex().associate { it.value.itemId to it.index }
+                others
+                    .filter { orderById.containsKey(it.id.toLong()) }
+                    .sortedBy { orderById[it.id.toLong()] }
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            started = kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    private fun decodeEmbedding(json: String): FloatArray? = try {
+        com.google.gson.Gson().fromJson(json, FloatArray::class.java)
+    } catch (_: Exception) {
+        null
+    }
+
+    private companion object {
+        const val RELATED_LIMIT = 6
+    }
 
     private val _pendingDeletionIntent = MutableStateFlow<android.app.PendingIntent?>(null)
     val pendingDeletionIntent = _pendingDeletionIntent.asStateFlow()
