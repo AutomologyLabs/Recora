@@ -41,7 +41,7 @@ class OpenInAppActivity : ComponentActivity() {
             androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
         } else null
 
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+        val text = com.recora.app.utils.InputGuard.sanitizeSharedText(intent.getStringExtra(Intent.EXTRA_TEXT))
 
         // Forward to MainActivity which will handle routing to PostCaptureScreen
         val mainIntent = Intent(this, MainActivity::class.java).apply {

@@ -35,8 +35,8 @@ class ShareCalendarActivity : ComponentActivity() {
     }
 
     private fun handleCalendarShare() {
-        val eventTitle = intent.getStringExtra(Intent.EXTRA_SUBJECT)
-        val eventDescription = intent.getStringExtra(Intent.EXTRA_TEXT)
+        val eventTitle = com.recora.app.utils.InputGuard.sanitizeSharedText(intent.getStringExtra(Intent.EXTRA_SUBJECT))
+        val eventDescription = com.recora.app.utils.InputGuard.sanitizeSharedText(intent.getStringExtra(Intent.EXTRA_TEXT))
 
         val userText = listOfNotNull(eventTitle, eventDescription).joinToString("\n\n")
 

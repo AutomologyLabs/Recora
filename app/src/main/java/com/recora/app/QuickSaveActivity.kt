@@ -48,7 +48,7 @@ class QuickSaveActivity : ComponentActivity() {
                     androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.toString()
                 } else null
 
-                val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                val text = com.recora.app.utils.InputGuard.sanitizeSharedText(intent.getStringExtra(Intent.EXTRA_TEXT))
 
                 // Extract URL from text if present
                 val urlRegex = "(https?://\\S+)".toRegex()
@@ -59,9 +59,9 @@ class QuickSaveActivity : ComponentActivity() {
 
                 if (urlMatch != null) {
                     // URL found - extract it and get remaining text
-                    bookmarkUrl = urlMatch.value
-                    val remainingText = text.replace(bookmarkUrl, "").trim()
-                    userText = if (remainingText.isBlank()) null else remainingText
+                    bookmarkUrl = com.recora.app.utils.InputGuard.sanitizeUrl(urlMatch.value)
+                    val remainingText = bookmarkUrl?.let { text?.replace(it, "") }?.trim()
+                    userText = remainingText?.takeIf { it.isNotBlank() }
                 } else {
                     // No URL - treat as regular text
                     bookmarkUrl = null

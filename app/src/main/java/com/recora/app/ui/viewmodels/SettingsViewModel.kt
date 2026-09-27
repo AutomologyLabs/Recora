@@ -805,7 +805,12 @@ class SettingsViewModel @Inject constructor(
                 settingsRepository.saveCustomApiKey(key)
                 _customUiState.value = ApiKeyUiState.Success(context.getString(R.string.vm_custom_validated))
             }.onFailure { e ->
-                _customUiState.value = ApiKeyUiState.Error(context.getString(R.string.vm_custom_validation_failed, e.message ?: ""))
+                val message = if (e.message?.contains("Cleartext HTTP traffic", ignoreCase = true) == true) {
+                    context.getString(R.string.vm_custom_cleartext_blocked)
+                } else {
+                    context.getString(R.string.vm_custom_validation_failed, e.message ?: "")
+                }
+                _customUiState.value = ApiKeyUiState.Error(message)
             }
         }
     }
