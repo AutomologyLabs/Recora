@@ -88,7 +88,7 @@ class ShareActivity : ComponentActivity() {
                     androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.toString()
                 } else null
 
-                val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                val text = com.recora.app.utils.InputGuard.sanitizeSharedText(intent.getStringExtra(Intent.EXTRA_TEXT))
 
                 if (quickSave) {
                     // Extract URL from text if present

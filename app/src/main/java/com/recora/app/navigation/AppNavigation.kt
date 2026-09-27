@@ -104,7 +104,7 @@ fun AppNavigation(
             
             // Extract URL from text if present
             val urlRegex = "(https?://\\S+)".toRegex()
-            val bookmarkUrl = sharedText?.let { urlRegex.find(it)?.value }
+            val bookmarkUrl = sharedText?.let { urlRegex.find(it)?.value }?.let { com.recora.app.utils.InputGuard.sanitizeUrl(it) }
             
             navController.navigate(
                 Screen.PostCapture.createRoute(
