@@ -56,6 +56,7 @@ fun SettingsScreen(
     val showInShareSheet by viewModel.showInShareSheet.collectAsState()
     val taskScreenEnabled by viewModel.taskScreenEnabled.collectAsState()
     val backupUiState by viewModel.backupUiState.collectAsState()
+    val backgroundPaused by viewModel.backgroundProcessingPaused.collectAsState()
     
     var showAboutScreen by remember { mutableStateOf(false) }
     var pendingFeature by remember { mutableStateOf<String?>(null) }
@@ -526,6 +527,15 @@ fun SettingsScreen(
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    // Kill switch: pauses all background processing
+                    SettingToggleItem(
+                        icon = Icons.Default.PauseCircle,
+                        title = stringResource(R.string.settings_toggle_pause_background_title),
+                        description = stringResource(R.string.settings_toggle_pause_background_description),
+                        checked = backgroundPaused,
+                        onCheckedChange = { viewModel.toggleBackgroundProcessing(it) }
                     )
 
                     OutlinedButton(

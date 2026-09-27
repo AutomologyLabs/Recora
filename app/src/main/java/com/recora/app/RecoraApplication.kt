@@ -45,9 +45,21 @@ class RecoraApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         recoverInterruptedProcessing()
-        screenshotObserver.start()
-        enqueueMemoryProcessingWorker()
+        ifPaused { screenshotObserver.start() }
+        ifNotPaused { enqueueMemoryProcessingWorker() }
         checkAndStartEdgeGestureService()
+    }
+
+    private fun ifNotPaused(action: () -> Unit) {
+        applicationScope.launch {
+            if (!settingsRepository.backgroundProcessingPausedFlow.first()) action()
+        }
+    }
+
+    private fun ifPaused(action: () -> Unit) {
+        applicationScope.launch {
+            if (settingsRepository.backgroundProcessingPausedFlow.first()) action()
+        }
     }
 
     // No workers run before WorkManager initializes during onCreate, so any

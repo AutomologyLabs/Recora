@@ -84,6 +84,13 @@ class SettingsViewModel @Inject constructor(
             initialValue = ProcessingCounts(0, 0, 0)
         )
 
+    val backgroundProcessingPaused: StateFlow<Boolean> = settingsRepository.backgroundProcessingPausedFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
+
     // API Key State
     private val _apiKeyUiState = MutableStateFlow<ApiKeyUiState>(ApiKeyUiState.Idle)
     val apiKeyUiState: StateFlow<ApiKeyUiState> = _apiKeyUiState.asStateFlow()
@@ -332,6 +339,13 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setAutoIndexScreenshots(enabled)
             screenshotObserver.refresh()
+        }
+    }
+
+    fun toggleBackgroundProcessing(paused: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setBackgroundProcessingPaused(paused)
+            if (paused) screenshotObserver.stop() else screenshotObserver.refresh()
         }
     }
 
