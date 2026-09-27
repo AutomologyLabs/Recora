@@ -31,6 +31,7 @@ data class MemoryEntity(
     val userTitle: String? = null,
     val sourceName: String? = null,
     val videoFilePath: String? = null,
+    val allowCloudProcessing: Boolean? = null,
     
     // Bookmark Data
     val bookmarkUrl: String? = null,

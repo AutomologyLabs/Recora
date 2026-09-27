@@ -128,9 +128,9 @@
     <string name="settings_card_ai_title">AI Configuration</string>
     <string name="settings_card_ai_description">Choose your AI provider and configure API keys</string>
     <string name="settings_ai_provider_label">AI Provider</string>
-    <string name="settings_ai_provider_gemini">Gemini</string>
-    <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_local">Local</string>
+    <string name="settings_ai_provider_gemini">Gemini (memories sent to Google)</string>
+    <string name="settings_ai_provider_groq">Groq (memories sent to Groq)</string>
+    <string name="settings_ai_provider_local">Local (stays on this device)</string>
     <string name="settings_ai_provider_custom">Custom</string>
     <string name="settings_gemini_api_key_label">Gemini API Key</string>
     <string name="settings_groq_api_key_label">Groq API Key</string>
