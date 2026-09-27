@@ -1,14 +1,37 @@
 # Implementation State
 
-Current phase: v0.3.0 production release published
-Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; icon, R8, and release v0.3.0
-Current milestone: Production-ready signed release
-Current commit: da3625e chore: bump version to 0.3.0
-Test status: 56 Robolectric tests pass; 4 instrumented tests pass on API 36 emulator; signed release builds pass and install/launch without crash.
+Current phase: v0.4.0 Phase 2 — Privacy boundary and reliability core
+Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; release v0.3.0; v0.4.0 Phase 1 (P0 security/boundary hardening)
+Current milestone: Reliability guarantees and privacy boundary
+Current commit: da9b2b7 docs: rename component inventory file
+Test status: 56 Robolectric tests pass; 4 instrumented tests pass on API 36 emulator; signed release builds pass and install/launch without crash; release APK verified (non-debuggable, strict network policy, no tooling).
 Benchmark status: On-device benchmark with Universal Sentence Encoder embeddings: lexical Top-1/3/5 = 1.00, semantic 0.87/0.90/0.90, hybrid 1.00; zero results 0/30 for all methods.
-Known issues: Prompt-injection boundary is structural (provider system instructions built only from the app resource plus the user's own preference; saved content flows as user-turn data) and is verified by code review; automated injection tests remain open. On-device reliability scenarios (battery, Doze, storage pressure) remain open.
-Deferred work: Widget tag entry; automated prompt-injection tests; multi-reference history; stale/deleted source state
-Next phase: R2/R3 follow-up polish or new scope by separate approval
+Known issues: Non-loopback HTTP blocked by platform policy (ADR-009); automated prompt-injection tests and on-device reliability scenarios remain open.
+Deferred work: Widget tag entry; per-endpoint runtime cleartext consent (platform limitation); multi-reference history; stale/deleted source state
+Next phase: 2 — Privacy boundary and reliability core
+
+## Phase 1 gate (v0.4.0 P0)
+
+PHASE: 1 — Production Security and Boundary Hardening
+OBJECTIVE: Separate debug/release configuration, audit components, harden untrusted intents, verify credentials.
+IMPLEMENTED:
+- Network config split: permissive config moved to src/debug; release requires HTTPS with loopback-only exemptions (localhost, 127.0.0.1, ::1, 10.0.2.2) for on-device AI runtimes; non-loopback HTTP surfaces a clear warning with alternatives.
+- Release verified in the built APK: no debuggable attribute, no PreviewActivity/tooling, strict network config resource present; R8 strips log calls.
+- All exported components inventoried and classified in docs/audit/COMPONENT_INVENTORY.md; ShortcutOverlayActivity requires the shortcut extra; navigation routes validated against an allowlist; bookmark URLs require http/https.
+- Untrusted-intent hardening: InputGuard bounds shared text and URLs at every entry point; PROCESS_TEXT READONLY-flag fallback removed; type-safe parcel reads.
+- Credentials verified: encrypted prefs, secure_settings excluded from backups, keys never logged or in URLs.
+REUSED: Inherited share-sheet/integration surfaces preserved with validation.
+ADAPTED: Network policy, intent validation.
+REPLACED: Global permissive network config removed from release.
+DEFERRED: Per-endpoint runtime cleartext consent (platform limitation, documented in ADR-009).
+TESTS: InputGuard tests pass; full unit suite (56) and instrumented suite (4) pass; debug and release builds pass.
+VALIDATION: Release APK inspected (manifest, resource table); Phase 1 gate checklist satisfied.
+KNOWN RISKS: Non-loopback HTTP blocked by platform policy; warning dialog explains alternatives.
+DOCUMENTATION: docs/audit/COMPONENT_INVENTORY.md, ADR-009.
+GIT STATUS: Clean after phase commit.
+COMMIT: 8e0a993 fix: split network policy per build type and harden intents.
+PHASE GATE: PASS
+NEXT PHASE: 2 — Privacy boundary and reliability core
 
 ## Icon, R8, and v0.2.0 release
 
