@@ -53,6 +53,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val AUTO_INDEX_PHOTOS = booleanPreferencesKey("auto_index_photos")
         val EMBEDDING_MODEL_PATH = stringPreferencesKey("embedding_model_path")
         val CLOUD_ENRICHMENT_ENABLED = booleanPreferencesKey("cloud_enrichment_enabled")
+        val BACKGROUND_PROCESSING_PAUSED = booleanPreferencesKey("background_processing_paused")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val NOTIFICATION_FILTER = stringPreferencesKey("notification_filter") // "ALL", "EVENTS", "TODOS"
         val SHOW_IN_SHARE_SHEET = booleanPreferencesKey("show_in_share_sheet")
@@ -222,6 +223,17 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setCloudEnrichmentEnabled(enabled: Boolean) {
         context.dataStore.edit { settings ->
             settings[PreferencesKeys.CLOUD_ENRICHMENT_ENABLED] = enabled
+        }
+    }
+
+    val backgroundProcessingPausedFlow: Flow<Boolean> = context.dataStore.data
+        .map { preferences ->
+            preferences[PreferencesKeys.BACKGROUND_PROCESSING_PAUSED] ?: false
+        }
+
+    suspend fun setBackgroundProcessingPaused(paused: Boolean) {
+        context.dataStore.edit { settings ->
+            settings[PreferencesKeys.BACKGROUND_PROCESSING_PAUSED] = paused
         }
     }
 

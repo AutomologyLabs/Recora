@@ -110,6 +110,8 @@
     <string name="memory_detail_related_title">Related</string>
     <string name="vm_custom_cleartext_blocked">HTTP is blocked to this address. Recora allows HTTP only for servers running on this device (localhost). For a server on your network, use HTTPS, or bridge it with adb reverse tcp:PORT so it appears as localhost.</string>
     <string name="settings_processing_status">Indexing: %1$d waiting, %2$d processing, %3$d indexed</string>
+    <string name="settings_toggle_pause_background_title">Pause background processing</string>
+    <string name="settings_toggle_pause_background_description">Stop indexing, AI enrichment, and screenshot detection until re-enabled</string>
     <string name="post_capture_tags_title">Tags</string>
     <string name="post_capture_tags_placeholder">Add a tag</string>
     <string name="post_capture_cd_add_tag">Add tag</string>
