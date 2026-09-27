@@ -22,7 +22,7 @@ import com.recora.app.data.local.entity.MemoryCollectionCrossRef
         com.recora.app.data.local.entity.ChatEntity::class,
         com.recora.app.data.local.entity.ChatMessageEntity::class
     ], 
-    version = 23,
+    version = 24,
     exportSchema = true
 )
 @TypeConverters(TagListConverter::class, com.recora.app.data.local.converters.ActionListConverter::class, com.recora.app.data.local.converters.IntListConverter::class)
@@ -78,6 +78,13 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_22_23 = object : androidx.room.migration.Migration(22, 23) {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE memories ADD COLUMN videoFilePath TEXT")
+            }
+        }
+
+        val MIGRATION_23_24 = object : androidx.room.migration.Migration(23, 24) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                // Null means follow the global cloud-enrichment setting
+                database.execSQL("ALTER TABLE memories ADD COLUMN allowCloudProcessing INTEGER")
             }
         }
 
