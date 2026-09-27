@@ -451,7 +451,7 @@ fun GalleryScreen(
                             contentPadding = PaddingValues(horizontal = 16.dp),
                             modifier = Modifier.padding(top = 12.dp)
                         ) {
-                            val filters = listOf("All", "Images", "Notes", "Audio", "Bookmarks", "Collections")
+                            val filters = listOf("All", "Images", "Notes", "Audio", "Bookmarks", "Collections", "Trash")
                             items(filters) { filter ->
                                     val isSelected = selectedFilter == filter
                                     val filterLabel = when (filter) {
@@ -461,6 +461,7 @@ fun GalleryScreen(
                                         "Audio" -> stringResource(R.string.gallery_filter_audio)
                                         "Bookmarks" -> stringResource(R.string.gallery_filter_bookmarks)
                                         "Collections" -> stringResource(R.string.gallery_filter_collections)
+                                        "Trash" -> stringResource(R.string.gallery_filter_trash)
                                         else -> filter
                                     }
                                     FilterChip(
@@ -598,7 +599,8 @@ fun GalleryScreen(
                         memory = memory,
                         onDismiss = { showMemoryOptionsSheet = false },
                         viewModel = viewModel,
-                        navController = navController
+                        navController = navController,
+                        isTrashView = selectedFilter == "Trash"
                     )
                 }
             }
@@ -632,7 +634,8 @@ private fun MemoryOptionsSheet(
     memory: MemoryEntity,
     onDismiss: () -> Unit,
     viewModel: GalleryViewModel,
-    navController: NavController
+    navController: NavController,
+    isTrashView: Boolean = false
 ) {
     var showDeleteMediaDialog by remember { mutableStateOf(false) }
     var showDeleteFullMemoryDialog by remember { mutableStateOf(false) }
@@ -658,6 +661,31 @@ private fun MemoryOptionsSheet(
             modifier = Modifier.padding(bottom = 16.dp)
         )
         Spacer(modifier = Modifier.height(16.dp))
+
+        if (isTrashView) {
+            Button(
+                onClick = {
+                    viewModel.restoreFromTrash(memory.id)
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.gallery_button_restore))
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Button(
+                onClick = { showDeleteFullMemoryDialog = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(stringResource(R.string.gallery_button_delete_permanently))
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.common_dismiss))
+            }
+        } else {
 
         Button(
             onClick = { showDeleteMediaDialog = true },
@@ -688,6 +716,7 @@ private fun MemoryOptionsSheet(
 
         Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.common_dismiss))
+        }
         }
     }
 

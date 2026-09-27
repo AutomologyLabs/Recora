@@ -22,7 +22,7 @@ import com.recora.app.data.local.entity.MemoryCollectionCrossRef
         com.recora.app.data.local.entity.ChatEntity::class,
         com.recora.app.data.local.entity.ChatMessageEntity::class
     ], 
-    version = 24,
+    version = 25,
     exportSchema = true
 )
 @TypeConverters(TagListConverter::class, com.recora.app.data.local.converters.ActionListConverter::class, com.recora.app.data.local.converters.IntListConverter::class)
@@ -85,6 +85,13 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
                 // Null means follow the global cloud-enrichment setting
                 database.execSQL("ALTER TABLE memories ADD COLUMN allowCloudProcessing INTEGER")
+            }
+        }
+
+        val MIGRATION_24_25 = object : androidx.room.migration.Migration(24, 25) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                // Null means the item is not in the trash
+                database.execSQL("ALTER TABLE memories ADD COLUMN trashedAt INTEGER")
             }
         }
 

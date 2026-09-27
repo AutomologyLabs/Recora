@@ -112,6 +112,9 @@
     <string name="settings_processing_status">Indexing: %1$d waiting, %2$d processing, %3$d indexed</string>
     <string name="settings_toggle_pause_background_title">Pause background processing</string>
     <string name="settings_toggle_pause_background_description">Stop indexing, AI enrichment, and screenshot detection until re-enabled</string>
+    <string name="gallery_filter_trash">Trash</string>
+    <string name="gallery_button_restore">Restore</string>
+    <string name="gallery_button_delete_permanently">Delete permanently</string>
     <string name="post_capture_tags_title">Tags</string>
     <string name="post_capture_tags_placeholder">Add a tag</string>
     <string name="post_capture_cd_add_tag">Add tag</string>
@@ -426,7 +429,7 @@
     <string name="onboarding_status_connected">Connected</string>
     <string name="onboarding_powers_title">Enable Powers</string>
     <string name="onboarding_powers_body">To function as your second brain, Recora needs access to your senses.</string>
-    <string name="onboarding_media_access_explainer">Media Access allows auto-detection of screenshots.\n\nNote: Android requires access to all photos. Your privacy is protected - the app only processes screenshots.</string>
+    <string name="onboarding_media_access_explainer">Media access enables auto-detection of screenshots and, if you enable photo indexing, images you choose to index.\n\nNote: Android requires access to all photos for detection. Everything is processed on your device and nothing is uploaded unless you enable cloud AI.</string>
     <string name="onboarding_perm_notifications_title">Notifications</string>
     <string name="onboarding_perm_notifications_desc">For AI insights and reminders</string>
     <string name="onboarding_perm_camera_title">Camera</string>

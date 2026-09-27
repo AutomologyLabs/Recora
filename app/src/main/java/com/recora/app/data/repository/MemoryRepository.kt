@@ -25,6 +25,9 @@ import javax.inject.Singleton
 
 private const val TAG = "MemoryRepository"
 
+// Trash retention: items are purged permanently after 30 days
+private const val TRASH_RETENTION_MS = 30L * 24 * 60 * 60 * 1000
+
 private data class SourceMetadataSnapshot(
     val modifiedAt: Long?,
     val sizeBytes: Long?
@@ -41,10 +44,16 @@ class MemoryRepository @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val urlMetadataExtractor: com.recora.app.utils.UrlMetadataExtractor
 ) {
-    private val workManager = WorkManager.getInstance(context)
+    // Lazy so the repository can be created during Application injection;
+    // eager WorkManager init here would read hiltWorkerFactory before injection.
+    private val workManager by lazy { WorkManager.getInstance(context) }
 
     fun getMemories(): Flow<List<MemoryEntity>> {
         return memoryDao.getAllMemories()
+    }
+
+    fun getTrashedMemories(): Flow<List<MemoryEntity>> {
+        return memoryDao.getTrashedMemories()
     }
 
     fun getMemory(id: Int): Flow<MemoryEntity?> {
@@ -340,6 +349,43 @@ class MemoryRepository @Inject constructor(
     }
 
     suspend fun deleteMemory(memory: MemoryEntity) {
+        // Deleting moves the item to trash so it can be restored; app-owned
+        // files and source references are removed only at purge time.
+        trashMemory(memory.id)
+    }
+
+    suspend fun trashMemory(memoryId: Int) {
+        memoryDao.moveToTrash(memoryId, System.currentTimeMillis())
+        WidgetRefreshManager.refreshWidget(context)
+    }
+
+    suspend fun restoreMemory(memoryId: Int) {
+        memoryDao.restoreFromTrash(memoryId)
+        WidgetRefreshManager.refreshWidget(context)
+    }
+
+    suspend fun purgeExpiredTrash() {
+        val cutoff = System.currentTimeMillis() - TRASH_RETENTION_MS
+        val expired = memoryDao.getTrashedMemories().first().filter { (it.trashedAt ?: 0) < cutoff }
+        for (memory in expired) {
+            memory.imageUri?.let { uriString ->
+                Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
+            }
+            memory.audioFilePath?.let { uriString ->
+                Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
+            }
+            memory.videoFilePath?.let { uriString ->
+                Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
+            }
+            memoryDao.deleteMemory(memory)
+        }
+        if (expired.isNotEmpty()) {
+            Log.d(TAG, "Purged ${expired.size} expired trash items")
+            WidgetRefreshManager.refreshWidget(context)
+        }
+    }
+
+    suspend fun deletePermanently(memory: MemoryEntity) {
         memory.imageUri?.let { uriString ->
             val uri = Uri.parse(uriString)
             if (uri.scheme == "file") { // Only delete app-internal files
@@ -347,6 +393,12 @@ class MemoryRepository @Inject constructor(
             }
         }
         memory.audioFilePath?.let { uriString ->
+            val uri = Uri.parse(uriString)
+            if (uri.scheme == "file") { // Only delete app-internal files
+                fileUtils.deleteFile(uri)
+            }
+        }
+        memory.videoFilePath?.let { uriString ->
             val uri = Uri.parse(uriString)
             if (uri.scheme == "file") { // Only delete app-internal files
                 fileUtils.deleteFile(uri)

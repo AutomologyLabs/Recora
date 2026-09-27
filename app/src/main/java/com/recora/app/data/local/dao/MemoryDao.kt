@@ -25,11 +25,23 @@ interface MemoryDao {
     @Delete
     suspend fun deleteMemory(memory: MemoryEntity)
 
-    @Query("SELECT * FROM memories WHERE isHidden = 0 ORDER BY creationTimestamp DESC")
+    @Query("SELECT * FROM memories WHERE isHidden = 0 AND trashedAt IS NULL ORDER BY creationTimestamp DESC")
     fun getAllMemories(): Flow<List<MemoryEntity>>
 
-    @Query("SELECT * FROM memories ORDER BY creationTimestamp DESC")
+    @Query("SELECT * FROM memories WHERE trashedAt IS NULL ORDER BY creationTimestamp DESC")
     fun getAllMemoriesIncludingHidden(): Flow<List<MemoryEntity>>
+
+    @Query("SELECT * FROM memories ORDER BY creationTimestamp DESC")
+    fun getAllMemoriesForExport(): Flow<List<MemoryEntity>>
+
+    @Query("SELECT * FROM memories WHERE trashedAt IS NOT NULL ORDER BY trashedAt DESC")
+    fun getTrashedMemories(): Flow<List<MemoryEntity>>
+
+    @Query("UPDATE memories SET trashedAt = :timestamp WHERE id = :id AND trashedAt IS NULL")
+    suspend fun moveToTrash(id: Int, timestamp: Long): Int
+
+    @Query("UPDATE memories SET trashedAt = NULL WHERE id = :id")
+    suspend fun restoreFromTrash(id: Int): Int
 
     @Query("SELECT * FROM memories WHERE id = :id")
     fun getMemoryById(id: Int): Flow<MemoryEntity?>
