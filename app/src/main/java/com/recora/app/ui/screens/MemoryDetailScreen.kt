@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -179,7 +180,11 @@ fun MemoryDetailScreen(
                 onPauseAudio = viewModel::pauseAudio,
                 onSeekAudio = viewModel::seekAudio,
                 onDelete = viewModel::deleteMemory,
-                onRename = viewModel::renameMemory
+                onRename = viewModel::renameMemory,
+                onOpenRelated = { relatedId ->
+                    navController.navigate(com.recora.app.navigation.Screen.Detail.createRoute(relatedId))
+                },
+                relatedMemories = viewModel.relatedMemories.collectAsState().value
             )
         } ?: run {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -208,6 +213,8 @@ fun MemoryDetailContent(
     onSeekAudio: (Float) -> Unit = {},
     onDelete: (MemoryEntity) -> Unit = {},
     onRename: (String) -> Unit = {},
+    onOpenRelated: (Int) -> Unit = {},
+    relatedMemories: List<MemoryEntity> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     var showFullscreenImage by remember { mutableStateOf(false) }
@@ -560,6 +567,67 @@ fun MemoryDetailContent(
                                     )
                                 })
                                 Spacer(modifier = Modifier.height(8.dp))
+                            }
+                        }
+                    }
+
+                    // Related Memories
+                    if (relatedMemories.isNotEmpty()) {
+                        item {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Text(
+                                text = stringResource(R.string.memory_detail_related_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            androidx.compose.foundation.lazy.LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(relatedMemories.size) { index ->
+                                    val related = relatedMemories[index]
+                                    Card(
+                                        shape = RoundedCornerShape(16.dp),
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                        ),
+                                        onClick = { onOpenRelated(related.id) },
+                                        modifier = Modifier.width(140.dp)
+                                    ) {
+                                        Column {
+                                            if (related.imageUri != null) {
+                                                coil.compose.AsyncImage(
+                                                    model = related.imageUri,
+                                                    contentDescription = null,
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(90.dp)
+                                                )
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(90.dp)
+                                                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                                                )
+                                            }
+                                            Text(
+                                                text = com.recora.app.domain.displayTitle(
+                                                    userTitle = related.userTitle,
+                                                    aiTitle = related.aiTitle,
+                                                    sourceName = related.sourceName,
+                                                    fallback = stringResource(R.string.gallery_untitled_memory)
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(8.dp)
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

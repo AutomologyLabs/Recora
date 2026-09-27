@@ -107,6 +107,7 @@
     <string name="memory_detail_rename_title">Rename</string>
     <string name="memory_detail_rename_hint">Tap to rename</string>
     <string name="memory_detail_rename_placeholder">Item name</string>
+    <string name="memory_detail_related_title">Related</string>
     <string name="settings_processing_status">Indexing: %1$d waiting, %2$d processing, %3$d indexed</string>
     <string name="post_capture_tags_title">Tags</string>
     <string name="post_capture_tags_placeholder">Add a tag</string>
