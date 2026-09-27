@@ -71,7 +71,8 @@ private val SAFE_ASSET_ENTRY = Regex(
 data class BackupManifest(
     val format: Int,
     val exportedAt: String,
-    val appVersion: String
+    val appVersion: String,
+    val memoriesChecksum: String? = null
 )
 
 @Singleton
@@ -144,14 +145,22 @@ class BackupRepository @Inject constructor(
                     }
 
                     // 2. Manifest first so importers can early-detect the format
+                    // 3. Entity tables. The memories payload is serialized once so
+                    // its checksum can go into the manifest for integrity validation.
+                    val memoriesPayload = gson.toJson(memoriesToExport).toByteArray(Charsets.UTF_8)
+                    val memoriesChecksum = java.security.MessageDigest
+                        .getInstance("SHA-256")
+                        .digest(memoriesPayload)
+                        .joinToString("") { "%02x".format(it) }
+
                     writeJsonEntry(zipOut, MANIFEST_FILENAME, BackupManifest(
                         format = FORMAT_VERSION,
                         exportedAt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US)
                             .format(Date()),
-                        appVersion = appVersionName()
+                        appVersion = appVersionName(),
+                        memoriesChecksum = memoriesChecksum
                     ))
 
-                    // 3. Entity tables
                     writeJsonEntry(zipOut, MEMORIES_JSON, memoriesToExport)
                     writeJsonEntry(zipOut, TASKS_JSON, tasks)
                     writeJsonEntry(zipOut, COLLECTIONS_JSON, collections)
@@ -244,10 +253,25 @@ class BackupRepository @Inject constructor(
                 return@flow
             }
 
-            val format = manifestJson
-                ?.let { runCatching { gson.fromJson(it, BackupManifest::class.java).format }.getOrNull() }
-                ?: 1
+            val manifest = manifestJson
+                ?.let { runCatching { gson.fromJson(it, BackupManifest::class.java) }.getOrNull() }
+            val format = manifest?.format ?: 1
             Log.i(TAG, "Importing backup format=$format")
+
+            // ---------- Integrity ----------
+            // A manifest checksum that does not match the payload means the backup
+            // was truncated or tampered with; refuse rather than import partial data.
+            if (manifest?.memoriesChecksum != null) {
+                val actualChecksum = java.security.MessageDigest
+                    .getInstance("SHA-256")
+                    .digest(memoriesJson.toByteArray(Charsets.UTF_8))
+                    .joinToString("") { "%02x".format(it) }
+                if (!actualChecksum.equals(manifest.memoriesChecksum, ignoreCase = true)) {
+                    Log.w(TAG, "Backup integrity check failed")
+                    emit(Result.failure(IllegalStateException("Backup integrity check failed")))
+                    return@flow
+                }
+            }
 
             // ---------- Memories ----------
             val memoryListType = object : TypeToken<List<MemoryEntity>>() {}.type
