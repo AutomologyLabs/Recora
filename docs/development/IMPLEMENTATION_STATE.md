@@ -1,10 +1,10 @@
 # Implementation State
 
-Current phase: R2/R3 shipped; v0.2.0 release current
-Completed phases: R1 complete (0-10, device validation, security review); R2 UNDERSTAND (summaries/tags via opt-in cloud, related memories, chat Q&A); R3 ACT (tasks default on, AI extraction with per-item approval, reminders, calendar, export)
-Current milestone: R2/R3 capabilities shipped in v0.2.0
-Current commit: d8fe9c8 feat: add related memories to detail view
-Test status: 56 Robolectric tests pass; 4 instrumented tests pass on API 36 emulator; debug and signed release builds pass; release APK installs and launches without crash on the emulator.
+Current phase: v0.3.0 production release published
+Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; icon, R8, and release v0.3.0
+Current milestone: Production-ready signed release
+Current commit: da3625e chore: bump version to 0.3.0
+Test status: 56 Robolectric tests pass; 4 instrumented tests pass on API 36 emulator; signed release builds pass and install/launch without crash.
 Benchmark status: On-device benchmark with Universal Sentence Encoder embeddings: lexical Top-1/3/5 = 1.00, semantic 0.87/0.90/0.90, hybrid 1.00; zero results 0/30 for all methods.
 Known issues: Prompt-injection boundary is structural (provider system instructions built only from the app resource plus the user's own preference; saved content flows as user-turn data) and is verified by code review; automated injection tests remain open. On-device reliability scenarios (battery, Doze, storage pressure) remain open.
 Deferred work: Widget tag entry; automated prompt-injection tests; multi-reference history; stale/deleted source state
@@ -17,6 +17,8 @@ Next phase: R2/R3 follow-up polish or new scope by separate approval
 - R8: minify and resource shrinking enabled with keep rules for Room/Gson entities, Groq SDK reflection, and dontwarn entries for unbundled Markwon decoders and MediaPipe protobuf internals. Verified: assembleRelease passes; signed APK installs and launches without crash.
 - Download sizes: signed release arm64-v8a 38 MB, armeabi-v7a 27 MB, x86_64 42 MB.
 - Release v0.2.0 published with all three signed APKs and release notes.
+- Storage folders: media copies kept in images, audio, and videos subfolders of app-private storage; backup export/import mirrors the folder layout; downloads land in the images folder with unique names and partial-file cleanup.
+- Production release v0.3.0: signed, minified, smoke-tested on the emulator, published with per-ABI APKs.
 
 ## Phase 4 progress
 
