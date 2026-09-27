@@ -1,14 +1,22 @@
 # Implementation State
 
-Current phase: R1 published; security hardening applied
-Completed phases: 0 through 10 as listed; device validation; release v0.1.0; security review and fixes
-Current milestone: Security-hardened R1
-Current commit: 2239626 fix: harden backup import, logging, and network boundaries
-Test status: 51 Robolectric tests pass (including 3 backup-import security regressions); 4 instrumented tests pass on API 36 emulator; assembleDebug passes. App installs, launches, and runs without crash.
+Current phase: R1 hardening complete; v0.2.0 signed release published
+Completed phases: 0 through 10 as listed; device validation; security review and fixes; icon, R8, and v0.2.0 release
+Current milestone: Signed minified production builds published
+Current commit: eb4b4de feat: Recora icon, R8 minify, and v0.2.0
+Test status: 51 Robolectric tests pass; 4 instrumented tests pass on API 36 emulator; debug and signed release builds pass; release APK installs and launches without crash on the emulator.
 Benchmark status: On-device benchmark with Universal Sentence Encoder embeddings: lexical Top-1/3/5 = 1.00, semantic 0.87/0.90/0.90, hybrid 1.00; zero results 0/30 for all methods.
 Known issues: Debug APK is 160 MB universal; per-ABI split APKs (55 to 70 MB) are the release path and the universal build remains available. Prompt-injection boundary is structural (provider system instructions built only from the app resource plus the user's own preference; saved content flows as user-turn data) and is verified by code review; automated injection tests remain open. On-device reliability scenarios (battery, Doze, storage pressure) remain open.
-Deferred work: Launcher icon artwork redesign; production release with a real keystore and minify; R2/R3 features; multi-reference history; stale/deleted source state
-Next phase: Remaining R1 hardening items or R2 scope by separate approval
+Deferred work: Widget tag entry; on-device reliability scenarios (battery, Doze, storage pressure); automated prompt-injection tests; R2/R3 features; multi-reference history; stale/deleted source state
+Next phase: R2 scope by separate approval
+
+## Icon, R8, and v0.2.0 release
+
+- Launcher icon: R monogram adaptive icon with a solid brand background and monochrome layer replaces the inherited art for Android 8+; pre-8 devices keep the inherited raster assets.
+- Release signing: PKCS12 keystore generated at app/release-key.jks (gitignored); credentials recorded in local.properties. Back up the keystore before any machine change.
+- R8: minify and resource shrinking enabled with keep rules for Room/Gson entities, Groq SDK reflection, and dontwarn entries for unbundled Markwon decoders and MediaPipe protobuf internals. Verified: assembleRelease passes; signed APK installs and launches without crash.
+- Download sizes: signed release arm64-v8a 38 MB, armeabi-v7a 27 MB, x86_64 42 MB.
+- Release v0.2.0 published with all three signed APKs and release notes.
 
 ## Phase 4 progress
 
