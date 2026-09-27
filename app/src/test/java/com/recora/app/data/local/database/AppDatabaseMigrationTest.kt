@@ -330,6 +330,43 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migration24To25PreservesConsentAndAddsTrashColumn() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(TEST_DATABASE_NAME)
+        try {
+            createDatabaseFromSchema(
+                context,
+                version = 24,
+                insertSql = """INSERT INTO memories
+                    (id, userText, originalMediaUri, allowCloudProcessing, creationTimestamp, status, isHidden, type)
+                    VALUES (49, 'preserve trash baseline', 'content://media/images/14',
+                        1, 123463, 'COMPLETED', 0, 'MEMORY')"""
+            )
+
+            val roomDatabase = Room.databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                TEST_DATABASE_NAME
+            ).addMigrations(AppDatabase.MIGRATION_24_25).build()
+            try {
+                val database = roomDatabase.openHelper.writableDatabase
+                database.query(
+                    "SELECT userText, allowCloudProcessing, trashedAt FROM memories WHERE id = 49"
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("preserve trash baseline", cursor.getString(0))
+                    assertEquals(1, cursor.getInt(1))
+                    assertTrue(cursor.isNull(2))
+                }
+            } finally {
+                roomDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
     private fun createDatabaseFromSchema(context: Context, version: Int, insertSql: String) {
         val schemaResource =
             "com.recora.app.data.local.database.AppDatabase/$version.json"
