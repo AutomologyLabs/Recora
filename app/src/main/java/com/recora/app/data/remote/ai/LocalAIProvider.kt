@@ -307,13 +307,12 @@ class LocalAIProvider @Inject constructor(
         val fullPrompt = "<start_of_turn>user\n${sb.toString()}<end_of_turn>\n<start_of_turn>model\n"
         
         try {
-            Log.d(TAG, "Applying Prompt: $fullPrompt")
+            Log.d(TAG, "Applying local prompt")
             val startTime = System.currentTimeMillis()
             val response = llmInference?.generateResponse(fullPrompt) ?: ""
             val duration = System.currentTimeMillis() - startTime
             
             Log.d(TAG, "AI Generation took ${duration}ms")
-            Log.d(TAG, "Raw AI Output:\n$response")
 
             // Clean markdown
             val json = response.replace("```json", "").replace("```", "").trim()

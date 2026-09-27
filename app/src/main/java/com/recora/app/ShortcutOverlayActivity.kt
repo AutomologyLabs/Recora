@@ -11,6 +11,13 @@ class ShortcutOverlayActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Only the launcher/shortcut flow may trigger this exported activity;
+        // require the shortcut extra so arbitrary explicit starts are ignored.
+        if (intent?.getStringExtra("shortcut_action").isNullOrBlank()) {
+            finish()
+            return
+        }
+
         // Check if we have overlay permission
         if (Settings.canDrawOverlays(this)) {
             // Permission granted - start the overlay service
@@ -24,7 +31,7 @@ class ShortcutOverlayActivity : Activity() {
             }
             startActivity(mainIntent)
         }
-        
+
         // Finish immediately without animation
         finish()
         overridePendingTransition(0, 0)

@@ -424,7 +424,7 @@ object ChatTools {
                 gson.fromJson(json, Map::class.java) as? Map<String, Any?> ?: emptyMap()
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to parse filters: $json", e)
+            Log.w(TAG, "Failed to parse filters", e)
             emptyMap()
         }
     }

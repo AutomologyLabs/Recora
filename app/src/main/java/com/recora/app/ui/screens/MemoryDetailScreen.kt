@@ -142,7 +142,6 @@ fun MemoryDetailScreen(
                     type = "image/*"
                     addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 } catch (e: Exception) {
-                    e.printStackTrace()
                 }
             }
         }
@@ -426,10 +425,14 @@ fun MemoryDetailContent(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                 ),
                                 shape = RoundedCornerShape(16.dp),
-                                onClick = {
-                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(memory.bookmarkUrl))
+                            onClick = {
+                                val bookmarkUri = memory.bookmarkUrl
+                                val scheme = runCatching { android.net.Uri.parse(bookmarkUri).scheme }.getOrNull()
+                                if (scheme == "http" || scheme == "https") {
+                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(bookmarkUri))
                                     androidx.core.content.ContextCompat.startActivity(context, intent, null)
                                 }
+                            }
                             ) {
                                 Column(modifier = Modifier.padding(16.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {

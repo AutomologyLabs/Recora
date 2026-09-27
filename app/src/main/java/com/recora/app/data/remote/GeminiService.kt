@@ -218,7 +218,15 @@ class GeminiService @Inject constructor(
         val uri = Uri.parse(uriString)
         return when (uri.scheme) {
             "content" -> context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            "file" -> uri.path?.let { java.io.File(it).readBytes() }
+            "file" -> uri.path?.let { path ->
+                val requested = java.io.File(path)
+                val canonical = requested.canonicalFile.path
+                val privateRoot = context.filesDir.canonicalFile.path
+                val cacheRoot = context.cacheDir.canonicalFile.path
+                if (canonical.startsWith(privateRoot) || canonical.startsWith(cacheRoot)) {
+                    requested.readBytes()
+                } else null
+            }
             else -> throw IllegalArgumentException("Unsupported URI scheme: ${uri.scheme}")
         }
     }

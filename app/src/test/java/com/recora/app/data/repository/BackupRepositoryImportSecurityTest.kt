@@ -130,7 +130,7 @@ class BackupRepositoryImportSecurityTest {
                     result.isSuccess
                 )
             }
-            val imported = File(context.filesDir, "IMAGE_20240101_120000_abcd1234.jpg")
+            val imported = File(File(context.filesDir, "images"), "IMAGE_20240101_120000_abcd1234.jpg")
             assertTrue("Asset should be extracted", imported.exists())
             assertTrue(imageBytes.contentEquals(imported.readBytes()))
         } finally {

@@ -123,9 +123,11 @@ class ActionNotificationHandler @Inject constructor(
         val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse("recora://post-capture-edit/$memoryId")).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK
         }
+        // Negative request codes keep capture notifications from colliding with
+        // action notifications that use the positive memoryId space.
         val pendingIntent = PendingIntent.getActivity(
             context,
-            10_000 + memoryId,
+            -(10_000 + memoryId),
             intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -142,6 +144,6 @@ class ActionNotificationHandler @Inject constructor(
             .setAutoCancel(true)
             .build()
 
-        NotificationManagerCompat.from(context).notify(10_000 + memoryId, notification)
+        NotificationManagerCompat.from(context).notify(-(10_000 + memoryId), notification)
     }
 }

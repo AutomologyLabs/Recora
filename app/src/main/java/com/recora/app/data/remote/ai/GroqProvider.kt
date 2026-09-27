@@ -649,9 +649,9 @@ class GroqProvider @Inject constructor(
 
     // Helper: Transcribe audio using Whisper
     private fun transcribeAudio(localClient: GroqClient, audioData: AudioData): String? {
+        val tempFile = File.createTempFile("audio_", getAudioExtension(audioData.mimeType))
         return try {
             // Write bytes to a temp file (SDK requires file path)
-            val tempFile = File.createTempFile("audio_", getAudioExtension(audioData.mimeType))
             FileOutputStream(tempFile).use { it.write(audioData.bytes) }
 
             val transcriptionRequest = TranscriptionRequest()
@@ -662,9 +662,6 @@ class GroqProvider @Inject constructor(
 
             val response = localClient.audio().createTranscription(transcriptionRequest)
 
-            // Clean up temp file
-            tempFile.delete()
-
             if (response.isSuccessful) {
                 response.data.text
             } else {
@@ -674,6 +671,8 @@ class GroqProvider @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Error transcribing audio", e)
             null
+        } finally {
+            tempFile.delete()
         }
     }
 

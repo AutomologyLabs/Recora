@@ -55,8 +55,20 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                         context.contentResolver.openInputStream(uri)
                     }
                     "file" -> {
-                        Log.d(TAG, "URI scheme is 'file', using direct file path.")
-                        uri.path?.let { java.io.File(it).inputStream() }
+                        // Direct file reads are restricted to app-private storage;
+                        // external file:// paths from other apps are rejected.
+                        uri.path?.let { path ->
+                            val requested = java.io.File(path)
+                            val canonical = requested.canonicalFile.path
+                            val privateRoot = context.filesDir.canonicalFile.path
+                            val cacheRoot = context.cacheDir.canonicalFile.path
+                            if (canonical.startsWith(privateRoot) || canonical.startsWith(cacheRoot)) {
+                                requested.inputStream()
+                            } else {
+                                Log.w(TAG, "Rejected file path outside app storage")
+                                null
+                            }
+                        }
                     }
                     else -> throw IllegalArgumentException("Unsupported URI scheme: ${uri.scheme}")
                 } ?: return null
@@ -70,7 +82,15 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                 val uuid = java.util.UUID.randomUUID().toString().substring(0, 8)
                 val fileName = "${fileType.uppercase()}_${timeStamp}_${uuid}$fileExtension"
-                val file = File(context.filesDir, fileName)
+                // One folder per media kind keeps app-private storage organized
+                val targetDir = when (fileType) {
+                    "image" -> File(context.filesDir, "images")
+                    "audio" -> File(context.filesDir, "audio")
+                    "video" -> File(context.filesDir, "videos")
+                    else -> context.filesDir
+                }
+                if (!targetDir.exists()) targetDir.mkdirs()
+                val file = File(targetDir, fileName)
                 Log.d(TAG, "Creating new file at: ${file.absolutePath}")
                 val outputStream = FileOutputStream(file)
                 val digest = if (fingerprint) MessageDigest.getInstance("SHA-256") else null
@@ -96,7 +116,6 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to copy file", e)
-                e.printStackTrace()
                 return null
             }
         }
@@ -157,6 +176,7 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
     suspend fun downloadImageFromUrl(imageUrl: String): Uri? {
         Log.d(TAG, "Downloading image")
         return withContext(Dispatchers.IO) {
+            var file: File? = null
             try {
                 val url = java.net.URL(imageUrl)
                 val protocol = url.protocol
@@ -176,8 +196,11 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 val inputStream = connection.inputStream
 
                 val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                val fileName = "DOWNLOAD_$timeStamp.jpg"
-                val file = File(context.filesDir, fileName)
+                val uuid = java.util.UUID.randomUUID().toString().substring(0, 8)
+                val fileName = "DOWNLOAD_${timeStamp}_${uuid}.jpg"
+                val imageDir = File(context.filesDir, "images")
+                if (!imageDir.exists()) imageDir.mkdirs()
+                file = File(imageDir, fileName)
                 val outputStream = FileOutputStream(file)
 
                 var written = 0L
@@ -199,6 +222,7 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 Log.d(TAG, "Image downloaded successfully")
                 newFileUri
             } catch (e: Exception) {
+                file?.delete()
                 Log.e(TAG, "Failed to download image", e)
                 null
             }
