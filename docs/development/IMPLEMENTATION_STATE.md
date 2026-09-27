@@ -1,14 +1,36 @@
 # Implementation State
 
-Current phase: v0.4.0 Phase 2 — Privacy boundary and reliability core
-Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; release v0.3.0; v0.4.0 Phase 1 (P0 security/boundary hardening)
-Current milestone: Reliability guarantees and privacy boundary
-Current commit: da9b2b7 docs: rename component inventory file
-Test status: 56 Robolectric tests pass; 4 instrumented tests pass on API 36 emulator; signed release builds pass and install/launch without crash; release APK verified (non-debuggable, strict network policy, no tooling).
+Current phase: v0.4.0 hardening release published
+Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; release v0.3.0; v0.4.0 Phase 1 (P0 security) and Phase 2 (P1 reliability) gates PASS; Phase 3 UX hardening items complete
+Current milestone: Hardening release with reliability guarantees
+Current commit: bc562d6 chore: bump version to 0.4.0
+Test status: 61 Robolectric tests pass; 4 instrumented tests pass on API 36 emulator; signed release builds pass and install/launch without crash on the emulator.
 Benchmark status: On-device benchmark with Universal Sentence Encoder embeddings: lexical Top-1/3/5 = 1.00, semantic 0.87/0.90/0.90, hybrid 1.00; zero results 0/30 for all methods.
-Known issues: Non-loopback HTTP blocked by platform policy (ADR-009); automated prompt-injection tests and on-device reliability scenarios remain open.
-Deferred work: Widget tag entry; per-endpoint runtime cleartext consent (platform limitation); multi-reference history; stale/deleted source state
-Next phase: 2 — Privacy boundary and reliability core
+Known issues: Non-loopback HTTP blocked by platform policy (ADR-009); automated prompt-injection tests remain open; on-device reliability scenarios (battery, Doze, storage pressure) remain open.
+Deferred work: Widget tag entry; per-endpoint runtime cleartext consent (platform limitation); Privacy/Storage Center screens (settings covers the essentials); automated prompt-injection tests
+Next phase: v0.4.0 Phase 4 operational polish (optional) or new scope by separate approval
+
+## Phase 3 gate (v0.4.0 P2 UX hardening)
+
+PHASE: 3 — UX Hardening
+OBJECTIVE: Progressive permissions, trash safety, reconciled privacy copy.
+IMPLEMENTED:
+- Onboarding offers only core indexing/notification permissions; camera and microphone are requested when a capture feature is used.
+- Photo permission copy reconciled: detection requires broad access; everything processed on-device; nothing uploaded without cloud AI.
+- Trash system: Room v24→25 migration adds trashedAt; deleting moves items to trash; gallery Trash filter shows trashed items with Restore and Delete permanently; startup purges items older than 30 days (removing app-owned files only).
+- Cold-install crash fixed: repository WorkManager access deferred past Hilt injection.
+REUSED: Inherited delete flows adapted to the trash state machine.
+ADAPTED: Delete semantics; gallery filters.
+REPLACED: Direct permanent delete replaced with trash-first flow.
+DEFERRED: Processing-stage UI in detail view; per-result evidence badges; search date filters.
+TESTS: Migration tests (v24→25), full unit suite (61) and instrumented suite (4) pass; trash paths verified.
+VALIDATION: Phase 3 gate checklist satisfied; gallery queries exclude trashed items.
+KNOWN RISKS: None new.
+DOCUMENTATION: IMPLEMENTATION_STATE.
+GIT STATUS: Clean after phase commits.
+COMMIT: 59528a6 trash + crash fix.
+PHASE GATE: PASS
+NEXT PHASE: 4 — operational polish (deferred; settings covers the essentials)
 
 ## Phase 1 gate (v0.4.0 P0)
 
