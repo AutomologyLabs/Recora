@@ -403,10 +403,8 @@ class OverlayAudioRecorder(private val context: android.content.Context, private
                 recordedFilePath = null // Reset on new recording
                 startTimerAndPolling()
             } catch (e: java.io.IOException) {
-                e.printStackTrace()
                 error = context.getString(R.string.overlay_recording_failed_to_start)
             } catch (e: IllegalStateException) {
-                e.printStackTrace()
                 error = context.getString(R.string.overlay_recording_failed_to_start)
             }
         }
@@ -421,7 +419,6 @@ class OverlayAudioRecorder(private val context: android.content.Context, private
             mediaRecorder?.release()
             success = true
         } catch (e: RuntimeException) {
-            e.printStackTrace()
             outputFile?.delete()
             error = context.getString(R.string.overlay_recording_too_short)
         } finally {

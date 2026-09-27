@@ -110,8 +110,7 @@ class OpenAICompatibleProvider @Inject constructor(
                 if (response.isSuccessful) {
                     Result.success(true)
                 } else {
-                    val errorBody = response.body?.string() ?: ""
-                    Result.failure(Exception("Validation failed (${response.code}): $errorBody"))
+                    Result.failure(Exception("Validation failed (${response.code})"))
                 }
             }
         } catch (e: Exception) {
@@ -420,7 +419,7 @@ class OpenAICompatibleProvider @Inject constructor(
                         @Suppress("UNCHECKED_CAST")
                         gson.fromJson(fnArgsStr, Map::class.java) as? Map<String, Any?> ?: emptyMap()
                     } catch (e: Exception) {
-                        Log.w(TAG, "Failed to parse tool arguments: $fnArgsStr", e)
+                        Log.w(TAG, "Failed to parse tool arguments for $fnName", e)
                         emptyMap<String, Any?>()
                     }
 

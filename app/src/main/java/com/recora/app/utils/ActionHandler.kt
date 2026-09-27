@@ -97,7 +97,6 @@ object ActionHandler {
             }
             return calendar.timeInMillis
         } catch (e: Exception) {
-            e.printStackTrace()
             return System.currentTimeMillis()
         }
     }

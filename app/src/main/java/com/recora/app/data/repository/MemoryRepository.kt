@@ -206,7 +206,7 @@ class MemoryRepository @Inject constructor(
             creationTimestamp = System.currentTimeMillis(),
             status = "PENDING"
         )
-        Log.d(TAG, "Inserting new pending memory entity: $memoryEntity")
+        Log.d(TAG, "Inserting new pending memory")
         val memoryId = memoryDao.insertMemory(memoryEntity)
         Log.d(TAG, "Successfully saved memory with ID: $memoryId")
         enqueueMemoryProcessing()

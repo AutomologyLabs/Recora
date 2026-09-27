@@ -85,7 +85,7 @@ class ShareActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val imageUri = if (intent.type?.startsWith("image/") == true) {
-                    intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.toString()
+                    androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.toString()
                 } else null
 
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)

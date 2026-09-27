@@ -14,7 +14,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import io.noties.markwon.Markwon
 import io.noties.markwon.image.ImagesPlugin
 import io.noties.markwon.image.file.FileSchemeHandler
-import io.noties.markwon.image.network.NetworkSchemeHandler
 import java.io.File
 
 @Composable
@@ -30,10 +29,8 @@ fun MarkdownText(
     val markwon = remember {
         Markwon.builder(context)
             .usePlugin(ImagesPlugin.create { plugin ->
-                // Basic network support (http/https)
-                plugin.addSchemeHandler(NetworkSchemeHandler.create())
-                
-                // File support (file:///), including assets
+                // Local-only image rendering: AI output must never trigger
+                // remote fetches, so no network scheme handler is registered.
                 plugin.addSchemeHandler(FileSchemeHandler.createWithAssets(context))
                 
                 // Custom handler for deeper control if needed, 

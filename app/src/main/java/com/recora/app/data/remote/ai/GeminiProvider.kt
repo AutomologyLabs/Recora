@@ -524,7 +524,7 @@ class GeminiProvider @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse JSON response", e)
             Result.failure(IllegalStateException(
-                "Failed to parse AI analysis JSON: ${e.message}. Raw response: $cleanedResponseText", e
+                "Failed to parse AI analysis JSON: ${e.message}", e
             ))
         }
     }

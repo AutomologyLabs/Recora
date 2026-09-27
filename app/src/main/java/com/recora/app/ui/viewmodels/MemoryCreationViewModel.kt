@@ -100,7 +100,6 @@ class MemoryCreationViewModel @Inject constructor(
                         }
                     }
                 } catch (e: Exception) {
-                    e.printStackTrace()
                 }
             }
         }

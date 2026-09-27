@@ -1,3 +1,12 @@
+# Strip log calls from release builds so content never reaches logcat
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+    public static int w(...);
+    public static int e(...);
+}
+
 # Keep entities for Room reflection and Gson deserialization
 -keep class com.recora.app.data.local.entity.** { *; }
 -keep class com.recora.app.data.local.model.** { *; }

@@ -8,9 +8,9 @@ class ProcessTextActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Extract the selected text (could be EXTRA_PROCESS_TEXT or EXTRA_PROCESS_TEXT_READONLY)
+        // Extract the selected text from the PROCESS_TEXT contract only;
+        // the READONLY extra is a boolean flag, never a text fallback.
         val text = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()
-            ?: intent.getCharSequenceExtra("android.intent.extra.PROCESS_TEXT_READONLY")?.toString()
 
         if (!text.isNullOrBlank()) {
             // Open MainActivity with text using SEND action

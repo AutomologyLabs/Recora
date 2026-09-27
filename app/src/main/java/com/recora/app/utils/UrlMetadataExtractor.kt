@@ -76,11 +76,9 @@ class UrlMetadataExtractor @Inject constructor() {
             )
 
         } catch (e: IOException) {
-            e.printStackTrace()
             // Return basic metadata with just the URL if extraction fails
             UrlMetadata(url, null, null, null, null)
         } catch (e: Exception) {
-            e.printStackTrace()
             UrlMetadata(url, null, null, null, null)
         }
     }

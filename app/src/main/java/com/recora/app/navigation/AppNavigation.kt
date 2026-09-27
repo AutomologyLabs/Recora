@@ -80,11 +80,16 @@ fun AppNavigation(
     val navController = rememberNavController()
     val startDestination = if (isOnboardingCompleted) Screen.Gallery.route else Screen.Onboarding.route
 
-    // Handle direct navigation
+    // Handle direct navigation. The route comes from intent extras that any app
+    // can set on the exported MainActivity, so it is validated against known routes.
     LaunchedEffect(navigateToRoute) {
-        if (navigateToRoute != null) {
+        val allowedRoutes = setOf(
+            Screen.Gallery.route, Screen.Settings.route,
+            Screen.CameraCapture.route, Screen.BookmarkInput.route,
+            Screen.PostCaptureUrl.route
+        )
+        if (navigateToRoute != null && navigateToRoute.split("?").first() in allowedRoutes) {
             navController.navigate(navigateToRoute) {
-                // popUpTo(Screen.Gallery.route) { inclusive = false }
             }
         }
     }

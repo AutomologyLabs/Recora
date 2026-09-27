@@ -43,6 +43,7 @@ private const val CROSS_REFS_JSON = "cross_refs.json"
 private const val ASSETS_DIR = "assets/"
 private const val IMAGES_DIR = "assets/images/"
 private const val AUDIO_DIR = "assets/audio/"
+private const val VIDEO_DIR = "assets/videos/"
 
 // Bumped any time the export schema changes in a way the importer must branch on.
 // 1 = Recora v0.2.0 / v0.3.0: memories.json + assets only
@@ -59,7 +60,7 @@ private const val MAX_IMPORT_ENTRIES = 20_000
 private const val MAX_IMPORT_TOTAL_BYTES = 2L * 1024 * 1024 * 1024 // 2 GB
 private const val MAX_JSON_ENTRY_BYTES = 64 * 1024 * 1024 // 64 MB per JSON entry
 private val SAFE_ASSET_ENTRY = Regex(
-    """^assets/(images|audio)/[A-Za-z0-9._\-]+\.(jpg|jpeg|png|webp|gif|m4a|mp4|mp3|wav|txt|pdf|bin)$""",
+    """^assets/(images|audio|videos)/[A-Za-z0-9._\-]+\.(jpg|jpeg|png|webp|gif|m4a|mp4|mp3|wav|txt|pdf|bin)$""",
     RegexOption.IGNORE_CASE
 )
 
@@ -131,6 +132,14 @@ class BackupRepository @Inject constructor(
                             }
                         }
 
+                        memory.videoFilePath?.let { path ->
+                            val fileName = File(path).name
+                            val relativePath = "$VIDEO_DIR$fileName"
+                            if (addFileToZip(zipOut, path, relativePath, addedEntries)) {
+                                exportMemory = exportMemory.copy(videoFilePath = relativePath)
+                            }
+                        }
+
                         memoriesToExport.add(exportMemory)
                     }
 
@@ -177,6 +186,9 @@ class BackupRepository @Inject constructor(
                     var extractedEntries = 0
                     var extractedBytes = 0L
                     while (entry != null) {
+                        // Count every entry (JSON, assets, junk) so duplicate entries
+                        // cannot bypass the cap with tiny compressed sizes.
+                        extractedEntries++
                         if (extractedEntries >= MAX_IMPORT_ENTRIES || extractedBytes > MAX_IMPORT_TOTAL_BYTES) {
                             emit(Result.failure(IllegalStateException("Backup exceeds import limits")))
                             return@flow
@@ -191,12 +203,18 @@ class BackupRepository @Inject constructor(
                                 // Only accept flat, safely-named asset entries. Anything else
                                 // (traversal, nested paths, unexpected files) is skipped.
                                 if (SAFE_ASSET_ENTRY.matches(name)) {
+                                    val kind = when {
+                                        name.startsWith("assets/images/") -> "images"
+                                        else -> "audio"
+                                    }
                                     val fileName = name.substringAfterLast('/')
                                     if (fileName != "." && fileName != "..") {
-                                        val targetFile = File(context.filesDir, fileName)
+                                        val targetDir = File(context.filesDir, kind)
+                                        if (!targetDir.exists()) targetDir.mkdirs()
+                                        val targetFile = File(targetDir, fileName)
                                         // Defense in depth: canonical path must stay under filesDir.
                                         val canonicalParent = targetFile.canonicalFile.parentFile
-                                        if (canonicalParent == context.filesDir.canonicalFile) {
+                                        if (canonicalParent == targetDir.canonicalFile) {
                                             FileOutputStream(targetFile).use { out ->
                                                 // Cap per-entry copy to remaining budget.
                                                 val copied = copyWithLimit(zipIn, out, MAX_IMPORT_TOTAL_BYTES - extractedBytes)
@@ -206,7 +224,6 @@ class BackupRepository @Inject constructor(
                                                 emit(Result.failure(IllegalStateException("Backup exceeds import limits")))
                                                 return@flow
                                             }
-                                            extractedEntries++
                                         }
                                     }
                                 } else {
@@ -241,10 +258,15 @@ class BackupRepository @Inject constructor(
             var memoriesImported = 0
 
             for (memory in parsedMemories) {
-                // Gson bypasses Kotlin default values, so fields like `type`/`isHidden`
-                // arrive as null from hand-edited or truncated backups and would crash
-                // data-class copy() later. Normalize before use.
-                val normalized = memory.copy(type = memory.type ?: "MEMORY", isHidden = memory.isHidden ?: false)
+                // Gson bypasses Kotlin defaults, so string/boolean non-null fields
+                // (status, type, isHidden) arrive as null from hand-edited or truncated
+                // backups and would hit Room NOT NULL constraints. Normalize them;
+                // primitive Long timestamps default to 0 from Gson and are harmless.
+                val normalized = memory.copy(
+                    type = memory.type ?: "MEMORY",
+                    isHidden = memory.isHidden ?: false,
+                    status = memory.status ?: "PENDING"
+                )
                 val rewritten = rewriteMemoryAssetPaths(normalized).copy(id = 0)
                 val newId = memoryDao.insertMemory(rewritten).toInt()
                 memoryIdMap[memory.id] = newId
@@ -346,27 +368,31 @@ class BackupRepository @Inject constructor(
     private fun rewriteMemoryAssetPaths(memory: MemoryEntity): MemoryEntity {
         var rewritten = memory
         rewritten.imageUri?.let { path ->
-            if (path.startsWith(ASSETS_DIR)) {
-                val fileName = File(path).name
+            if (path.startsWith(IMAGES_DIR)) {
                 rewritten = rewritten.copy(
-                    imageUri = File(context.filesDir, fileName).absolutePath
+                    imageUri = File(File(context.filesDir, "images"), File(path).name).absolutePath
                 )
             }
         }
         rewritten.imageUris?.let { uris ->
             val newUris = uris.map { path ->
-                if (path.startsWith(ASSETS_DIR)) {
-                    val fileName = File(path).name
-                    File(context.filesDir, fileName).absolutePath
+                if (path.startsWith(IMAGES_DIR)) {
+                    File(File(context.filesDir, "images"), File(path).name).absolutePath
                 } else path
             }
             rewritten = rewritten.copy(imageUris = newUris)
         }
         rewritten.audioFilePath?.let { path ->
-            if (path.startsWith(ASSETS_DIR)) {
-                val fileName = File(path).name
+            if (path.startsWith(AUDIO_DIR)) {
                 rewritten = rewritten.copy(
-                    audioFilePath = File(context.filesDir, fileName).absolutePath
+                    audioFilePath = File(File(context.filesDir, "audio"), File(path).name).absolutePath
+                )
+            }
+        }
+        rewritten.videoFilePath?.let { path ->
+            if (path.startsWith(VIDEO_DIR)) {
+                rewritten = rewritten.copy(
+                    videoFilePath = File(File(context.filesDir, "videos"), File(path).name).absolutePath
                 )
             }
         }

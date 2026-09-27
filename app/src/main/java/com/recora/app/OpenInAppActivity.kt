@@ -38,7 +38,7 @@ class OpenInAppActivity : ComponentActivity() {
 
     private fun forwardToMainActivity() {
         val imageUri = if (intent.type?.startsWith("image/") == true) {
-            intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
         } else null
 
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)
