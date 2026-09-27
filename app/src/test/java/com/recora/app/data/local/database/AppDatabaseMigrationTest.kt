@@ -293,6 +293,42 @@ class AppDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun migration23To24PreservesVideoAndAddsCloudConsentColumn() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(TEST_DATABASE_NAME)
+        try {
+            createDatabaseFromSchema(
+                context,
+                version = 23,
+                insertSql = """INSERT INTO memories
+                    (id, userText, originalMediaUri, videoFilePath, creationTimestamp, status, isHidden, type)
+                    VALUES (48, 'preserve consent baseline', 'content://media/video/13',
+                        'videos/VID_2.mp4', 123462, 'COMPLETED', 0, 'MEMORY')"""
+            )
+
+            val roomDatabase = Room.databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                TEST_DATABASE_NAME
+            ).addMigrations(AppDatabase.MIGRATION_23_24).build()
+            try {
+                val database = roomDatabase.openHelper.writableDatabase
+                database.query(
+                    "SELECT videoFilePath, allowCloudProcessing FROM memories WHERE id = 48"
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("videos/VID_2.mp4", cursor.getString(0))
+                    assertTrue(cursor.isNull(1))
+                }
+            } finally {
+                roomDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
     private fun createDatabaseFromSchema(context: Context, version: Int, insertSql: String) {
         val schemaResource =
             "com.recora.app.data.local.database.AppDatabase/$version.json"
