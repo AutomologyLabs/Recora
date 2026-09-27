@@ -33,6 +33,30 @@ COMMIT: 8e0a993 fix: split network policy per build type and harden intents.
 PHASE GATE: PASS
 NEXT PHASE: 2 — Privacy boundary and reliability core
 
+## Phase 2 gate (v0.4.0 P1)
+
+PHASE: 2 — Privacy Boundary and Reliability Core
+OBJECTIVE: Explicit AI privacy boundary, persist-vs-process invariant, background control, backup integrity.
+IMPLEMENTED:
+- Per-item cloud consent: Room v23→24 migration adds a nullable allowCloudProcessing flag that wins over the global setting; null follows global. Worker respects the override before any cloud call.
+- AI provider labels state data destination (Gemini/Groq send memories; Local stays on device).
+- Background kill switch: pause switch stops the observer and skips worker scheduling; default active.
+- Backup integrity: SHA-256 of the memories payload written into the manifest; imports verify the checksum and refuse tampered/truncated backups. RED/GREEN tests for tampered/valid cases.
+- Persist-vs-AI invariant verified by code review: originals are persisted before processing; no failure path deletes memories; worker failures mark FAILED/retry and recovery reclaims stuck rows.
+- AI resilience verified: SDK retries and timeouts, network errors retried, embedder/OCR failures non-fatal, provider failures surface user-visible errors.
+REUSED: Inherited WorkManager scheduling, provider retry/timeouts.
+ADAPTED: Worker consent resolution, backup manifest.
+REPLACED: Unconditional cloud enrichment replaced with consent-aware path.
+DEFERRED: Per-endpoint runtime cleartext consent (ADR-009); "Local AI paused" degraded state.
+TESTS: Integrity tests (tampered/valid), background pause tests, migration tests (v23→24), full unit suite (61) and instrumented suite (4) pass.
+VALIDATION: Phase 2 gate checklist satisfied; no cloud call without consent remains.
+KNOWN RISKS: None new.
+DOCUMENTATION: IMPLEMENTATION_STATE, ADR-009.
+GIT STATUS: Clean after phase commits.
+COMMIT: 3395095 kill switch, ab86765 per-item consent, 8b3f180 backup integrity.
+PHASE GATE: PASS
+NEXT PHASE: 3 — UX hardening
+
 ## Icon, R8, and v0.2.0 release
 
 - Launcher icon: R monogram adaptive icon with a solid brand background and monochrome layer replaces the inherited art for Android 8+; pre-8 devices keep the inherited raster assets.
