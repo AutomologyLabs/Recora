@@ -1,4 +1,4 @@
-# Release security policy ADR and component inventory
+# Component inventory
 
 ## ADR-009: Release network policy and component exposure
 
