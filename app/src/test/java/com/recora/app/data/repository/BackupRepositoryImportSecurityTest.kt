@@ -106,7 +106,8 @@ class BackupRepositoryImportSecurityTest {
     @Test
     fun importAcceptsLegitimateAssetEntries() {
         val context = RuntimeEnvironment.getApplication()
-        val repo = BackupRepository(context, TestDaos.memoryDao(context), TestDaos.taskDao(context), TestDaos.collectionDao(context), com.google.gson.Gson())
+        val memoryDao = TestDaos.memoryDao(context)
+        val repo = BackupRepository(context, memoryDao, TestDaos.taskDao(context), TestDaos.collectionDao(context), com.google.gson.Gson())
 
         val payload = """[{"id":1,"userText":"hello","imageUri":null,"audioFilePath":null,"aiTitle":"t","aiSummary":"s","aiTags":null,"aiImageAnalysis":null,"aiAudioTranscription":null,"aiActions":null,"creationTimestamp":1704067200000,"status":"COMPLETED","imageUris":["assets/images/IMAGE_20240101_120000_abcd1234.jpg"]}]"""
         val imageBytes = ByteArray(1024) { (it % 251).toByte() }
@@ -131,7 +132,8 @@ class BackupRepositoryImportSecurityTest {
                     result.isSuccess
                 )
             }
-            val imported = File(File(context.filesDir, "images"), "IMAGE_20240101_120000_abcd1234.jpg")
+            val importedMemory = kotlinx.coroutines.runBlocking { memoryDao.getMemoryById(1).first() }
+            val imported = File(requireNotNull(importedMemory?.imageUris?.firstOrNull()))
             assertTrue("Asset should be extracted", imported.exists())
             assertTrue(imageBytes.contentEquals(imported.readBytes()))
         } finally {

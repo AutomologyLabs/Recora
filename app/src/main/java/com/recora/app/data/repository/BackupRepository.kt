@@ -23,6 +23,7 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -59,6 +60,7 @@ private const val FORMAT_VERSION = 2
 private const val MAX_IMPORT_ENTRIES = 20_000
 private const val MAX_IMPORT_TOTAL_BYTES = 2L * 1024 * 1024 * 1024 // 2 GB
 private const val MAX_JSON_ENTRY_BYTES = 64 * 1024 * 1024 // 64 MB per JSON entry
+private const val MAX_IMPORT_JSON_BYTES = 128L * 1024 * 1024
 private val SAFE_ASSET_ENTRY = Regex(
     """^assets/(images|audio|videos)/[A-Za-z0-9._\-]+\.(jpg|jpeg|png|webp|gif|m4a|mp4|mp3|wav|txt|pdf|bin)$""",
     RegexOption.IGNORE_CASE
@@ -179,6 +181,7 @@ class BackupRepository @Inject constructor(
     }.flowOn(Dispatchers.IO)
 
     fun importBackup(uri: Uri): Flow<Result<Int>> = flow<Result<Int>> {
+        val stagingDir = File(context.cacheDir, "backup-import-${java.util.UUID.randomUUID()}")
         try {
             // First pass: drain the zip into memory (JSON strings) and the filesystem (assets).
             // We can't seek a ZipInputStream, so we capture each entry as it appears, then
@@ -188,12 +191,16 @@ class BackupRepository @Inject constructor(
             var tasksJson: String? = null
             var collectionsJson: String? = null
             var crossRefsJson: String? = null
+            val stagedAssets = linkedMapOf<String, File>()
+            val seenEntries = mutableSetOf<String>()
+            stagingDir.mkdirs()
 
             context.contentResolver.openInputStream(uri)?.use { inputStream ->
                 ZipInputStream(BufferedInputStream(inputStream)).use { zipIn ->
                     var entry: ZipEntry? = zipIn.nextEntry
                     var extractedEntries = 0
                     var extractedBytes = 0L
+                    var extractedJsonBytes = 0L
                     while (entry != null) {
                         // Count every entry (JSON, assets, junk) so duplicate entries
                         // cannot bypass the cap with tiny compressed sizes.
@@ -202,43 +209,45 @@ class BackupRepository @Inject constructor(
                             emit(Result.failure(IllegalStateException("Backup exceeds import limits")))
                             return@flow
                         }
-                        when (val name = entry!!.name) {
-                            MANIFEST_FILENAME -> manifestJson = readJsonEntryLimited(zipIn) ?: run { emit(Result.failure(IllegalStateException("Backup JSON entry too large"))); return@flow }
-                            MEMORIES_JSON -> memoriesJson = readJsonEntryLimited(zipIn) ?: run { emit(Result.failure(IllegalStateException("Backup JSON entry too large"))); return@flow }
-                            TASKS_JSON -> tasksJson = readJsonEntryLimited(zipIn) ?: run { emit(Result.failure(IllegalStateException("Backup JSON entry too large"))); return@flow }
-                            COLLECTIONS_JSON -> collectionsJson = readJsonEntryLimited(zipIn) ?: run { emit(Result.failure(IllegalStateException("Backup JSON entry too large"))); return@flow }
-                            CROSS_REFS_JSON -> crossRefsJson = readJsonEntryLimited(zipIn) ?: run { emit(Result.failure(IllegalStateException("Backup JSON entry too large"))); return@flow }
+                        val entryName = entry!!.name
+                        if (!seenEntries.add(entryName)) {
+                            emit(Result.failure(IllegalStateException("Backup contains duplicate entries")))
+                            return@flow
+                        }
+                        fun readJsonEntry(): String? {
+                            val payload = readJsonEntryLimited(zipIn) ?: return null
+                            extractedJsonBytes += payload.toByteArray(Charsets.UTF_8).size
+                            return payload.takeIf { extractedJsonBytes <= MAX_IMPORT_JSON_BYTES }
+                        }
+                        when (val name = entryName) {
+                            MANIFEST_FILENAME -> manifestJson = readJsonEntry() ?: run { emit(Result.failure(IllegalStateException("Backup JSON data exceeds import limits"))); return@flow }
+                            MEMORIES_JSON -> memoriesJson = readJsonEntry() ?: run { emit(Result.failure(IllegalStateException("Backup JSON data exceeds import limits"))); return@flow }
+                            TASKS_JSON -> tasksJson = readJsonEntry() ?: run { emit(Result.failure(IllegalStateException("Backup JSON data exceeds import limits"))); return@flow }
+                            COLLECTIONS_JSON -> collectionsJson = readJsonEntry() ?: run { emit(Result.failure(IllegalStateException("Backup JSON data exceeds import limits"))); return@flow }
+                            CROSS_REFS_JSON -> crossRefsJson = readJsonEntry() ?: run { emit(Result.failure(IllegalStateException("Backup JSON data exceeds import limits"))); return@flow }
                             else -> {
-                                // Only accept flat, safely-named asset entries. Anything else
-                                // (traversal, nested paths, unexpected files) is skipped.
+                                // Only accept flat, safely-named assets. Reject everything else
+                                // instead of draining untrusted entries from the zip stream.
                                 if (SAFE_ASSET_ENTRY.matches(name)) {
-                                    val kind = when {
-                                        name.startsWith("assets/images/") -> "images"
-                                        else -> "audio"
+                                    val stagedFile = File(stagingDir, name.removePrefix("assets/"))
+                                    if (!stagedFile.parentFile?.mkdirs().let { it == true || stagedFile.parentFile?.isDirectory == true }) {
+                                        emit(Result.failure(IllegalStateException("Could not stage backup asset")))
+                                        return@flow
                                     }
-                                    val fileName = name.substringAfterLast('/')
-                                    if (fileName != "." && fileName != "..") {
-                                        val targetDir = File(context.filesDir, kind)
-                                        if (!targetDir.exists()) targetDir.mkdirs()
-                                        val targetFile = File(targetDir, fileName)
-                                        // Defense in depth: canonical path must stay under filesDir.
-                                        val canonicalParent = targetFile.canonicalFile.parentFile
-                                        if (canonicalParent == targetDir.canonicalFile) {
-                                            FileOutputStream(targetFile).use { out ->
-                                                // Cap per-entry copy to remaining budget.
-                                                val copied = copyWithLimit(zipIn, out, MAX_IMPORT_TOTAL_BYTES - extractedBytes)
-                                                extractedBytes += copied
-                                            }
-                                            if (extractedBytes > MAX_IMPORT_TOTAL_BYTES) {
-                                                emit(Result.failure(IllegalStateException("Backup exceeds import limits")))
-                                                return@flow
-                                            }
-                                        }
+                                    if (stagedFile.canonicalPath == stagingDir.canonicalPath ||
+                                        !stagedFile.canonicalPath.startsWith(stagingDir.canonicalPath + File.separator)
+                                    ) {
+                                        emit(Result.failure(IllegalStateException("Invalid backup asset path")))
+                                        return@flow
                                     }
+                                    val copied = FileOutputStream(stagedFile).use { out ->
+                                        copyWithLimit(zipIn, out, MAX_IMPORT_TOTAL_BYTES - extractedBytes)
+                                    }
+                                    extractedBytes += copied
+                                    stagedAssets[name] = stagedFile
                                 } else {
-                                    // Drain skipped entries with a cap so the stream stays
-                                    // consistent without exposing us to a zip bomb.
-                                    drainLimited(zipIn)
+                                    emit(Result.failure(IllegalStateException("Backup contains an unsupported entry")))
+                                    return@flow
                                 }
                             }
                         }
@@ -276,6 +285,17 @@ class BackupRepository @Inject constructor(
             // ---------- Memories ----------
             val memoryListType = object : TypeToken<List<MemoryEntity>>() {}.type
             val parsedMemories: List<MemoryEntity> = gson.fromJson(memoriesJson, memoryListType)
+            val parsedCollections: List<CollectionEntity> = if (format >= 2 && collectionsJson != null) {
+                gson.fromJson(collectionsJson, object : TypeToken<List<CollectionEntity>>() {}.type)
+            } else emptyList()
+            val parsedTasks: List<TaskEntity> = if (format >= 2 && tasksJson != null) {
+                gson.fromJson(tasksJson, object : TypeToken<List<TaskEntity>>() {}.type)
+            } else emptyList()
+            val parsedRefs: List<MemoryCollectionCrossRef> = if (format >= 2 && crossRefsJson != null) {
+                gson.fromJson(crossRefsJson, object : TypeToken<List<MemoryCollectionCrossRef>>() {}.type)
+            } else emptyList()
+
+            val importedAssetPaths = installStagedAssets(stagedAssets)
 
             // oldId -> newId so we can rewrite foreign keys later
             val memoryIdMap = HashMap<Int, Int>(parsedMemories.size)
@@ -291,7 +311,7 @@ class BackupRepository @Inject constructor(
                     isHidden = memory.isHidden ?: false,
                     status = memory.status ?: "PENDING"
                 )
-                val rewritten = rewriteMemoryAssetPaths(normalized).copy(id = 0)
+                val rewritten = rewriteMemoryAssetPaths(normalized, importedAssetPaths).copy(id = 0)
                 val newId = memoryDao.insertMemory(rewritten).toInt()
                 memoryIdMap[memory.id] = newId
                 memoriesImported++
@@ -310,45 +330,33 @@ class BackupRepository @Inject constructor(
             if (format >= 2) {
                 // Collections
                 val collectionIdMap = HashMap<Int, Int>()
-                if (collectionsJson != null) {
-                    val collType = object : TypeToken<List<CollectionEntity>>() {}.type
-                    val parsedCollections: List<CollectionEntity> = gson.fromJson(collectionsJson, collType)
-                    for (coll in parsedCollections) {
-                        val newId = collectionDao.insertCollection(coll.copy(id = 0)).toInt()
-                        collectionIdMap[coll.id] = newId
-                        collectionsImported++
-                    }
+                for (coll in parsedCollections) {
+                    val newId = collectionDao.insertCollection(coll.copy(id = 0)).toInt()
+                    collectionIdMap[coll.id] = newId
+                    collectionsImported++
                 }
 
                 // Tasks (rewrite memoryId via map; drop if memoryId was set but unresolvable)
-                if (tasksJson != null) {
-                    val taskType = object : TypeToken<List<TaskEntity>>() {}.type
-                    val parsedTasks: List<TaskEntity> = gson.fromJson(tasksJson, taskType)
-                    for (task in parsedTasks) {
-                        val mappedMemoryId = task.memoryId?.let { memoryIdMap[it] }
-                        if (task.memoryId != null && mappedMemoryId == null) {
-                            // Memory disappeared between export and import; skip orphaned task.
-                            tasksOrphaned++
-                            continue
-                        }
-                        taskDao.insertTask(task.copy(id = 0, memoryId = mappedMemoryId))
-                        tasksImported++
+                for (task in parsedTasks) {
+                    val mappedMemoryId = task.memoryId?.let { memoryIdMap[it] }
+                    if (task.memoryId != null && mappedMemoryId == null) {
+                        // Memory disappeared between export and import; skip orphaned task.
+                        tasksOrphaned++
+                        continue
                     }
+                    taskDao.insertTask(task.copy(id = 0, memoryId = mappedMemoryId))
+                    tasksImported++
                 }
 
                 // Cross-refs (drop any pair that can't resolve both sides)
-                if (crossRefsJson != null) {
-                    val refType = object : TypeToken<List<MemoryCollectionCrossRef>>() {}.type
-                    val parsedRefs: List<MemoryCollectionCrossRef> = gson.fromJson(crossRefsJson, refType)
-                    for (ref in parsedRefs) {
-                        val newMem = memoryIdMap[ref.memoryId]
-                        val newColl = collectionIdMap[ref.collectionId]
-                        if (newMem != null && newColl != null) {
-                            collectionDao.addMemoryToCollection(MemoryCollectionCrossRef(newMem, newColl))
-                            crossRefsImported++
-                        } else {
-                            crossRefsOrphaned++
-                        }
+                for (ref in parsedRefs) {
+                    val newMem = memoryIdMap[ref.memoryId]
+                    val newColl = collectionIdMap[ref.collectionId]
+                    if (newMem != null && newColl != null) {
+                        collectionDao.addMemoryToCollection(MemoryCollectionCrossRef(newMem, newColl))
+                        crossRefsImported++
+                    } else {
+                        crossRefsOrphaned++
                     }
                 }
             } else {
@@ -384,43 +392,56 @@ class BackupRepository @Inject constructor(
 
             emit(Result.success(memoriesImported))
         } catch (e: Exception) {
-            Log.e(TAG, "Import failed", e)
+            Log.e(TAG, "Import failed (${e.javaClass.simpleName})")
             emit(Result.failure(e))
+        } finally {
+            stagingDir.deleteRecursively()
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun rewriteMemoryAssetPaths(memory: MemoryEntity): MemoryEntity {
-        var rewritten = memory
-        rewritten.imageUri?.let { path ->
-            if (path.startsWith(IMAGES_DIR)) {
-                rewritten = rewritten.copy(
-                    imageUri = File(File(context.filesDir, "images"), File(path).name).absolutePath
-                )
+    private fun installStagedAssets(stagedAssets: Map<String, File>): Map<String, String> {
+        val installedPaths = mutableMapOf<String, String>()
+        for ((entryName, stagedFile) in stagedAssets) {
+            val kind = entryName.removePrefix(ASSETS_DIR).substringBefore('/')
+            require(kind in setOf("images", "audio", "videos")) { "Unsupported backup asset type" }
+            val targetDir = File(context.filesDir, kind)
+            if (!targetDir.exists() && !targetDir.mkdirs()) throw IOException("Could not create asset directory")
+            val target = File(targetDir, "IMPORT_${java.util.UUID.randomUUID()}_${stagedFile.name}")
+            if (!target.createNewFile()) throw IOException("Could not allocate imported asset")
+            try {
+                stagedFile.inputStream().use { input ->
+                    FileOutputStream(target).use { output -> input.copyTo(output) }
+                }
+                installedPaths[entryName] = target.absolutePath
+            } catch (error: Exception) {
+                target.delete()
+                throw error
             }
         }
-        rewritten.imageUris?.let { uris ->
-            val newUris = uris.map { path ->
-                if (path.startsWith(IMAGES_DIR)) {
-                    File(File(context.filesDir, "images"), File(path).name).absolutePath
-                } else path
-            }
-            rewritten = rewritten.copy(imageUris = newUris)
-        }
-        rewritten.audioFilePath?.let { path ->
-            if (path.startsWith(AUDIO_DIR)) {
-                rewritten = rewritten.copy(
-                    audioFilePath = File(File(context.filesDir, "audio"), File(path).name).absolutePath
-                )
-            }
-        }
-        rewritten.videoFilePath?.let { path ->
-            if (path.startsWith(VIDEO_DIR)) {
-                rewritten = rewritten.copy(
-                    videoFilePath = File(File(context.filesDir, "videos"), File(path).name).absolutePath
-                )
-            }
-        }
-        return rewritten
+        return installedPaths
+    }
+
+    private fun rewriteMemoryAssetPaths(
+        memory: MemoryEntity,
+        importedAssetPaths: Map<String, String>
+    ): MemoryEntity {
+        fun mapped(path: String?, directory: String): String? =
+            path?.takeIf { it.startsWith(directory) }?.let(importedAssetPaths::get)
+
+        val images = memory.imageUris.orEmpty()
+            .mapNotNull { mapped(it, IMAGES_DIR) }
+            .takeIf { it.isNotEmpty() }
+
+        return memory.copy(
+            imageUri = mapped(memory.imageUri, IMAGES_DIR),
+            imageUris = images,
+            audioFilePath = mapped(memory.audioFilePath, AUDIO_DIR),
+            videoFilePath = mapped(memory.videoFilePath, VIDEO_DIR),
+            originalMediaUri = null,
+            sourceFingerprint = null,
+            bookmarkImageUrl = mapped(memory.bookmarkImageUrl, IMAGES_DIR),
+            bookmarkFaviconUrl = null
+        )
     }
 
     private fun writeJsonEntry(zipOut: ZipOutputStream, name: String, payload: Any) {
@@ -439,8 +460,13 @@ class BackupRepository @Inject constructor(
         require(limit > 0) { "Extraction limit reached" }
         val buffer = ByteArray(64 * 1024)
         var copied = 0L
-        while (copied < limit) {
-            val toRead = minOf(buffer.size.toLong(), limit - copied).toInt()
+        while (true) {
+            val remaining = limit - copied
+            if (remaining == 0L) {
+                if (input.read() != -1) throw IOException("Backup exceeds import limits")
+                return copied
+            }
+            val toRead = minOf(buffer.size.toLong(), remaining).toInt()
             val read = input.read(buffer, 0, toRead)
             if (read == -1) break
             output.write(buffer, 0, read)
@@ -465,22 +491,6 @@ class BackupRepository @Inject constructor(
             buffer.write(chunk, 0, read)
         }
         return String(buffer.toByteArray(), Charsets.UTF_8)
-    }
-
-    /**
-     * Reads and discards up to [MAX_JSON_ENTRY_BYTES] bytes from the current entry.
-     * Keeps ZipInputStream position consistent for skipped entries without
-     * buffering unbounded data in memory.
-     */
-    private fun drainLimited(input: java.io.InputStream) {
-        val chunk = ByteArray(64 * 1024)
-        var total = 0
-        while (true) {
-            val read = input.read(chunk)
-            if (read == -1) break
-            total += read
-            if (total > MAX_JSON_ENTRY_BYTES) return
-        }
     }
 
     private fun appVersionName(): String = try {
@@ -530,7 +540,7 @@ class BackupRepository @Inject constructor(
             addedEntries.add(entryName)
             return true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to zip file: $filePath", e)
+            Log.e(TAG, "Failed to add backup asset (${e.javaClass.simpleName})")
             return false
         }
     }
