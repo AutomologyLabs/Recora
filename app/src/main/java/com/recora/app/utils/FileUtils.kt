@@ -178,43 +178,37 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
         return withContext(Dispatchers.IO) {
             var file: File? = null
             try {
-                val url = java.net.URL(imageUrl)
-                val protocol = url.protocol
-                if (protocol != "http" && protocol != "https") return@withContext null
-                val connection = url.openConnection() as? java.net.HttpURLConnection
-                    ?: return@withContext null
-                connection.connectTimeout = 10000
-                connection.readTimeout = 10000
-                connection.instanceFollowRedirects = false
-                connection.connect()
-                if (connection.responseCode !in 200..299) return@withContext null
-                val contentType = connection.contentType
-                if (contentType != null && !contentType.startsWith("image/")) return@withContext null
-                // Cap download size to prevent disk exhaustion from a malicious URL.
-                val contentLength = connection.contentLengthLong
-                if (contentLength > MAX_IMAGE_DOWNLOAD_BYTES) return@withContext null
-                val inputStream = connection.inputStream
+                executePublicGet(imageUrl).use { safeResponse ->
+                    val response = safeResponse.response
+                    if (!response.isSuccessful) return@withContext null
+                    val body = response.body ?: return@withContext null
+                    val contentType = body.contentType()?.toString()
+                    if (contentType != null && !contentType.startsWith("image/", ignoreCase = true)) {
+                        return@withContext null
+                    }
+                    if (body.contentLength() > MAX_IMAGE_DOWNLOAD_BYTES) return@withContext null
 
-                val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-                val uuid = java.util.UUID.randomUUID().toString().substring(0, 8)
-                val fileName = "DOWNLOAD_${timeStamp}_${uuid}.jpg"
-                val imageDir = File(context.filesDir, "images")
-                if (!imageDir.exists()) imageDir.mkdirs()
-                file = File(imageDir, fileName)
-                val outputStream = FileOutputStream(file)
+                    val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+                    val uuid = java.util.UUID.randomUUID().toString().substring(0, 8)
+                    val fileName = "DOWNLOAD_${timeStamp}_${uuid}.jpg"
+                    val imageDir = File(context.filesDir, "images")
+                    if (!imageDir.exists()) imageDir.mkdirs()
+                    val downloadFile = File(imageDir, fileName)
+                    file = downloadFile
 
-                var written = 0L
-                inputStream.use { input ->
-                    outputStream.use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            written += read
-                            if (written > MAX_IMAGE_DOWNLOAD_BYTES) {
-                                throw IOException("Image download exceeded size limit")
+                    body.byteStream().use { input ->
+                        FileOutputStream(downloadFile).use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            var written = 0L
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                written += read
+                                if (written > MAX_IMAGE_DOWNLOAD_BYTES) {
+                                    throw IOException("Image download exceeded size limit")
+                                }
+                                output.write(buffer, 0, read)
                             }
-                            output.write(buffer, 0, read)
                         }
                     }
                 }
@@ -223,7 +217,7 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 newFileUri
             } catch (e: Exception) {
                 file?.delete()
-                Log.e(TAG, "Failed to download image", e)
+                Log.w(TAG, "Image download failed (${e.javaClass.simpleName})")
                 null
             }
         }

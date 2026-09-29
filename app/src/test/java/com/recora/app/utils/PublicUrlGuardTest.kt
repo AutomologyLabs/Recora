@@ -25,7 +25,8 @@ class PublicUrlGuardTest {
             "http://224.0.0.1",
             "http://[::1]",
             "http://[fd00::1]",
-            "http://[fe80::1]"
+            "http://[fe80::1]",
+            "http://[2001:db8::1]"
         ).forEach { url ->
             assertThrows(UnknownHostException::class.java) { validatePublicUrl(url) }
         }

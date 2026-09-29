@@ -2,7 +2,10 @@ package com.recora.app.utils
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jsoup.nodes.Document
 import org.jsoup.Jsoup
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,16 +22,26 @@ data class UrlMetadata(
 class UrlMetadataExtractor @Inject constructor() {
 
     suspend fun extract(url: String): UrlMetadata = withContext(Dispatchers.IO) {
-        val scheme = runCatching { java.net.URI(url).scheme }.getOrNull()
-        if (scheme != "http" && scheme != "https") {
-            return@withContext UrlMetadata(url, null, null, null, null)
-        }
         try {
-            val doc = Jsoup.connect(url)
-                .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36")
-                .timeout(10000) // 10 seconds timeout
-                .maxBodySize(2 * 1024 * 1024)
-                .get()
+            val fetched = executePublicGet(url)
+            fetched.use { safeResponse ->
+                if (!safeResponse.response.isSuccessful) {
+                    return@withContext UrlMetadata(url, null, null, null, null)
+                }
+                val body = safeResponse.response.body ?: return@withContext UrlMetadata(url, null, null, null, null)
+                if (body.contentLength() > MAX_METADATA_BYTES) {
+                    return@withContext UrlMetadata(url, null, null, null, null)
+                }
+                val bytes = body.byteStream().use { readAtMost(it, MAX_METADATA_BYTES) }
+                val doc = Jsoup.parse(ByteArrayInputStream(bytes), null, safeResponse.url.toString())
+                extractMetadata(url, safeResponse.url.toString(), doc)
+            }
+        } catch (e: Exception) {
+            UrlMetadata(url, null, null, null, null)
+        }
+    }
+
+    private fun extractMetadata(sourceUrl: String, finalUrl: String, doc: Document): UrlMetadata {
 
             // Extract Title
             var title = doc.select("meta[property=og:title]").attr("content")
@@ -63,23 +76,32 @@ class UrlMetadataExtractor @Inject constructor() {
             }
             if (faviconUrl.isEmpty()) {
                 // Fallback to default location
-                val uri = java.net.URI(url)
+                val uri = java.net.URI(finalUrl)
                 faviconUrl = "${uri.scheme}://${uri.host}/favicon.ico"
             }
 
-            UrlMetadata(
-                url = url,
+            return UrlMetadata(
+                url = sourceUrl,
                 title = title.takeIf { it.isNotEmpty() },
                 description = description.takeIf { it.isNotEmpty() },
                 imageUrl = imageUrl.takeIf { it.isNotEmpty() },
                 faviconUrl = faviconUrl.takeIf { it.isNotEmpty() }
             )
+    }
 
-        } catch (e: IOException) {
-            // Return basic metadata with just the URL if extraction fails
-            UrlMetadata(url, null, null, null, null)
-        } catch (e: Exception) {
-            UrlMetadata(url, null, null, null, null)
+    private fun readAtMost(input: java.io.InputStream, maxBytes: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > maxBytes) throw IOException("Metadata response exceeds size limit")
+            output.write(buffer, 0, count)
         }
+        return output.toByteArray()
     }
 }
+
+private const val MAX_METADATA_BYTES = 2 * 1024 * 1024

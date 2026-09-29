@@ -129,8 +129,6 @@ class MemoryRepository @Inject constructor(
                     if (downloadedUri != null) {
                         bookmarkImageUrl = downloadedUri.toString()
                         Log.d(TAG, "Bookmark image downloaded")
-                    } else {
-                        bookmarkImageUrl = metadata.imageUrl // Fallback to remote URL if download fails
                     }
                 }
                 
