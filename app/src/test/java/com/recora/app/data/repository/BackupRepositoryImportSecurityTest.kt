@@ -3,6 +3,7 @@ package com.recora.app.data.repository
 import android.app.Application
 import android.net.Uri
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -135,6 +136,48 @@ class BackupRepositoryImportSecurityTest {
             assertTrue(imageBytes.contentEquals(imported.readBytes()))
         } finally {
             zipFile.delete()
+        }
+    }
+
+    @Test
+    fun importDoesNotOverwriteAssetsOrRestoreUntrustedUris() {
+        val context = RuntimeEnvironment.getApplication()
+        val memoryDao = TestDaos.memoryDao(context)
+        val repo = BackupRepository(context, memoryDao, TestDaos.taskDao(context), TestDaos.collectionDao(context), com.google.gson.Gson())
+        val imageName = "IMAGE_20240101_120000_abcd1234.jpg"
+        val existing = File(File(context.filesDir, "images"), imageName).apply {
+            parentFile?.mkdirs()
+            writeBytes("existing user's image".toByteArray())
+        }
+        val existingBytes = existing.readBytes()
+        val payload = """[{"id":7,"userText":"note","originalMediaUri":"content://media/external/images/media/7","imageUri":"/data/user/0/com.recora.app/shared_prefs/secure_settings.xml","imageUris":["assets/images/$imageName"],"bookmarkImageUrl":"https://169.254.169.254/latest/meta-data/"}]"""
+        val zipFile = writeZipToFile(
+            context,
+            zipOf(
+                listOf(
+                    "memories.json" to payload.toByteArray(),
+                    "assets/images/$imageName" to "attacker image bytes".toByteArray(),
+                    "tasks.json" to "[]".toByteArray(),
+                    "collections.json" to "[]".toByteArray(),
+                    "cross_refs.json" to "[]".toByteArray()
+                )
+            )
+        )
+        try {
+            kotlinx.coroutines.runBlocking {
+                val result = repo.importBackup(Uri.fromFile(zipFile)).toList().last()
+                assertTrue("Import should succeed", result.isSuccess)
+            }
+            assertTrue("Existing app media must not be overwritten", existingBytes.contentEquals(existing.readBytes()))
+            val imported = kotlinx.coroutines.runBlocking { memoryDao.getMemoryById(1).first() }
+            assertTrue(imported != null)
+            assertTrue("Untrusted source URI must not be retained", imported!!.originalMediaUri == null)
+            assertTrue("Arbitrary local path must not be retained", imported.imageUri == null)
+            assertTrue("Remote preview URL must not be retained", imported.bookmarkImageUrl == null)
+            assertTrue("Imported media must use a new collision-free path", imported.imageUris?.singleOrNull() != existing.absolutePath)
+        } finally {
+            zipFile.delete()
+            existing.delete()
         }
     }
 }
