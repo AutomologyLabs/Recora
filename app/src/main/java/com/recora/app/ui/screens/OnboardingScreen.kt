@@ -403,6 +403,7 @@ fun ApiKeySetupPage(viewModel: SettingsViewModel = hiltViewModel()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 32.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -572,6 +573,12 @@ private fun OpenAiCompatibleSetupBlock(viewModel: SettingsViewModel) {
         placeholder = { Text(stringResource(R.string.onboarding_openai_base_url_placeholder)) },
         singleLine = true,
         shape = RoundedCornerShape(12.dp)
+    )
+
+    Text(
+        text = stringResource(R.string.settings_custom_connection_help),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 
     Spacer(modifier = Modifier.height(12.dp))

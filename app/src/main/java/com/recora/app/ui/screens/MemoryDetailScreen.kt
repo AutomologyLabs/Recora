@@ -705,6 +705,7 @@ fun MemoryDetailContent(
 
         if (showRenameDialog) {
             androidx.compose.material3.AlertDialog(
+                modifier = Modifier.imePadding(),
                 onDismissRequest = { showRenameDialog = false },
                 title = { Text(stringResource(R.string.memory_detail_rename_title)) },
                 text = {

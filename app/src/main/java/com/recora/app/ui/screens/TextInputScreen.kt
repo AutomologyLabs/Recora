@@ -29,6 +29,7 @@ fun TextInputScreen(
     var text by remember { mutableStateOf(existingUserText ?: "") }
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.text_input_title)) },

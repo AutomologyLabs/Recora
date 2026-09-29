@@ -58,6 +58,7 @@ fun BookmarkInputScreen(
             )
     ) {
         Scaffold(
+            modifier = Modifier.imePadding(),
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(

@@ -130,6 +130,7 @@ fun SettingsScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
+            modifier = Modifier.imePadding(),
             topBar = {
             TopAppBar(
                 title = {
@@ -1661,6 +1662,11 @@ fun CustomProviderSection(
             singleLine = true,
             textStyle = MaterialTheme.typography.bodyMedium
         )
+        Text(
+            text = stringResource(R.string.settings_custom_connection_help),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         OutlinedTextField(
             value = modelName,
@@ -1874,4 +1880,3 @@ fun GeminiModelSheet(
         }
     }
 }
-
