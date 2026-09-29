@@ -79,14 +79,14 @@ class GeminiProvider @Inject constructor(
     }
     
     override suspend fun validateApiKey(apiKey: String): Result<Boolean> = withContext(Dispatchers.IO) {
-        try {
-            val tempClient = Client.builder().apiKey(apiKey).build()
-            tempClient.models.generateContent(currentModel(), "test", GenerateContentConfig.builder().build())
-            Result.success(true)
-        } catch (e: Exception) {
-            Log.e(TAG, "API key validation failed", e)
-            Result.failure(e)
-        }
+        // Validate account access independently of selected model availability/quota.
+        listAvailableModels(apiKey.trim()).fold(
+            onSuccess = { Result.success(true) },
+            onFailure = { error ->
+                Log.e(TAG, "Gemini API connection validation failed (${error.javaClass.simpleName})")
+                Result.failure(error)
+            }
+        )
     }
 
     /**
@@ -97,12 +97,12 @@ class GeminiProvider @Inject constructor(
         try {
             val request = Request.Builder()
                 .url("https://generativelanguage.googleapis.com/v1beta/models")
-                .addHeader("x-goog-api-key", apiKey)
+                .addHeader("x-goog-api-key", apiKey.trim())
                 .build()
             OkHttpClient().newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(
-                        IOException("HTTP ${response.code}: ${response.message}")
+                        apiHttpError(response.code, response.body?.string())
                     )
                 }
                 val body = response.body?.string()
@@ -117,8 +117,8 @@ class GeminiProvider @Inject constructor(
                 Result.success(names)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to list Gemini models", e)
-            Result.failure(e)
+            Log.e(TAG, "Failed to list Gemini models (${e.javaClass.simpleName})")
+            Result.failure(IOException(apiConnectionError(e), e))
         }
     }
 
