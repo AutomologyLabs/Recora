@@ -94,7 +94,7 @@
         <!-- Shortcut Overlay Activity (for Add shortcut) -->
         <activity
             android:name=".ShortcutOverlayActivity"
-            android:exported="true"
+            android:exported="false"
             android:theme="@style/Theme.Recora.Transparent"
             android:excludeFromRecents="true"
             android:noHistory="true"

@@ -39,7 +39,7 @@ OBJECTIVE: Separate debug/release configuration, audit components, harden untrus
 IMPLEMENTED:
 - Network config split: permissive config moved to src/debug; release requires HTTPS with loopback-only exemptions (localhost, 127.0.0.1, ::1, 10.0.2.2) for on-device AI runtimes; non-loopback HTTP surfaces a clear warning with alternatives.
 - Release verified in the built APK: no debuggable attribute, no PreviewActivity/tooling, strict network config resource present; R8 strips log calls.
-- All exported components inventoried and classified in docs/audit/COMPONENT_INVENTORY.md; ShortcutOverlayActivity requires the shortcut extra; navigation routes validated against an allowlist; bookmark URLs require http/https.
+- All exported components inventoried and classified in docs/audit/COMPONENT_INVENTORY.md; ShortcutOverlayActivity is private; navigation routes validated against an allowlist; bookmark URLs require http/https.
 - Untrusted-intent hardening: InputGuard bounds shared text and URLs at every entry point; PROCESS_TEXT READONLY-flag fallback removed; type-safe parcel reads.
 - Credentials verified: encrypted prefs, secure_settings excluded from backups, keys never logged or in URLs.
 REUSED: Inherited share-sheet/integration surfaces preserved with validation.

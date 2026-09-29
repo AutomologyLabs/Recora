@@ -30,7 +30,7 @@ Release builds cannot talk cleartext to internet or LAN hosts even with user con
 | `ShareActivity` | Activity | no | ACTION_SEND only; text sanitized |
 | `ShareCalendarActivity` | Activity | yes | ACTION_SEND text/calendar only; subject/text sanitized |
 | `ProcessTextActivity` | Activity | yes | PROCESS_TEXT contract only; text sanitized; READONLY-flag fallback removed |
-| `ShortcutOverlayActivity` | Activity | yes | Requires the `shortcut_action` extra (launcher shortcuts supply it); arbitrary explicit starts are ignored |
+| `ShortcutOverlayActivity` | Activity | no | Private trampoline; only app-owned quick settings tile starts it. Static launcher shortcut routes through MainActivity. |
 | `ShareQuickSave`, `ShareOpenInApp` | Activity alias | yes | Share-sheet MIME filters: `image/*` and `text/plain` only |
 | `RecoraApplication` | Application | n/a | `allowBackup=false` |
 | `OverlayService` | Service | no | `foregroundServiceType=microphone/shortService`; SYSTEM_ALERT_WINDOW gated by user opt-in; invisible handles pass through touches |
