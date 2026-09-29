@@ -15,10 +15,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Circle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,6 +44,7 @@ import com.recora.app.navigation.Screen
 import java.io.File
 import java.util.Objects
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CameraCaptureScreen(navController: NavController) {
     val context = LocalContext.current
@@ -47,12 +54,11 @@ fun CameraCaptureScreen(navController: NavController) {
     var batchVideos by remember { mutableStateOf(listOf<String>()) }
     var pendingPhotoUri by remember { mutableStateOf<Uri?>(null) }
     var pendingVideoUri by remember { mutableStateOf<Uri?>(null) }
-    var keepShooting by remember { mutableStateOf(true) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
-        hasPermission = grants.entries.all { it.value }
+        hasPermission = grants[Manifest.permission.CAMERA] == true
     }
 
     val photoLauncher = rememberLauncherForActivityResult(
@@ -64,11 +70,7 @@ fun CameraCaptureScreen(navController: NavController) {
                     captureCount++
                 }
             }
-            if (keepShooting) {
-                pendingPhotoUri = createImageUri(context)
-            } else {
-                pendingPhotoUri = null
-            }
+            pendingPhotoUri = null
         }
     )
 
@@ -81,6 +83,7 @@ fun CameraCaptureScreen(navController: NavController) {
                     captureCount++
                 }
             }
+            pendingVideoUri = null
         }
     )
 
@@ -93,15 +96,7 @@ fun CameraCaptureScreen(navController: NavController) {
     }
 
     LaunchedEffect(Unit) {
-        permissionLauncher.launch(
-            arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-        )
-    }
-
-    LaunchedEffect(hasPermission) {
-        if (hasPermission && keepShooting && pendingPhotoUri == null) {
-            pendingPhotoUri = createImageUri(context)
-        }
+        permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
     }
 
     LaunchedEffect(pendingPhotoUri) {
@@ -117,39 +112,66 @@ fun CameraCaptureScreen(navController: NavController) {
     }
 
     fun finishBatch() {
-        keepShooting = false
         pendingPhotoUri = null
-        val joined = (batchImages + batchVideos).joinToString(",")
-        navController.navigate(Screen.PostCapture.createRoute(imageUri = joined.ifBlank { null })) {
+        pendingVideoUri = null
+        navController.navigate(
+            Screen.PostCapture.createRoute(
+                imageUri = batchImages.joinToString(",").ifBlank { null },
+                videoUris = batchVideos.joinToString(",").ifBlank { null }
+            )
+        ) {
             popUpTo(Screen.CameraCapture.route) { inclusive = true }
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (!hasPermission) {
-            Text(stringResource(R.string.camera_requesting_permission))
-        } else {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.camera_captured_count, captureCount))
-                Button(
-                    onClick = { finishBatch() },
-                    enabled = captureCount > 0
-                ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null)
-                    Text(" " + stringResource(R.string.camera_done))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(
-                        onClick = { pendingVideoUri = createVideoUri(context) }
-                    ) {
-                        Icon(Icons.Default.Videocam, contentDescription = null)
-                        Text(" " + stringResource(R.string.camera_record_video))
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.camera_title)) },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close))
                     }
-                    Button(
-                        onClick = { pendingPhotoUri = createImageUri(context) }
-                    ) {
-                        Icon(Icons.Default.Circle, contentDescription = null)
-                        Text(" " + stringResource(R.string.camera_take_photo))
+                }
+            )
+        }
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            if (!hasPermission) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(stringResource(R.string.camera_requesting_permission))
+                    TextButton(onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA)) }) {
+                        Text(stringResource(R.string.common_grant_permission))
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(stringResource(R.string.camera_captured_count, captureCount))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = {
+                            pendingPhotoUri = createImageUri(context)
+                        }) {
+                            Icon(Icons.Default.Circle, contentDescription = null)
+                            Text(" " + stringResource(R.string.camera_take_photo))
+                        }
+                        Button(onClick = {
+                            if (androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                pendingVideoUri = createVideoUri(context)
+                            } else {
+                                recordPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        }) {
+                            Icon(Icons.Default.Videocam, contentDescription = null)
+                            Text(" " + stringResource(R.string.camera_record_video))
+                        }
+                    }
+                    Button(onClick = { finishBatch() }, enabled = captureCount > 0) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null)
+                        Text(" " + stringResource(R.string.camera_done))
                     }
                 }
             }

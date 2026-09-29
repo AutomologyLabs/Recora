@@ -197,7 +197,6 @@ fun ChatScreen(
     }
 
     Scaffold(
-        modifier = Modifier.imePadding(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             EnhancedChatInputBar(

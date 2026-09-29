@@ -1,4 +1,8 @@
 <resources>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_memories">Memories</string>
+    <string name="nav_tasks">Tasks</string>
+    <string name="camera_title">Capture</string>
     <string name="app_name">Recora</string>
 
     <!-- ========== Shortcuts (existing) ========== -->
@@ -215,6 +219,7 @@
     <string name="settings_about_footer">Designed with ❤️ under full privacy</string>
     <string name="settings_custom_base_url_label">Base URL</string>
     <string name="settings_custom_base_url_placeholder">https://api.openai.com/v1/</string>
+    <string name="settings_custom_connection_help">Paste provider base URL; /v1 and /chat/completions are added when missing. Use exact model ID from provider. Examples: api.openai.com, openrouter.ai/api.</string>
     <string name="settings_custom_model_name_label">Model Name</string>
     <string name="settings_custom_model_name_placeholder">gpt-4o</string>
     <string name="settings_custom_api_key_label">API Key (Optional for local)</string>
