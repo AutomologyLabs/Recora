@@ -11,9 +11,11 @@ class ShortcutOverlayActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Only the launcher/shortcut flow may trigger this exported activity;
-        // require the shortcut extra so arbitrary explicit starts are ignored.
-        if (intent?.getStringExtra("shortcut_action").isNullOrBlank()) {
+        // Keep this trampoline private; app-owned shortcuts and the tile are
+        // the only callers that may start the overlay service through it.
+        if (intent?.action != Intent.ACTION_VIEW ||
+            intent.getStringExtra("shortcut_action") != "add_memory"
+        ) {
             finish()
             return
         }

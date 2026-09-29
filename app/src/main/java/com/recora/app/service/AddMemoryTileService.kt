@@ -15,6 +15,8 @@ class AddMemoryTileService : TileService() {
         
         // Create an intent to launch our transparent overlay activity
         val intent = Intent(this, ShortcutOverlayActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            putExtra("shortcut_action", "add_memory")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
