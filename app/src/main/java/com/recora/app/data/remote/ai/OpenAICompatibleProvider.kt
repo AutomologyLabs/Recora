@@ -55,7 +55,7 @@ class OpenAICompatibleProvider @Inject constructor(
     private var apiKey: String? = null
 
     override fun initialize(apiKey: String) {
-        this.apiKey = apiKey
+        this.apiKey = apiKey.trim()
         Log.i(TAG, "OpenAI Compatible provider initialized")
     }
 
@@ -69,7 +69,7 @@ class OpenAICompatibleProvider @Inject constructor(
     private suspend fun getConfig(): Triple<String, String, String> {
         val baseUrl = settingsRepository.customBaseUrlFlow.first().trim().removeSuffix("/")
         val modelName = settingsRepository.customModelNameFlow.first().trim()
-        val key = apiKey ?: settingsRepository.customApiKeyFlow.first() ?: ""
+        val key = apiKey ?: settingsRepository.customApiKeyFlow.first().orEmpty()
         return Triple(baseUrl, modelName, key)
     }
 
@@ -85,8 +85,8 @@ class OpenAICompatibleProvider @Inject constructor(
         modelName: String
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
-            val cleanUrl = baseUrl.trim().removeSuffix("/")
-            val finalUrl = "$cleanUrl/chat/completions"
+            require(modelName.isNotBlank()) { "Enter a model ID." }
+            val finalUrl = openAiChatCompletionsUrl(baseUrl)
 
             val jsonBody = JSONObject().apply {
                 put("model", modelName.trim())
@@ -99,23 +99,23 @@ class OpenAICompatibleProvider @Inject constructor(
                 put("max_tokens", 5)
             }
 
-            val request = Request.Builder()
+            val requestBuilder = Request.Builder()
                 .url(finalUrl)
-                .addHeader("Authorization", "Bearer $apiKey")
                 .addHeader("Content-Type", "application/json")
                 .post(jsonBody.toString().toRequestBody("application/json".toMediaType()))
-                .build()
+            if (apiKey.isNotBlank()) requestBuilder.header("Authorization", "Bearer ${apiKey.trim()}")
+            val request = requestBuilder.build()
 
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
                     Result.success(true)
                 } else {
-                    Result.failure(Exception("Validation failed (${response.code})"))
+                    Result.failure(apiHttpError(response.code, response.body?.string()))
                 }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Custom settings validation failed", e)
-            Result.failure(e)
+            Result.failure(IOException(apiConnectionError(e), e))
         }
     }
 
@@ -133,7 +133,7 @@ class OpenAICompatibleProvider @Inject constructor(
     ): Result<AiAnalysisDto> = withContext(Dispatchers.IO) {
         try {
             val (baseUrl, modelName, key) = getConfig()
-            val finalUrl = "$baseUrl/chat/completions"
+            val finalUrl = openAiChatCompletionsUrl(baseUrl).toString()
 
             // Build content list for multimodal input
             val contentList = JSONArray()
@@ -241,7 +241,7 @@ class OpenAICompatibleProvider @Inject constructor(
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
             val (baseUrl, modelName, key) = getConfig()
-            val finalUrl = "$baseUrl/chat/completions"
+            val finalUrl = openAiChatCompletionsUrl(baseUrl).toString()
 
             val messages = JSONArray()
             messages.put(JSONObject().apply {
@@ -280,7 +280,7 @@ class OpenAICompatibleProvider @Inject constructor(
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
             val (baseUrl, modelName, key) = getConfig()
-            val finalUrl = "$baseUrl/chat/completions"
+            val finalUrl = openAiChatCompletionsUrl(baseUrl).toString()
 
             val messages = JSONArray()
             messages.put(JSONObject().apply {

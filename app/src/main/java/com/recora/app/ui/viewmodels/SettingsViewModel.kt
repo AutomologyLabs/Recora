@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.recora.app.R
 import com.recora.app.data.remote.GeminiService
+import com.recora.app.data.remote.ai.apiConnectionError
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.service.EdgeGestureService
 import com.recora.app.service.ScreenshotObserver
@@ -376,7 +377,7 @@ class SettingsViewModel @Inject constructor(
     fun validateAndSaveKey() {
         viewModelScope.launch {
             _apiKeyUiState.value = ApiKeyUiState.Loading
-            val key = _apiKey.value
+            val key = _apiKey.value.trim()
             if (key.isBlank()) {
                 _apiKeyUiState.value = ApiKeyUiState.Error(context.getString(R.string.vm_api_key_empty))
                 return@launch
@@ -389,8 +390,8 @@ class SettingsViewModel @Inject constructor(
                 geminiService.initialize(key)
                 chatGeminiService.initialize(key)
                 _apiKeyUiState.value = ApiKeyUiState.Success(context.getString(R.string.vm_api_key_valid))
-            }.onFailure {
-                _apiKeyUiState.value = ApiKeyUiState.Error(context.getString(R.string.vm_api_key_invalid))
+            }.onFailure { error ->
+                _apiKeyUiState.value = ApiKeyUiState.Error(apiConnectionError(error))
             }
         }
     }
@@ -803,9 +804,9 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _customUiState.value = ApiKeyUiState.Loading
             
-            val url = _customBaseUrl.value
-            val model = _customModelName.value
-            val key = _customApiKey.value
+            val url = _customBaseUrl.value.trim()
+            val model = _customModelName.value.trim()
+            val key = _customApiKey.value.trim()
 
             val result = openAICompatibleProvider.validateCustomSettings(
                 apiKey = key,
