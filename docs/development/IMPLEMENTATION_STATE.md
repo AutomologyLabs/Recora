@@ -1,9 +1,9 @@
 # Implementation State
 
-Current phase: v0.4.1 security patch release prepared
+Current phase: v0.4.1 security patch release published
 Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; release v0.3.0; v0.4.0 hardening; v0.4.1 URL SSRF, backup import, exported overlay and persisted image protections
 Current milestone: Security patch release
-Current commit: see release tag v0.4.1
+Release commit: 1af41ce fix(release): prepare v0.4.1 security patch
 Test status: Full Robolectric suite and 4 instrumented tests pass; debug and minified signed release builds pass; release signature verifies with APK Signature Scheme v2.
 Dependency status: OSV queried 228 resolved releaseRuntimeClasspath Maven coordinates; 0 runtime advisories after Jackson 2.21.6 and jsoup 1.23.1 upgrades. OSV also reports advisories in the Gradle build classpath (AGP/Kotlin tooling), which is not packaged in the APK. Kotlin 2.4.20 was tested but incompatible with current KSP processors; retained supported Kotlin 2.0.21. No remote Gradle build cache is configured. Dependabot alerts and GitHub code scanning are disabled.
 Security tooling: Secret and code heuristic checks pass. Strix 1.4.1 could not run because Docker daemon unavailable. AgentShield matched 0 files and provides no project security evidence.
