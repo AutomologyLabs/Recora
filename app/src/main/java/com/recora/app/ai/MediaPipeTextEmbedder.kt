@@ -69,7 +69,7 @@ class MediaPipeTextEmbedder @Inject constructor(
             currentModelPath = modelPath
             embedder
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to load embedding model from $modelPath", e)
+            Log.e(TAG, "Failed to load embedding model (${e.javaClass.simpleName})")
             null
         }
     }
