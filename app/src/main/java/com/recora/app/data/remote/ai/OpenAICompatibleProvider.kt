@@ -200,7 +200,8 @@ class OpenAICompatibleProvider @Inject constructor(
             client.newCall(request).execute().use { response ->
                 val bodyStr = response.body?.string()
                 if (!response.isSuccessful || bodyStr == null) {
-                    throw IOException("API Call failed: ${response.code} $bodyStr")
+                    throw if (!response.isSuccessful) apiHttpError(response.code, bodyStr)
+                    else IOException("API returned an empty response")
                 }
 
                 val jsonResponse = JSONObject(bodyStr)
@@ -358,7 +359,7 @@ class OpenAICompatibleProvider @Inject constructor(
                 }
             }
 
-            Log.d(TAG, "Sending request to $url with ${currentMessages.length()} messages, toolCallCount=$toolCallCount")
+            Log.d(TAG, "Sending request to configured provider with ${currentMessages.length()} messages, toolCallCount=$toolCallCount")
 
             val request = Request.Builder()
                 .url(url)
@@ -374,8 +375,13 @@ class OpenAICompatibleProvider @Inject constructor(
                 val bodyStr = response.body?.string()
 
                 if (!response.isSuccessful || bodyStr == null) {
+                    val error = if (!response.isSuccessful) {
+                        apiHttpError(response.code, bodyStr)
+                    } else {
+                        IOException("API returned an empty response")
+                    }
                     response.close()
-                    throw IOException("API request failed (${response.code}): $bodyStr")
+                    throw error
                 }
                 response.close()
 

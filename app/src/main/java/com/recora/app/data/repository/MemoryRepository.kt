@@ -133,9 +133,9 @@ class MemoryRepository @Inject constructor(
                 }
                 
                 bookmarkFaviconUrl = metadata.faviconUrl
-                Log.d(TAG, "Extracted metadata: $metadata")
+                Log.d(TAG, "Bookmark metadata extracted (title=${metadata.title != null}, image=${metadata.imageUrl != null})")
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to extract URL metadata", e)
+                Log.w(TAG, "Bookmark metadata extraction failed (${e.javaClass.simpleName})")
                 // Continue with saving even if metadata extraction fails
                 bookmarkTitle = bookmarkUrl
                 bookmarkDescription = "Failed to load page metadata"
@@ -162,7 +162,7 @@ class MemoryRepository @Inject constructor(
                     permanentImageUris.add(newUri.toString())
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to copy image", e)
+                Log.e(TAG, "Failed to copy image (${e.javaClass.simpleName})")
             }
         }
 

@@ -79,9 +79,9 @@ object ChatTools {
 
                 truncatedResult
             } catch (e: Exception) {
-                Log.e(TAG, "❌ TOOL ERROR: queryDatabase failed", e)
-                val errorMsg = "Query error: ${e.message}"
-                _toolEvents.tryEmit(ToolEvent.Finished("Querying Database", "Failed: ${e.message}"))
+                Log.e(TAG, "❌ TOOL ERROR: queryDatabase failed (${e.javaClass.simpleName})")
+                val errorMsg = "Query failed. Try simplifying the request."
+                _toolEvents.tryEmit(ToolEvent.Finished("Querying Database", "Failed"))
                 errorMsg
             }
         }
@@ -297,8 +297,8 @@ object ChatTools {
 
                 result
             } catch (e: Exception) {
-                Log.e(TAG, "❌ TOOL ERROR: webSearch failed", e)
-                val errorMsg = "Error searching web: ${e.message}"
+                Log.e(TAG, "❌ TOOL ERROR: webSearch failed (${e.javaClass.simpleName})")
+                val errorMsg = "Error searching web. Try again later."
                 _toolEvents.tryEmit(ToolEvent.Finished("Searching Web", "Failed"))
                 errorMsg
             }
@@ -316,7 +316,7 @@ object ChatTools {
     fun displayMemoriesById(memoryIds: String): String {
         Log.i(TAG, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
         Log.i(TAG, "🔧 TOOL CALL: displayMemoriesById")
-        Log.i(TAG, "📥 INPUT: memoryIds='$memoryIds'")
+        Log.i(TAG, "📥 INPUT: memory ID list received")
 
         _toolEvents.tryEmit(ToolEvent.Started("Displaying Memories", memoryIds))
 
@@ -354,9 +354,9 @@ object ChatTools {
 
                 result
             } catch (e: Exception) {
-                Log.e(TAG, "❌ TOOL ERROR: displayMemoriesById failed", e)
+                Log.e(TAG, "❌ TOOL ERROR: displayMemoriesById failed (${e.javaClass.simpleName})")
                 _toolEvents.tryEmit(ToolEvent.Finished("Displaying Memories", "Failed"))
-                "Error displaying memories: ${e.message}"
+                "Error displaying memories. Try again."
             }
         }
     }
@@ -374,7 +374,7 @@ object ChatTools {
             if (cleaned.isBlank()) emptyList()
             else cleaned.split(",").mapNotNull { it.trim().toIntOrNull() }
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to parse memory IDs: $json", e)
+            Log.w(TAG, "Failed to parse memory ID list (${e.javaClass.simpleName})")
             emptyList()
         }
     }
@@ -424,7 +424,7 @@ object ChatTools {
                 gson.fromJson(json, Map::class.java) as? Map<String, Any?> ?: emptyMap()
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Failed to parse filters", e)
+            Log.w(TAG, "Failed to parse database filters (${e.javaClass.simpleName})")
             emptyMap()
         }
     }

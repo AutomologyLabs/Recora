@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
         val result = when (intent.type) {
             "text/plain" -> {
                 val text = com.recora.app.utils.InputGuard.sanitizeSharedText(intent.getStringExtra(Intent.EXTRA_TEXT))
-                    ?: intent.getStringExtra("shared_text")
+                    ?: com.recora.app.utils.InputGuard.sanitizeSharedText(intent.getStringExtra("shared_text"))
                 SharedData(text = text)
             }
             else -> {

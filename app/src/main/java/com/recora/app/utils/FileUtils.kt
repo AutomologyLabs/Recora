@@ -109,13 +109,13 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 val contentFingerprint = digest?.digest()?.let(ContentFingerprint::fromDigest)
                 return CopyResult(newFileUri, contentFingerprint)
             } catch (e: IllegalStateException) {
-                Log.w(TAG, "Failed to copy file (Attempt ${attempt + 1}/$maxAttempts): content is pending or trashed. Retrying...", e)
+                Log.w(TAG, "Copy attempt ${attempt + 1}/$maxAttempts failed; retrying (${e.javaClass.simpleName})")
                 attempt++
                 if (attempt < maxAttempts) {
                     kotlinx.coroutines.delay(delayMs)
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to copy file", e)
+                Log.e(TAG, "File copy failed (${e.javaClass.simpleName})")
                 return null
             }
         }
@@ -142,7 +142,7 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
     }
 
     fun deleteFile(uri: Uri): Boolean {
-        Log.d(TAG, "Attempting to delete file from URI: $uri")
+        Log.d(TAG, "Attempting file deletion for URI scheme: ${uri.scheme}")
         return try {
             when (uri.scheme) {
                 "file" -> {
@@ -160,16 +160,16 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                     // For content URIs, we might not have direct file access or ownership.
                     // If the content URI points to a file copied by the app, its scheme would be "file".
                     // If it's from a media picker, it's managed by the system.
-                    Log.w(TAG, "Attempted to delete content URI. Not supported for direct file deletion: $uri")
+                    Log.w(TAG, "Attempted direct deletion of unsupported content URI")
                     false
                 }
                 else -> {
-                    Log.w(TAG, "Unsupported URI scheme for deletion: ${uri.scheme}")
+                    Log.w(TAG, "Unsupported URI scheme for deletion")
                     false
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to delete file", e)
+            Log.e(TAG, "File deletion failed (${e.javaClass.simpleName})")
             false
         }
     }

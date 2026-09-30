@@ -90,15 +90,14 @@ class LocalAIProvider @Inject constructor(
             Log.i(TAG, "Local model loaded successfully")
             true
         } catch (e: Exception) {
-            val errorMsg = when {
+            val errorCategory = when {
                 e.message?.contains("Flatbuffer") == true -> 
-                    "Model format error: The file is not a valid MediaPipe model. " +
-                    "Download a .task file from huggingface.co/litert-community/Gemma3-1B-IT"
+                    "invalid_model_format"
                 e.message?.contains("RET_CHECK") == true ->
-                    "Model initialization failed. Ensure you have a compatible .task model file."
-                else -> "Failed to load model: ${e.message}"
+                    "model_runtime_error"
+                else -> "model_load_failed"
             }
-            Log.e(TAG, errorMsg, e)
+            Log.e(TAG, "Local model load failed ($errorCategory, ${e.javaClass.simpleName})")
             false
         }
     }
