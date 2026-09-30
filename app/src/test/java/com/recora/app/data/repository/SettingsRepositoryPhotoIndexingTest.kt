@@ -15,10 +15,11 @@ import org.robolectric.annotation.Config
 @Config(application = Application::class, sdk = [35])
 class SettingsRepositoryPhotoIndexingTest {
     @Test
-    fun photoIndexingDefaultsToDisabled() = runBlocking {
+    fun photoAndScreenshotIndexingDefaultToEnabled() = runBlocking {
         val repository = SettingsRepository(RuntimeEnvironment.getApplication())
 
-        assertFalse(repository.autoIndexPhotosFlow.first())
+        assertTrue(repository.autoIndexPhotosFlow.first())
+        assertTrue(repository.autoIndexScreenshotsFlow.first())
     }
 
     @Test
