@@ -166,9 +166,9 @@ class MemoryProcessingWorker @AssistedInject constructor(
     }
 
     private suspend fun notifyCaptureReadyIfCaptured(memory: com.recora.app.data.local.entity.MemoryEntity) {
-        // Only captured sources (screenshots, photos, videos) get the tag prompt;
-        // manual saves already went through the tagging screen.
-        if (memory.originalMediaUri.isNullOrBlank()) return
+        // Only memories the capture observer created get the tag prompt; manual
+        // saves already went through the tagging screen.
+        if (!memory.isAutoCapture) return
         actionNotificationHandler.notifyCaptureReady(memory.id, memory.sourceName)
     }
 

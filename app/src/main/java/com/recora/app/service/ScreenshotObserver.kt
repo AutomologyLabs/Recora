@@ -112,7 +112,10 @@ class ScreenshotObserver @Inject constructor(
             } else {
                 settingsRepository.autoIndexPhotosFlow.first()
             }
-            if (enabled) {
+            // The background-processing kill switch wins over both auto-index
+            // toggles: while paused, new captures are tracked only on next resume.
+            val paused = settingsRepository.backgroundProcessingPausedFlow.first()
+            if (enabled && !paused) {
                 enqueueScreenshot(uri)
             }
         }
