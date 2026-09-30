@@ -20,6 +20,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import androidx.glance.appwidget.updateAll
 import kotlinx.coroutines.flow.first
+import com.recora.app.utils.safeAppImagePath
 
 @HiltWorker
 class WidgetUpdateWorker @AssistedInject constructor(
@@ -62,7 +63,7 @@ class WidgetUpdateWorker @AssistedInject constructor(
                     id = memory.id,
                     title = memory.aiTitle ?: memory.userText?.take(30) ?: "Untitled Memory",
                     summary = memory.aiSummary ?: memory.userText ?: "",
-                    imagePath = memory.imageUri ?: memory.bookmarkImageUrl,
+                    imagePath = safeAppImagePath(context.filesDir, memory.imageUri ?: memory.bookmarkImageUrl),
                     type = if (memory.audioFilePath != null) "AUDIO" else if (memory.imageUri != null) "Camera" else "MEMORY",
                     dueTime = pulseMemory.taskDueTime,
                     formattedDateTime = formattedDate

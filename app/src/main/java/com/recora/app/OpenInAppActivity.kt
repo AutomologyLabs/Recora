@@ -38,7 +38,10 @@ class OpenInAppActivity : ComponentActivity() {
 
     private fun forwardToMainActivity() {
         val imageUri = if (intent.type?.startsWith("image/") == true) {
-            androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            com.recora.app.utils.InputGuard.sanitizeSharedImageUri(
+                androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java),
+                "$packageName.provider"
+            )
         } else null
 
         val text = com.recora.app.utils.InputGuard.sanitizeSharedText(intent.getStringExtra(Intent.EXTRA_TEXT))

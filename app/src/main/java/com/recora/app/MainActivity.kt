@@ -85,7 +85,10 @@ class MainActivity : ComponentActivity() {
             }
             else -> {
                 if (intent.type?.startsWith("image/") == true) {
-                    val imageUri = androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                    val imageUri = com.recora.app.utils.InputGuard.sanitizeSharedImageUri(
+                        androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java),
+                        "$packageName.provider"
+                    )
                     SharedData(imageUri = imageUri?.toString())
                 } else null
             }

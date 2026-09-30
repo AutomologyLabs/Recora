@@ -52,6 +52,7 @@ import com.recora.app.ui.components.MarkdownText
 import com.recora.app.ui.components.sheets.AddTaskSheet
 import com.recora.app.ui.viewmodels.MemoryDetailViewModel
 import com.recora.app.utils.ActionHandler
+import com.recora.app.utils.safeAppImagePath
 import com.google.accompanist.flowlayout.FlowCrossAxisAlignment
 import com.google.accompanist.flowlayout.FlowMainAxisAlignment
 import com.google.accompanist.flowlayout.FlowRow
@@ -125,19 +126,14 @@ fun MemoryDetailScreen(
             putExtra(android.content.Intent.EXTRA_TEXT, sb.toString())
             
             // Share image if available
-            val imageUriString = mem.imageUri ?: mem.imageUris?.firstOrNull()
-            if (imageUriString != null) {
+            val imagePath = safeAppImagePath(context.filesDir, mem.imageUri ?: mem.imageUris?.firstOrNull())
+            if (imagePath != null) {
                 try {
-                    val uri = android.net.Uri.parse(imageUriString)
-                    val shareUri = if (uri.scheme == "file") {
-                        androidx.core.content.FileProvider.getUriForFile(
-                            context,
-                            "${context.packageName}.provider",
-                            java.io.File(uri.path!!)
-                        )
-                    } else {
-                        uri
-                    }
+                    val shareUri = androidx.core.content.FileProvider.getUriForFile(
+                        context,
+                        "${context.packageName}.provider",
+                        java.io.File(imagePath)
+                    )
                     putExtra(android.content.Intent.EXTRA_STREAM, shareUri)
                     type = "image/*"
                     addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -219,6 +215,8 @@ fun MemoryDetailContent(
     var showFullscreenImage by remember { mutableStateOf(false) }
     var fullscreenInitialIndex by remember { mutableStateOf(0) }
     val context = LocalContext.current
+    val safeImageUris = (memory.imageUris ?: listOfNotNull(memory.imageUri))
+        .mapNotNull { safeAppImagePath(context.filesDir, it) }
     var showAddTaskSheet by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var renameText by remember { mutableStateOf("") }
@@ -229,7 +227,7 @@ fun MemoryDetailContent(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val screenHeightPx = with(density) { maxHeight.toPx() }
-        val hasImage = memory.imageUri != null || !memory.imageUris.isNullOrEmpty()
+        val hasImage = safeImageUris.isNotEmpty()
         
         // Anchors:
         // Top (Expanded): 0f (Sheet covers everything)
@@ -274,7 +272,7 @@ fun MemoryDetailContent(
         }
 
         // 1. Background Image (Fixed) - Carousel if multiple
-        val imageUris = memory.imageUris ?: listOfNotNull(memory.imageUri)
+        val imageUris = safeImageUris
         if (imageUris.isNotEmpty()) {
             Box(modifier = Modifier.fillMaxSize()) {
                 val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { imageUris.size })
@@ -599,9 +597,10 @@ fun MemoryDetailContent(
                                         modifier = Modifier.width(140.dp)
                                     ) {
                                         Column {
-                                            if (related.imageUri != null) {
+                                            val relatedImagePath = safeAppImagePath(context.filesDir, related.imageUri)
+                                            if (relatedImagePath != null) {
                                                 coil.compose.AsyncImage(
-                                                    model = related.imageUri,
+                                                    model = relatedImagePath,
                                                     contentDescription = null,
                                                     contentScale = ContentScale.Crop,
                                                     modifier = Modifier
@@ -684,7 +683,7 @@ fun MemoryDetailContent(
         }
 
         if (showFullscreenImage) {
-            val uris = memory.imageUris ?: listOfNotNull(memory.imageUri)
+            val uris = safeImageUris
             if (uris.isNotEmpty()) {
                 FullscreenImageViewer(
                     imageUris = uris,
