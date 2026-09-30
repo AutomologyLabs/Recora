@@ -571,6 +571,7 @@ class MemoryRepository @Inject constructor(
             sourceModifiedAt = sourceMetadata.modifiedAt,
             sourceSizeBytes = sourceMetadata.sizeBytes,
             sourceName = readSourceDisplayName(uri),
+            isAutoCapture = true,
             aiTitle = null,
             aiSummary = null,
             aiTags = null,

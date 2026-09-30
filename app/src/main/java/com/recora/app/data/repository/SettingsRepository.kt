@@ -180,7 +180,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     val autoIndexScreenshotsFlow: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
-            preferences[PreferencesKeys.AUTO_INDEX_SCREENSHOTS] ?: false
+            preferences[PreferencesKeys.AUTO_INDEX_SCREENSHOTS] ?: true
         }
 
     suspend fun setAutoIndexScreenshots(enabled: Boolean) {
@@ -191,7 +191,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     val autoIndexPhotosFlow: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
-            preferences[PreferencesKeys.AUTO_INDEX_PHOTOS] ?: false
+            preferences[PreferencesKeys.AUTO_INDEX_PHOTOS] ?: true
         }
 
     suspend fun setAutoIndexPhotos(enabled: Boolean) {

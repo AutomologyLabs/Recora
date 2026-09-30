@@ -22,7 +22,7 @@ import com.recora.app.data.local.entity.MemoryCollectionCrossRef
         com.recora.app.data.local.entity.ChatEntity::class,
         com.recora.app.data.local.entity.ChatMessageEntity::class
     ], 
-    version = 25,
+    version = 26,
     exportSchema = true
 )
 @TypeConverters(TagListConverter::class, com.recora.app.data.local.converters.ActionListConverter::class, com.recora.app.data.local.converters.IntListConverter::class)
@@ -92,6 +92,14 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
                 // Null means the item is not in the trash
                 database.execSQL("ALTER TABLE memories ADD COLUMN trashedAt INTEGER")
+            }
+        }
+
+        val MIGRATION_25_26 = object : androidx.room.migration.Migration(25, 26) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                // Marks memories created by the capture observer so only they
+                // trigger the tag-this-capture notification
+                database.execSQL("ALTER TABLE memories ADD COLUMN isAutoCapture INTEGER NOT NULL DEFAULT 0")
             }
         }
 

@@ -50,7 +50,7 @@ class RecoraApplication : Application(), Configuration.Provider {
         super.onCreate()
         purgeExpiredTrash()
         recoverInterruptedProcessing()
-        ifPaused { screenshotObserver.start() }
+        screenshotObserver.start()
         ifNotPaused { enqueueMemoryProcessingWorker() }
         checkAndStartEdgeGestureService()
     }
@@ -64,12 +64,6 @@ class RecoraApplication : Application(), Configuration.Provider {
     private fun ifNotPaused(action: () -> Unit) {
         applicationScope.launch {
             if (!settingsRepository.backgroundProcessingPausedFlow.first()) action()
-        }
-    }
-
-    private fun ifPaused(action: () -> Unit) {
-        applicationScope.launch {
-            if (settingsRepository.backgroundProcessingPausedFlow.first()) action()
         }
     }
 
