@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.recora.app.data.remote.ChatStreamEvent
 import com.recora.app.data.remote.dto.AiAnalysisDto
+import com.recora.app.data.remote.dto.GeminiModelsListResponse
 import com.recora.app.data.repository.SettingsRepository
 import com.google.genai.Client
 import com.google.genai.types.AutomaticFunctionCallingConfig
@@ -16,7 +17,6 @@ import com.google.genai.types.Schema
 import com.google.genai.types.ThinkingConfig
 import com.google.genai.types.Tool
 import com.google.gson.Gson
-import com.google.gson.annotations.SerializedName
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -107,7 +107,7 @@ class GeminiProvider @Inject constructor(
                 }
                 val body = response.body?.string()
                     ?: return@withContext Result.failure(IOException("Empty response body"))
-                val parsed = gson.fromJson(body, ModelsListResponse::class.java)
+                val parsed = gson.fromJson(body, GeminiModelsListResponse::class.java)
                 val names = parsed.models
                     .orEmpty()
                     .filter { it.supportedGenerationMethods.orEmpty().contains("generateContent") }
@@ -122,16 +122,6 @@ class GeminiProvider @Inject constructor(
         }
     }
 
-    private data class ModelsListResponse(
-        val models: List<ModelInfo>?
-    )
-
-    private data class ModelInfo(
-        val name: String?,
-        @SerializedName("supportedGenerationMethods")
-        val supportedGenerationMethods: List<String>?
-    )
-    
     override suspend fun processMemory(
         imageDataList: List<ImageData>,
         audioData: AudioData?,

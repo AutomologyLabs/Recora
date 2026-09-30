@@ -13,6 +13,14 @@
 -keep class com.recora.app.data.remote.dto.** { *; }
 -keep class com.recora.app.data.remote.github.** { *; }
 
+# Backup manifest and widget payloads are serialized with Gson; their
+# field names are part of the on-disk format and must survive R8.
+-keep class com.recora.app.data.repository.BackupManifest { *; }
+-keep class com.recora.app.ui.widget.WidgetMemoryItem { *; }
+
+# Gson reads generic signatures for TypeToken-based (de)serialization
+-keepattributes Signature, InnerClasses, EnclosingMethod
+
 # Groq SDK uses reflection over its model classes
 -keep class com.groq.** { *; }
 
