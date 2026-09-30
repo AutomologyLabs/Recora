@@ -851,6 +851,8 @@ fun HighlightMemoryCard(
     tag: String,
     onClick: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val safeImagePath = com.recora.app.utils.safeAppImagePath(context.filesDir, memory.imageUri)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -862,9 +864,9 @@ fun HighlightMemoryCard(
         )
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (memory.imageUri != null) {
+            if (safeImagePath != null) {
                 Image(
-                    painter = rememberAsyncImagePainter(model = memory.imageUri),
+                    painter = rememberAsyncImagePainter(model = safeImagePath),
                     contentDescription = memory.aiTitle,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()

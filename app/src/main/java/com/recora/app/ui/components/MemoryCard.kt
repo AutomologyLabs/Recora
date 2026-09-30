@@ -22,11 +22,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import com.recora.app.R
 import com.recora.app.data.local.entity.MemoryEntity
+import com.recora.app.utils.safeAppImagePath
 import java.util.Random
 import androidx.compose.foundation.ExperimentalFoundationApi
 
@@ -38,6 +40,8 @@ fun MemoryCard(
     onClick: (MemoryEntity) -> Unit,
     onLongClick: (MemoryEntity) -> Unit
 ) {
+    val context = LocalContext.current
+    val imagePath = safeAppImagePath(context.filesDir, memory.imageUri ?: memory.bookmarkImageUrl)
     val randomGradientBrush = remember(memory.id) {
         generateRandomGradientBrush(memory.id)
     }
@@ -66,9 +70,9 @@ fun MemoryCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             // Image or Placeholder
-            if (memory.imageUri != null || memory.bookmarkImageUrl != null) {
+            if (imagePath != null) {
                 Image(
-                    painter = rememberAsyncImagePainter(model = memory.imageUri ?: memory.bookmarkImageUrl),
+                    painter = rememberAsyncImagePainter(model = imagePath),
                     contentDescription = memory.aiTitle ?: stringResource(R.string.memory_card_cd_default),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -140,7 +144,7 @@ fun MemoryCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    if (memory.imageUri != null || memory.bookmarkImageUrl != null) {
+                    if (imagePath != null) {
                         Icon(
                             imageVector = Icons.Outlined.PhotoCamera,
                             contentDescription = stringResource(R.string.memory_card_cd_image),

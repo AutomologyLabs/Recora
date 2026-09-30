@@ -45,7 +45,10 @@ class QuickSaveActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val imageUri = if (intent.type?.startsWith("image/") == true) {
-                    androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.toString()
+                    com.recora.app.utils.InputGuard.sanitizeSharedImageUri(
+                        androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java),
+                        "$packageName.provider"
+                    )?.toString()
                 } else null
 
                 val text = com.recora.app.utils.InputGuard.sanitizeSharedText(intent.getStringExtra(Intent.EXTRA_TEXT))
