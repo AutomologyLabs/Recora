@@ -24,8 +24,8 @@ android {
         applicationId = "com.recora.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -158,6 +158,7 @@ dependencies {
 
     // Gson
     implementation(libs.gson)
+    implementation(platform(libs.jackson.bom))
 
     // Groq SDK
     // Groq SDK
@@ -182,7 +183,7 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.0.0")
 
     // Jsoup for URL metadata extraction
-    implementation("org.jsoup:jsoup:1.17.2")
+    implementation(libs.jsoup)
 
     // WorkManager
     implementation(libs.androidx.work.runtime.ktx)
