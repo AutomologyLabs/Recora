@@ -194,7 +194,7 @@ fun GalleryScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(collections) { collection ->
+                    items(collections, key = { it.id }) { collection ->
                         CollectionCard(
                             name = collection.name,
                             description = collection.description,
@@ -257,7 +257,7 @@ fun GalleryScreen(
                         }
                     }
 
-                    items(memories) { memory ->
+                    items(memories, key = { it.id }) { memory ->
                         val isSelected = selectedMemoryIds.contains(memory.id)
                         MemoryCard(
                             memory = memory,
@@ -286,7 +286,10 @@ fun GalleryScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .onGloballyPositioned { coordinates ->
-                        headerHeightDp = with(localDensity) { coordinates.size.height.toDp() }
+                        val measuredHeightDp = with(localDensity) { coordinates.size.height.toDp() }
+                        if (measuredHeightDp != headerHeightDp) {
+                            headerHeightDp = measuredHeightDp
+                        }
                     }
                     .drawBehind {
                         // Solid background with very subtle fade at the bottom
@@ -866,7 +869,12 @@ fun HighlightMemoryCard(
         Box(modifier = Modifier.fillMaxSize()) {
             if (safeImagePath != null) {
                 Image(
-                    painter = rememberAsyncImagePainter(model = safeImagePath),
+                    painter = rememberAsyncImagePainter(
+                        model = coil.request.ImageRequest.Builder(context)
+                            .data(safeImagePath)
+                            .crossfade(180)
+                            .build()
+                    ),
                     contentDescription = memory.aiTitle,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()

@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import com.recora.app.R
 import com.recora.app.data.local.entity.MemoryEntity
 import com.recora.app.utils.safeAppImagePath
@@ -72,7 +73,12 @@ fun MemoryCard(
             // Image or Placeholder
             if (imagePath != null) {
                 Image(
-                    painter = rememberAsyncImagePainter(model = imagePath),
+                    painter = rememberAsyncImagePainter(
+                        model = ImageRequest.Builder(context)
+                            .data(imagePath)
+                            .crossfade(180)
+                            .build()
+                    ),
                     contentDescription = memory.aiTitle ?: stringResource(R.string.memory_card_cd_default),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
