@@ -11,15 +11,18 @@ import com.recora.app.search.LexicalSearchEngine
 import com.recora.app.ai.MediaPipeTextEmbedder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -87,8 +90,12 @@ class GalleryViewModel @Inject constructor(
 
     private val _memories = memoryRepository.getMemories()
 
+    @OptIn(FlowPreview::class)
     val memories: StateFlow<List<MemoryEntity>> = combine(
-        _searchText,
+        // Debounce typing so the hybrid ranker (embedding decode + scoring over
+        // the whole corpus) does not run on every keystroke; clearing searches
+        // still applies immediately.
+        _searchText.debounce { if (it.isBlank()) 0L else 250L },
         _memories,
         _selectedFilter,
         trashedMemories
@@ -142,6 +149,7 @@ class GalleryViewModel @Inject constructor(
             else -> filteredBySearch // Should not happen with defined filters
         }
     }
+        .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
