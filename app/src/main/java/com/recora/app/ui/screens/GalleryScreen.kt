@@ -58,6 +58,11 @@ import java.util.Random
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.recora.app.domain.TimelineZoom
+import com.recora.app.domain.groupMemoriesByZoom
+import java.time.ZoneId
+import java.util.Locale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.drawBehind
@@ -76,6 +81,17 @@ fun GalleryScreen(
     val memories by viewModel.memories.collectAsState()
     val searchText by viewModel.searchText.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
+    var timelineZoom by rememberSaveable { mutableStateOf(TimelineZoom.DAYS) }
+    val sections = remember(memories, timelineZoom, selectedFilter) {
+        if (selectedFilter == "Trash") emptyList()
+        else groupMemoriesByZoom(
+            memories,
+            timelineZoom,
+            ZoneId.systemDefault(),
+            System.currentTimeMillis(),
+            Locale.getDefault()
+        )
+    }
     val highlightTag by viewModel.highlightTag.collectAsState()
     val highlightMemories by viewModel.highlightMemories.collectAsState()
     val selectionModeActive by viewModel.selectionModeActive.collectAsState()
@@ -257,25 +273,41 @@ fun GalleryScreen(
                         }
                     }
 
-                    items(memories, key = { it.id }) { memory ->
-                        val isSelected = selectedMemoryIds.contains(memory.id)
-                        MemoryCard(
-                            memory = memory,
-                            isSelected = isSelected,
-                            onClick = { clickedMemory ->
-                                if (selectionModeActive) {
-                                    viewModel.toggleMemorySelection(clickedMemory.id)
-                                } else {
-                                    navController.navigate(Screen.Detail.createRoute(clickedMemory.id))
-                                }
-                            },
-                            onLongClick = { longPressedMemory ->
-                                if (!selectionModeActive) {
-                                    viewModel.toggleSelectionMode()
-                                }
-                                viewModel.toggleMemorySelection(longPressedMemory.id)
+                    if (sections.isEmpty()) {
+                        items(memories, key = { it.id }) { memory ->
+                            MemoryGridCard(
+                                memory = memory,
+                                selectedMemoryIds = selectedMemoryIds,
+                                selectionModeActive = selectionModeActive,
+                                viewModel = viewModel,
+                                navController = navController
+                            )
+                        }
+                    } else {
+                        sections.forEach { section ->
+                            item(
+                                span = StaggeredGridItemSpan.FullLine,
+                                key = "header-${section.key}"
+                            ) {
+                                Text(
+                                    text = section.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp, bottom = 4.dp)
+                                )
                             }
-                        )
+                            items(section.memories, key = { it.id }) { memory ->
+                                MemoryGridCard(
+                                    memory = memory,
+                                    selectedMemoryIds = selectedMemoryIds,
+                                    selectionModeActive = selectionModeActive,
+                                    viewModel = viewModel,
+                                    navController = navController
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -482,6 +514,37 @@ fun GalleryScreen(
                                         )
                                     )
                             }
+                        }
+                    }
+                }
+
+                // Timeline zoom: days / months / years sections
+                if (!selectionModeActive && selectedFilter != "Collections" && selectedFilter != "Trash") {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                    ) {
+                        listOf(
+                            TimelineZoom.DAYS to stringResource(R.string.timeline_zoom_days),
+                            TimelineZoom.MONTHS to stringResource(R.string.timeline_zoom_months),
+                            TimelineZoom.YEARS to stringResource(R.string.timeline_zoom_years)
+                        ).forEach { (zoom, label) ->
+                            FilterChip(
+                                selected = timelineZoom == zoom,
+                                onClick = { timelineZoom = zoom },
+                                label = { Text(label) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = timelineZoom == zoom,
+                                    borderColor = if (timelineZoom == zoom) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
+                                )
+                            )
                         }
                     }
                 }
@@ -943,4 +1006,32 @@ fun HighlightMemoryCard(
             }
         }
     }
+}
+
+@Composable
+private fun MemoryGridCard(
+    memory: MemoryEntity,
+    selectedMemoryIds: Set<Int>,
+    selectionModeActive: Boolean,
+    viewModel: GalleryViewModel,
+    navController: NavController
+) {
+    val isSelected = selectedMemoryIds.contains(memory.id)
+    MemoryCard(
+        memory = memory,
+        isSelected = isSelected,
+        onClick = { clickedMemory ->
+            if (selectionModeActive) {
+                viewModel.toggleMemorySelection(clickedMemory.id)
+            } else {
+                navController.navigate(Screen.Detail.createRoute(clickedMemory.id))
+            }
+        },
+        onLongClick = { longPressedMemory ->
+            if (!selectionModeActive) {
+                viewModel.toggleSelectionMode()
+            }
+            viewModel.toggleMemorySelection(longPressedMemory.id)
+        }
+    )
 }
