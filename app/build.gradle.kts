@@ -169,6 +169,9 @@ dependencies {
     // Coil
     implementation(libs.coil.compose)
 
+    // EXIF GPS lookup for capture metadata tags
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
+
     // Accompanist Flow Layouts
     implementation("com.google.accompanist:accompanist-flowlayout:0.32.0")
 
