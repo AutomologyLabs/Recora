@@ -1,10 +1,11 @@
 # Implementation State
 
-Current phase: v0.4.2 Gson/R8 hotfix release published
-Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; release v0.3.0; v0.4.0 hardening; v0.4.1 security patch; v0.4.2 Gson R8 hotfix
-Current milestone: Security patch release
+Current phase: v0.4.3 capture UX release published
+Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; release v0.3.0; v0.4.0 hardening; v0.4.1 security patch; v0.4.2 Gson R8 hotfix; v0.4.3 capture prompts, bounded backfill, gallery performance
+Current milestone: Capture UX release
 Release commit: 1af41ce fix(release): prepare v0.4.1 security patch
-Test status: Full Robolectric suite and 4 instrumented tests pass; debug and minified signed release builds pass; release signature verifies with APK Signature Scheme v2.
+Test status: Full Robolectric suite (87 tests) and 4 instrumented tests pass; debug and minified signed release builds pass; release signature verifies with APK Signature Scheme v2.
+Capture UX (v0.4.3): New photos and screenshots are indexed by default (observer registers at app start; kill switch still wins; tag notifications fire only for observer captures via Room v26 isAutoCapture). Backfill is bounded by a capture baseline recorded at first registration, so granting gallery access never dumps photo history; new captures still flow through. Verified live on emulator: pre-baseline images stay out of the gallery, a post-baseline capture is indexed and shows the tag prompt. Gallery scroll/search: stable grid keys, search ranking debounced and moved off the main thread, crossfade card images.
 Gson/R8 fix (v0.4.2): API key validation crashed on release builds because R8 obfuscated the private nested Gemini models response class out of Gson's reach. Moved the models response into the kept dto package, added keep rules for BackupManifest and WidgetMemoryItem, and preserved generic signatures. Release mapping now shows identity mapping and retained constructors for every Gson-reflected type; release APK boots on emulator.
 Dependency status: OSV queried 228 resolved releaseRuntimeClasspath Maven coordinates; 0 runtime advisories after Jackson 2.21.6 and jsoup 1.23.1 upgrades. OSV also reports advisories in the Gradle build classpath (AGP/Kotlin tooling), which is not packaged in the APK. Kotlin 2.4.20 was tested but incompatible with current KSP processors; retained supported Kotlin 2.0.21. No remote Gradle build cache is configured. Dependabot alerts and GitHub code scanning are disabled.
 Security tooling: Secret and code heuristic checks pass. Strix 1.4.1 could not run because Docker daemon unavailable. AgentShield matched 0 files and provides no project security evidence.
