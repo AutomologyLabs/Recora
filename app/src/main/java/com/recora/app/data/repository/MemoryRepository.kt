@@ -11,6 +11,13 @@ import com.recora.app.data.local.entity.MemoryEntity
 import com.recora.app.data.remote.GeminiService
 import com.recora.app.service.MemoryProcessingWorker
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
+import androidx.exifinterface.media.ExifInterface
+
+
 import com.recora.app.utils.FileUtils
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.ui.widget.WidgetRefreshManager
@@ -207,7 +214,9 @@ class MemoryRepository @Inject constructor(
             bookmarkFaviconUrl = bookmarkFaviconUrl,
             aiTitle = null, // Will be filled by AI
             aiSummary = null, // Will be filled by AI
-            aiTags = if (tags.isEmpty()) null else tags,
+            // Seed searchable metadata tags from the capture time and, best
+            // effort, the source EXIF location so search works before AI runs.
+            aiTags = deriveSeedTags(imageUris, tags),
             aiImageAnalysis = null,
             aiAudioTranscription = null,
             aiActions = null,
@@ -294,11 +303,13 @@ class MemoryRepository @Inject constructor(
         return analysisResult.map { aiAnalysis ->
             val existingMemory = memoryDao.getMemoryById(memoryId).first() // Get the existing memory
             existingMemory?.let {
-                val updatedMemory = it.copy(
-                    aiTitle = aiAnalysis.title,
-                    aiSummary = aiAnalysis.summary,
-                    aiTags = aiAnalysis.tags,
-                    aiImageAnalysis = aiAnalysis.imageAnalysis,
+            val updatedMemory = it.copy(
+                aiTitle = aiAnalysis.title,
+                aiSummary = aiAnalysis.summary,
+                // Merge so metadata-derived seed tags (time, location) survive
+                // alongside the AI-generated content tags for search.
+                aiTags = mergeTags(it.aiTags, aiAnalysis.tags),
+                aiImageAnalysis = aiAnalysis.imageAnalysis,
                     aiAudioTranscription = aiAnalysis.audioTranscription,
                     aiActions = aiAnalysis.actions,
                     status = "COMPLETED"
@@ -580,7 +591,7 @@ class MemoryRepository @Inject constructor(
             isAutoCapture = true,
             aiTitle = null,
             aiSummary = null,
-            aiTags = null,
+            aiTags = deriveSeedTags(listOf(sourceUri), emptyList()),
             aiImageAnalysis = null,
             aiAudioTranscription = null,
             aiActions = null,
@@ -592,7 +603,8 @@ class MemoryRepository @Inject constructor(
         enqueueMemoryProcessing()
     }
 
-    private fun readSourceDisplayName(uri: Uri): String? {        return try {
+    private fun readSourceDisplayName(uri: Uri): String? {
+        return try {
             when (uri.scheme) {
                 "content" -> context.contentResolver.query(
                     uri,
@@ -613,10 +625,6 @@ class MemoryRepository @Inject constructor(
         }
     }
 
-    /**
-     * The memory should carry the media's own capture time, not the import
-     * time, so a September photo keeps its September date in the timeline.
-     */
     private fun readSourceTimestamp(uri: Uri): Long {
         val now = System.currentTimeMillis()
         if (uri.scheme != "content") {
@@ -636,6 +644,51 @@ class MemoryRepository @Inject constructor(
             } ?: now
         } catch (_: Exception) {
             now
+        }
+    }
+
+    /**
+     * Seed tags for a new memory: any user tags plus deterministic time tags
+     * derived from the source capture time and, when the source carries GPS
+     * EXIF, a best-effort locality tag via the platform geocoder. Everything
+     * fails open — no tag rather than a failed save.
+     */
+    private fun deriveSeedTags(sourceUris: List<String>, userTags: List<String>): List<String> {
+        val tags = userTags.toMutableList()
+        val sourceUri = sourceUris.firstOrNull()?.let(Uri::parse)
+
+        if (sourceUri != null) {
+            val timestamp = readSourceTimestamp(sourceUri)
+            tags.addAll(deriveTimeTags(timestamp, ZoneId.systemDefault()))
+            readSourceLocationTag(sourceUri)?.let { location ->
+                if (!tags.contains(location)) tags.add(location)
+            }
+        } else {
+            tags.addAll(deriveTimeTags(System.currentTimeMillis(), ZoneId.systemDefault()))
+        }
+
+        return tags.distinct().ifEmpty { emptyList() }
+    }
+
+    private fun readSourceLocationTag(uri: Uri): String? {
+        if (uri.scheme != "content") return null
+        return try {
+            val stream = context.contentResolver.openInputStream(uri) ?: return null
+            stream.use { input ->
+                val exif = ExifInterface(input)
+                val latLong = exif.latLong ?: return null
+                val lat = latLong[0]
+                val lon = latLong[1]
+                if (lat == 0.0 && lon == 0.0) return null
+
+                val geocoder = android.location.Geocoder(context, Locale.ENGLISH)
+                val addresses = geocoder.getFromLocation(lat, lon, 1)
+                val locality = addresses?.firstOrNull()?.locality
+                    ?: addresses?.firstOrNull()?.subLocality
+                locality?.lowercase(Locale.ENGLISH)?.takeIf { it.isNotBlank() }
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 
@@ -773,3 +826,28 @@ internal fun resolveSourceTimestamp(dateTakenMs: Long, dateAddedSec: Long, now: 
     dateAddedSec > 0 -> dateAddedSec * 1000L
     else -> now
 }
+
+/**
+ * Searchable metadata tags derived from the capture time: month-year,
+ * weekday, and a coarse time of day. Deterministic, offline, and merges
+ * with whatever the AI later adds.
+ */
+internal fun deriveTimeTags(timestampMillis: Long, zone: ZoneId): List<String> {
+    val local = Instant.ofEpochMilli(timestampMillis).atZone(zone)
+    val monthYear = local.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+        .lowercase(Locale.ENGLISH) + " " + local.year
+    val weekday = local.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+        .lowercase(Locale.ENGLISH)
+    val hour = local.hour
+    val timeOfDay = when (hour) {
+        in 5..11 -> "morning"
+        in 12..16 -> "afternoon"
+        in 17..22 -> "evening"
+        else -> "night"
+    }
+    return listOf(monthYear, weekday, timeOfDay)
+}
+
+/** Union of seed and AI tags preserving seed order; drops duplicates. */
+internal fun mergeTags(seed: List<String>?, fresh: List<String>?): List<String> =
+    (seed.orEmpty() + fresh.orEmpty()).distinct()
