@@ -3,6 +3,9 @@
     <string name="nav_memories">Memories</string>
     <string name="nav_tasks">Tasks</string>
     <string name="camera_title">Capture</string>
+    <string name="timeline_zoom_days">Days</string>
+    <string name="timeline_zoom_months">Months</string>
+    <string name="timeline_zoom_years">Years</string>
     <string name="app_name">Recora</string>
 
     <!-- ========== Shortcuts (existing) ========== -->
