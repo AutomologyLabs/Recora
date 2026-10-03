@@ -750,10 +750,19 @@ class MemoryRepository @Inject constructor(
             )
             .setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
-        workManager.enqueue(workRequest)
-                Log.d(TAG, "Enqueued MemoryProcessingWorker for background execution")
+        // One pending worker is enough: it drains every PENDING memory. Unique
+        // KEEP stops repeated saves from launching a worker each, which caused
+        // a foreground-service churn and battery spike during bursts.
+        workManager.enqueueUniqueWork(
+            PROCESSING_WORK_NAME,
+            androidx.work.ExistingWorkPolicy.KEEP,
+            workRequest
+        )
+        Log.d(TAG, "Enqueued MemoryProcessingWorker for background execution")
     }
 }
+
+private const val PROCESSING_WORK_NAME = "memory-processing"
 
 /**
  * Picks the best available capture timestamp. MediaStore keeps DATE_TAKEN in
