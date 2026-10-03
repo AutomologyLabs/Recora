@@ -18,6 +18,11 @@
 -keep class com.recora.app.data.repository.BackupManifest { *; }
 -keep class com.recora.app.ui.widget.WidgetMemoryItem { *; }
 
+# Gemini automatic function calling reflects over ChatTools method
+# parameter names; keep the attribute and the class through minification.
+-keepattributes MethodParameters
+-keep class com.recora.app.data.remote.ChatTools { *; }
+
 # Gson reads generic signatures for TypeToken-based (de)serialization
 -keepattributes Signature, InnerClasses, EnclosingMethod
 
