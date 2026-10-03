@@ -98,16 +98,21 @@ class RecoraApplication : Application(), Configuration.Provider {
     }
 
     private fun enqueueMemoryProcessingWorker() {
+        // Safety net only: captures and manual saves already enqueue processing
+        // on demand. A short interval here ran a foreground worker (OCR,
+        // embeddings, notifications) every 15 minutes and drained the battery;
+        // the long sweep just recovers items missed while the process was dead.
         val workRequest = PeriodicWorkRequestBuilder<MemoryProcessingWorker>(
-            repeatInterval = 15, // Repeat every 15 minutes
-            repeatIntervalTimeUnit = TimeUnit.MINUTES
+            repeatInterval = 12,
+            repeatIntervalTimeUnit = TimeUnit.HOURS
         )
             .setInitialDelay(10, TimeUnit.SECONDS) // Initial delay to allow app to start
             .build()
 
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "MemoryProcessingWork",
-            ExistingPeriodicWorkPolicy.KEEP,
+            // UPDATE replaces the old 15-minute schedule on existing installs
+            ExistingPeriodicWorkPolicy.UPDATE,
             workRequest
         )
     }

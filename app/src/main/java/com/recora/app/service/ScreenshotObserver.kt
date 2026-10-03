@@ -25,11 +25,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val TAG = "ScreenshotObserver"
+private const val CAPTURE_WORK_NAME = "capture-processing"
 
 @Singleton
 class ScreenshotObserver @Inject constructor(
@@ -191,10 +191,16 @@ class ScreenshotObserver @Inject constructor(
             .build()
         val workRequest = OneTimeWorkRequestBuilder<MemoryProcessingWorker>()
             .setInputData(inputData)
-            .setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
-        val workName = "screenshot-${UUID.nameUUIDFromBytes(uri.toString().toByteArray())}"
-        workManager.enqueueUniqueWork(workName, ExistingWorkPolicy.KEEP, workRequest)
+        // A single appends-to chain means a camera burst results in one
+        // background pass (one foreground notification, one OCR batch)
+        // instead of one expedited foreground worker per photo, which
+        // drained the battery during rapid capture.
+        workManager.enqueueUniqueWork(
+            CAPTURE_WORK_NAME,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            workRequest
+        )
     }
 
     private fun hasImagePermission(): Boolean {
