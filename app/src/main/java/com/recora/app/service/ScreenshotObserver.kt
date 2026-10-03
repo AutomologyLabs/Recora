@@ -66,7 +66,10 @@ class ScreenshotObserver @Inject constructor(
         if (!hasPermission) return
 
         registerObserver()
-        scope.launch { scanIfIndexingEnabled() }
+        scope.launch {
+            initializeCaptureBaseline()
+            scanIfIndexingEnabled()
+        }
     }
 
     fun refresh() {
@@ -121,6 +124,11 @@ class ScreenshotObserver @Inject constructor(
         }
     }
 
+    private suspend fun initializeCaptureBaseline() {
+        if (settingsRepository.captureBaselineSecondsFlow.first() != 0L) return
+        settingsRepository.setCaptureBaselineSeconds(System.currentTimeMillis() / 1000)
+    }
+
     private suspend fun scanIfIndexingEnabled() {
         val screenshotsEnabled = settingsRepository.autoIndexScreenshotsFlow.first()
         val photosEnabled = settingsRepository.autoIndexPhotosFlow.first()
@@ -138,13 +146,10 @@ class ScreenshotObserver @Inject constructor(
             MediaStore.Images.Media.DATE_MODIFIED,
             MediaStore.Images.Media.SIZE
         )
-        val selection = when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
-                "${MediaStore.MediaColumns.IS_PENDING} = 0 AND ${MediaStore.MediaColumns.IS_TRASHED} = 0"
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ->
-                "${MediaStore.MediaColumns.IS_PENDING} = 0"
-            else -> null
-        }
+        // Only media added after the capture baseline is considered; the photo
+        // history that predates Recora's capture watching is never backfilled.
+        val baselineSeconds = settingsRepository.captureBaselineSecondsFlow.first()
+        val (selection, selectionArgs) = captureBackfillSelection(baselineSeconds)
         val indexedBySource = memoryDao.getAllMemoriesIncludingHidden()
             .first()
             .mapNotNull { memory -> memory.originalMediaUri?.let { it to memory } }
@@ -154,7 +159,7 @@ class ScreenshotObserver @Inject constructor(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
             projection,
             selection,
-            null,
+            selectionArgs,
             null
         )?.use { cursor ->
             val idIndex = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
@@ -250,4 +255,31 @@ class ScreenshotObserver @Inject constructor(
     private fun isScreenshotName(displayName: String): Boolean =
         displayName.contains("screenshot", ignoreCase = true) &&
             !displayName.contains("thumbnail", ignoreCase = true)
+}
+
+/**
+ * Selection for the backfill scan. Skips pending/trashed rows and, crucially,
+ * restricts the query to media added at or after the capture baseline so a
+ * fresh permission grant never dumps the user's whole photo history.
+ * The baseline is in MediaStore DATE_ADDED units (wall-clock seconds).
+ */
+internal fun captureBackfillSelection(
+    baselineSeconds: Long
+): Pair<String?, Array<String>> {
+    val clauses = mutableListOf<String>()
+    val args = mutableListOf<String>()
+
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+        clauses.add("${MediaStore.MediaColumns.IS_PENDING} = 0")
+    }
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+        clauses.add("${MediaStore.MediaColumns.IS_TRASHED} = 0")
+    }
+    if (baselineSeconds > 0) {
+        clauses.add("${MediaStore.Images.Media.DATE_ADDED} >= ?")
+        args.add(baselineSeconds.toString())
+    }
+
+    val selection = clauses.takeIf { it.isNotEmpty() }?.joinToString(" AND ")
+    return selection to args.toTypedArray()
 }

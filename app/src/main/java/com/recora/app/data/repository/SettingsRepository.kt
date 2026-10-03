@@ -54,6 +54,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val EMBEDDING_MODEL_PATH = stringPreferencesKey("embedding_model_path")
         val CLOUD_ENRICHMENT_ENABLED = booleanPreferencesKey("cloud_enrichment_enabled")
         val BACKGROUND_PROCESSING_PAUSED = booleanPreferencesKey("background_processing_paused")
+        val CAPTURE_BASELINE_SECONDS = longPreferencesKey("capture_baseline_seconds")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val NOTIFICATION_FILTER = stringPreferencesKey("notification_filter") // "ALL", "EVENTS", "TODOS"
         val SHOW_IN_SHARE_SHEET = booleanPreferencesKey("show_in_share_sheet")
@@ -234,6 +235,20 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setBackgroundProcessingPaused(paused: Boolean) {
         context.dataStore.edit { settings ->
             settings[PreferencesKeys.BACKGROUND_PROCESSING_PAUSED] = paused
+        }
+    }
+
+    // Wall-clock seconds (MediaStore DATE_ADDED units) from which capture
+    // indexing starts. Media added before this is treated as history and is
+    // never backfilled into the gallery in bulk.
+    val captureBaselineSecondsFlow: Flow<Long> = context.dataStore.data
+        .map { preferences ->
+            preferences[PreferencesKeys.CAPTURE_BASELINE_SECONDS] ?: 0L
+        }
+
+    suspend fun setCaptureBaselineSeconds(seconds: Long) {
+        context.dataStore.edit { settings ->
+            settings[PreferencesKeys.CAPTURE_BASELINE_SECONDS] = seconds
         }
     }
 
