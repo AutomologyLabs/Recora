@@ -10,6 +10,7 @@ import com.recora.app.data.local.dao.MemoryDao
 import com.recora.app.data.local.entity.MemoryEntity
 import com.recora.app.data.remote.GeminiService
 import com.recora.app.service.MemoryProcessingWorker
+import java.io.File
 import com.recora.app.utils.FileUtils
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.ui.widget.WidgetRefreshManager
@@ -210,7 +211,11 @@ class MemoryRepository @Inject constructor(
             aiImageAnalysis = null,
             aiAudioTranscription = null,
             aiActions = null,
-            creationTimestamp = System.currentTimeMillis(),
+            // Memories carry the source media's capture time when it is a
+            // gallery import, so the timeline reflects when it was taken.
+            creationTimestamp = imageUris.firstOrNull()
+                ?.let { readSourceTimestamp(Uri.parse(it)) }
+                ?: System.currentTimeMillis(),
             status = "PENDING"
         )
         Log.d(TAG, "Inserting new pending memory")
@@ -491,6 +496,7 @@ class MemoryRepository @Inject constructor(
         return taskDao.insertTask(task.copy(isApproved = true))
     }
 
+
     // TODO: This is a simplified version. The full AI processing should be triggered.
     suspend fun createMemoryFromUri(uri: Uri) {
         Log.d(TAG, "Creating memory from source")
@@ -578,7 +584,7 @@ class MemoryRepository @Inject constructor(
             aiImageAnalysis = null,
             aiAudioTranscription = null,
             aiActions = null,
-            creationTimestamp = System.currentTimeMillis(),
+            creationTimestamp = readSourceTimestamp(uri),
             status = "PENDING"
         )
         memoryDao.insertMemory(memoryEntity)
@@ -586,8 +592,7 @@ class MemoryRepository @Inject constructor(
         enqueueMemoryProcessing()
     }
 
-    private fun readSourceDisplayName(uri: Uri): String? {
-        return try {
+    private fun readSourceDisplayName(uri: Uri): String? {        return try {
             when (uri.scheme) {
                 "content" -> context.contentResolver.query(
                     uri,
@@ -605,6 +610,32 @@ class MemoryRepository @Inject constructor(
             }
         } catch (_: Exception) {
             null
+        }
+    }
+
+    /**
+     * The memory should carry the media's own capture time, not the import
+     * time, so a September photo keeps its September date in the timeline.
+     */
+    private fun readSourceTimestamp(uri: Uri): Long {
+        val now = System.currentTimeMillis()
+        if (uri.scheme != "content") {
+            return uri.path?.let { path -> File(path).takeIf { it.exists() }?.lastModified() }
+                ?.takeIf { it > 0 } ?: now
+        }
+        return try {
+            context.contentResolver.query(
+                uri,
+                arrayOf(MediaStore.Images.Media.DATE_TAKEN, MediaStore.MediaColumns.DATE_ADDED),
+                null, null, null
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use now
+                val taken = cursor.getLong(cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN))
+                val added = cursor.getLong(cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED))
+                resolveSourceTimestamp(taken, added, now)
+            } ?: now
+        } catch (_: Exception) {
+            now
         }
     }
 
@@ -720,6 +751,16 @@ class MemoryRepository @Inject constructor(
             .setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
         workManager.enqueue(workRequest)
-        Log.d(TAG, "Enqueued MemoryProcessingWorker for background execution")
+                Log.d(TAG, "Enqueued MemoryProcessingWorker for background execution")
     }
+}
+
+/**
+ * Picks the best available capture timestamp. MediaStore keeps DATE_TAKEN in
+ * milliseconds and DATE_ADDED in seconds; both default to 0 when unknown.
+ */
+internal fun resolveSourceTimestamp(dateTakenMs: Long, dateAddedSec: Long, now: Long): Long = when {
+    dateTakenMs > 0 -> dateTakenMs
+    dateAddedSec > 0 -> dateAddedSec * 1000L
+    else -> now
 }
