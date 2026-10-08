@@ -179,6 +179,44 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         }
     }
 
+    // Hidden-view gate: only a salted hash of the PIN is stored, never the
+    // PIN itself. The device-lock preference swaps the PIN for whatever the
+    // user's screen lock (fingerprint, face, pattern, or device PIN) is.
+    val hiddenPinSaltFlow: Flow<String?> = flow {
+        emit(encryptedPrefs.getString("hidden_pin_salt", null))
+    }
+
+    val hiddenPinHashFlow: Flow<String?> = flow {
+        emit(encryptedPrefs.getString("hidden_pin_hash", null))
+    }
+
+    val hiddenUseDeviceLockFlow: Flow<Boolean> = flow {
+        emit(encryptedPrefs.getBoolean("hidden_use_device_lock", false))
+    }
+
+    suspend fun saveHiddenPin(salt: String, pinHash: String) {
+        with(encryptedPrefs.edit()) {
+            putString("hidden_pin_salt", salt)
+            putString("hidden_pin_hash", pinHash)
+            apply()
+        }
+    }
+
+    suspend fun clearHiddenPin() {
+        with(encryptedPrefs.edit()) {
+            remove("hidden_pin_salt")
+            remove("hidden_pin_hash")
+            apply()
+        }
+    }
+
+    suspend fun setHiddenUseDeviceLock(enabled: Boolean) {
+        with(encryptedPrefs.edit()) {
+            putBoolean("hidden_use_device_lock", enabled)
+            apply()
+        }
+    }
+
     val autoIndexScreenshotsFlow: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
             preferences[PreferencesKeys.AUTO_INDEX_SCREENSHOTS] ?: true
