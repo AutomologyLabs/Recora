@@ -37,6 +37,20 @@ interface MemoryDao {
     @Query("SELECT * FROM memories WHERE trashedAt IS NOT NULL ORDER BY trashedAt DESC")
     fun getTrashedMemories(): Flow<List<MemoryEntity>>
 
+    @Query("SELECT * FROM memories WHERE isHidden = 1 AND trashedAt IS NULL ORDER BY creationTimestamp DESC")
+    fun getHiddenMemories(): Flow<List<MemoryEntity>>
+
+    /**
+     * Live memories whose source is a MediaStore row. Used to reconcile the
+     * library when the user deletes captures outside Recora: a missing
+     * MediaStore row means the memory must move to trash instead of being
+     * read and re-processed forever. Only external-volume rows are matched;
+     * photo-picker grants and other apps' providers are excluded so an
+     * expired grant can never trash a memory.
+     */
+    @Query("SELECT id, originalMediaUri FROM memories WHERE trashedAt IS NULL AND originalMediaUri LIKE 'content://media/external/%'")
+    suspend fun getLiveMemoriesWithMediaStoreSources(): List<MediaStoreSourceRef>
+
     @Query("UPDATE memories SET trashedAt = :timestamp WHERE id = :id AND trashedAt IS NULL")
     suspend fun moveToTrash(id: Int, timestamp: Long): Int
 
@@ -67,11 +81,16 @@ interface MemoryDao {
         INNER JOIN tasks as t ON m.id = t.memoryId
         WHERE t.dueDate >= :currentDate
         AND t.isCompleted = 0
+        AND m.isHidden = 0
+        AND m.trashedAt IS NULL
         ORDER BY t.dueDate ASC, t.dueTime ASC
         LIMIT 10
     """)
     suspend fun getPulseMemories(currentDate: String): List<com.recora.app.data.local.model.PulseMemory>
 
-    @Query("SELECT creationTimestamp FROM memories WHERE isHidden = 0")
+    @Query("SELECT creationTimestamp FROM memories WHERE isHidden = 0 AND trashedAt IS NULL")
     fun getAllCreationTimestamps(): Flow<List<Long>>
 }
+
+/** Lightweight projection for source-reconciliation sweeps. */
+data class MediaStoreSourceRef(val id: Int, val originalMediaUri: String)
