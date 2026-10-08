@@ -44,3 +44,16 @@
 -dontwarn com.google.protobuf.ProtoField
 -dontwarn com.google.protobuf.ProtoPresenceBits
 -dontwarn com.google.protobuf.ProtoPresenceCheckedField
+
+# google-genai ships no consumer ProGuard rules and serializes its AutoValue
+# request/response types (and even raw java.lang.reflect.Method tool handles)
+# through Jackson. R8 class-merging broke Jackson's reflective no-arg
+# serializer constructors (ClassSerializer), which crashed every chat request
+# in minified builds. Keep both the SDK and Jackson so the wire format and
+# reflective instantiation survive.
+-keep class com.google.genai.** { *; }
+-keep class com.fasterxml.jackson.** { *; }
+-dontwarn com.google.genai.**
+# java.beans is a JVM-only package Jackson optionally references; it does not
+# exist on Android and is never loaded at runtime there.
+-dontwarn java.beans.**
