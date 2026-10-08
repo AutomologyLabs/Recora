@@ -93,6 +93,11 @@ class ChatViewModel @Inject constructor(
     private val _inputMessage = MutableStateFlow("")
     val inputMessage = _inputMessage.asStateFlow()
 
+    // Current Gemini model, kept live so error messages can name it without
+    // blocking reads.
+    private val currentGeminiModel: StateFlow<String> = settingsRepository.geminiModelIdFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
+
     // ==================== STREAMING & THINKING STATE ====================
     
     // The content currently being streamed (chunks appended)
@@ -298,10 +303,7 @@ class ChatViewModel @Inject constructor(
                             _isLoading.value = false
                             _isStreaming.value = false
                             android.util.Log.e("ChatViewModel", "Stream error", event.error)
-                            _snackbarMessage.value = context.getString(
-                                R.string.chat_snackbar_error_with_message,
-                                event.error.localizedMessage ?: event.error::class.java.simpleName
-                            )
+                            _snackbarMessage.value = errorMessageFor(event.error)
                         }
                     }
                 }
@@ -411,11 +413,27 @@ class ChatViewModel @Inject constructor(
                 _isLoading.value = false
                 _isStreaming.value = false
                 android.util.Log.e("ChatViewModel", "Stream error", event.error)
-                _snackbarMessage.value = context.getString(
-                    R.string.chat_snackbar_error_with_message,
-                    event.error.localizedMessage ?: event.error::class.java.simpleName
-                )
+                _snackbarMessage.value = errorMessageFor(event.error)
             }
+        }
+    }
+
+    /**
+     * Chat failures that mention an unavailable model are common when a key
+     * changes and the previously selected model is no longer accessible.
+     * Point the user at the model picker instead of showing a cryptic
+     * provider error.
+     */
+    private fun errorMessageFor(error: Throwable): String {
+        val raw = error.localizedMessage ?: error::class.java.simpleName
+        val lower = raw.lowercase()
+        val modelRelated = lower.contains("model") &&
+            (lower.contains("not found") || lower.contains("not supported") ||
+                lower.contains("404") || lower.contains("not available"))
+        return if (modelRelated) {
+            context.getString(R.string.chat_error_model_hint, currentGeminiModel.value)
+        } else {
+            context.getString(R.string.chat_snackbar_error_with_message, raw)
         }
     }
 
