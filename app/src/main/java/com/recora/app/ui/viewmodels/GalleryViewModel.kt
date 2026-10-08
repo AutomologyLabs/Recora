@@ -9,6 +9,7 @@ import com.recora.app.search.HybridSearchEngine
 import com.recora.app.search.IndexedContent
 import com.recora.app.search.LexicalSearchEngine
 import com.recora.app.ai.MediaPipeTextEmbedder
+import com.recora.app.utils.PinHasher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -279,6 +280,92 @@ class GalleryViewModel @Inject constructor(
         viewModelScope.launch {
             memoryRepository.hideMemory(memoryId, false)
         }
+    }
+
+    // ==================== HIDDEN VIEW GATE ====================
+
+    // True once the user has set a PIN or chosen device-lock auth. Refreshed
+    // on demand when the gate opens; the underlying prefs flow is a cold
+    // one-shot emitter and would otherwise never reflect later writes.
+    private val _hiddenHasPin = MutableStateFlow(false)
+    val hiddenHasPin = _hiddenHasPin.asStateFlow()
+
+    val hiddenUseDeviceLock: StateFlow<Boolean> = settingsRepository.hiddenUseDeviceLockFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
+    private val _hiddenUnlocked = MutableStateFlow(false)
+    val hiddenUnlocked = _hiddenUnlocked.asStateFlow()
+
+    private var cachedPinSalt: String? = null
+    private var cachedPinHash: String? = null
+
+    /**
+     * Re-reads the PIN state from storage. Called whenever the Hidden gate is
+     * about to show so a freshly created PIN is picked up without waiting for
+     * a new ViewModel.
+     */
+    suspend fun refreshHiddenPinState() {
+        cachedPinSalt = settingsRepository.hiddenPinSaltFlow.first()
+        cachedPinHash = settingsRepository.hiddenPinHashFlow.first()
+        _hiddenHasPin.value = !cachedPinHash.isNullOrBlank()
+    }
+
+    /**
+     * Creates the Hidden PIN. Returns null on success or a message key when
+     * validation fails: "format" for a non 6 digit pin, "mismatch" when the
+     * confirmation does not match.
+     */
+    fun setHiddenPin(pin: String, confirm: String): String? {
+        if (!PinHasher.isValidPin(pin)) return "format"
+        if (pin != confirm) return "mismatch"
+        val salt = PinHasher.newSalt()
+        viewModelScope.launch {
+            settingsRepository.saveHiddenPin(salt, PinHasher.hash(pin, salt))
+            cachedPinSalt = salt
+            cachedPinHash = PinHasher.hash(pin, salt)
+            _hiddenHasPin.value = true
+            _hiddenUnlocked.value = true
+        }
+        return null
+    }
+
+    /** Checks an entered PIN. Unlocks the view when it matches. */
+    fun checkHiddenPin(pin: String): Boolean {
+        val salt = cachedPinSalt ?: return false
+        val hash = cachedPinHash ?: return false
+        val ok = PinHasher.hash(pin, salt) == hash
+        if (ok) _hiddenUnlocked.value = true
+        return ok
+    }
+
+    /** The device lock confirmed the user; unlock without the PIN. */
+    fun unlockHiddenWithDeviceLock() {
+        _hiddenUnlocked.value = true
+    }
+
+    fun setHiddenUseDeviceLock(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setHiddenUseDeviceLock(enabled)
+            if (enabled) _hiddenUnlocked.value = true
+        }
+    }
+
+    fun lockHidden() {
+        if (_hiddenUnlocked.value) _hiddenUnlocked.value = false
+    }
+
+    /**
+     * Forgot-PIN reset: permanently deletes every hidden item and clears the
+     * PIN so the next visit starts over. Returns how many items were purged.
+     */
+    suspend fun forgotHiddenPin(): Int {
+        settingsRepository.clearHiddenPin()
+        cachedPinSalt = null
+        cachedPinHash = null
+        _hiddenHasPin.value = false
+        val purged = memoryRepository.purgeAllHiddenMemories()
+        _hiddenUnlocked.value = false
+        return purged
     }
 
     fun deletePermanently(memoryId: Int) {
