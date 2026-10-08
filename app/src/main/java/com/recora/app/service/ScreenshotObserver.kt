@@ -130,6 +130,11 @@ class ScreenshotObserver @Inject constructor(
     }
 
     private suspend fun scanIfIndexingEnabled() {
+        // A scan must never observe a missing baseline: refresh() can race
+        // start()'s initialization, and a zero baseline would backfill the
+        // user's entire photo history. initializeCaptureBaseline() is
+        // idempotent, so calling it here first closes the race.
+        initializeCaptureBaseline()
         val screenshotsEnabled = settingsRepository.autoIndexScreenshotsFlow.first()
         val photosEnabled = settingsRepository.autoIndexPhotosFlow.first()
         val shouldScan = (screenshotsEnabled || photosEnabled) &&
