@@ -49,6 +49,7 @@ class RecoraApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         purgeExpiredTrash()
+        trashMemoriesWithDeletedSources()
         recoverInterruptedProcessing()
         screenshotObserver.start()
         ifNotPaused { enqueueMemoryProcessingWorker() }
@@ -58,6 +59,18 @@ class RecoraApplication : Application(), Configuration.Provider {
     private fun purgeExpiredTrash() {
         applicationScope.launch {
             memoryRepository.purgeExpiredTrash()
+        }
+    }
+
+    // When the user deletes a capture from the system gallery, its memory is
+    // trashed so Recora stops reading and re-processing the removed image.
+    private fun trashMemoriesWithDeletedSources() {
+        applicationScope.launch {
+            try {
+                memoryRepository.trashMemoriesWithMissingSources()
+            } catch (e: Exception) {
+                Log.w("RecoraApp", "Source reconciliation skipped (${e.javaClass.simpleName})")
+            }
         }
     }
 

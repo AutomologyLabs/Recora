@@ -64,6 +64,10 @@ class MemoryRepository @Inject constructor(
         return memoryDao.getTrashedMemories()
     }
 
+    fun getHiddenMemories(): Flow<List<MemoryEntity>> {
+        return memoryDao.getHiddenMemories()
+    }
+
     fun getMemory(id: Int): Flow<MemoryEntity?> {
         return memoryDao.getMemoryById(id)
     }
@@ -499,6 +503,47 @@ class MemoryRepository @Inject constructor(
             val updatedMemory = memory.copy(isHidden = hide)
             memoryDao.updateMemory(updatedMemory)
             WidgetRefreshManager.refreshWidget(context)
+        }
+    }
+
+    /**
+     * Moves live memories to trash when their MediaStore source row is gone,
+     * i.e. the user deleted the capture from the system gallery. A deleted
+     * source must not keep feeding search, chat tools, or re-processing.
+     *
+     * Only MediaStore URIs are considered; a failed or unavailable query is
+     * treated as "temporarily unreachable" and skipped so a temporarily
+     * unmounted volume never trashes memories. An empty cursor means the
+     * row is truly deleted.
+     */
+    suspend fun trashMemoriesWithMissingSources(): Int {
+        val live = memoryDao.getLiveMemoriesWithMediaStoreSources()
+        var trashed = 0
+        for (source in live) {
+            if (!isMediaStoreRowDeleted(Uri.parse(source.originalMediaUri))) continue
+            memoryDao.moveToTrash(source.id, System.currentTimeMillis())
+            trashed++
+        }
+        if (trashed > 0) {
+            Log.d(TAG, "Moved $trashed memories to trash: source deleted externally")
+            WidgetRefreshManager.refreshWidget(context)
+        }
+        return trashed
+    }
+
+    private fun isMediaStoreRowDeleted(uri: Uri): Boolean {
+        return try {
+            context.contentResolver.query(
+                uri,
+                arrayOf(MediaStore.MediaColumns._ID),
+                null,
+                null,
+                null
+            )?.use { cursor -> cursor.count == 0 } ?: false
+        } catch (_: Exception) {
+            // Unreadable right now (permission, unmounted volume); never trash
+            // on transient failures.
+            false
         }
     }
     

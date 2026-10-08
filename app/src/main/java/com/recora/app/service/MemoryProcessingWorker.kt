@@ -61,8 +61,17 @@ class MemoryProcessingWorker @AssistedInject constructor(
             Log.d(TAG, "Processing screenshot source")
             val imageUri = Uri.parse(imageUriString)
             memoryRepository.createMemoryFromUri(imageUri)
+            // Captures deleted from the system gallery right after being taken
+            // (or before this run) must not linger as readable memories.
+            runCatching { memoryRepository.trashMemoriesWithMissingSources() }
+                .onFailure { Log.w(TAG, "Source reconciliation skipped: ${it.message}") }
             return Result.success()
         }
+
+        // Any sweep is also a chance to reconcile captures the user deleted
+        // from the system gallery since the last run.
+        runCatching { memoryRepository.trashMemoriesWithMissingSources() }
+            .onFailure { Log.w(TAG, "Source reconciliation skipped: ${it.message}") }
 
         val pendingMemories = memoryDao.getAllMemories().first().filter { it.status == "PENDING" || it.status == "FAILED" }
         if (pendingMemories.isEmpty()) {
