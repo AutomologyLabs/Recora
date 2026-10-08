@@ -88,6 +88,13 @@ class GalleryViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
+    val hiddenMemories: StateFlow<List<MemoryEntity>> = memoryRepository.getHiddenMemories()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
     private val _memories = memoryRepository.getMemories()
 
     @OptIn(FlowPreview::class)
@@ -98,8 +105,9 @@ class GalleryViewModel @Inject constructor(
         _searchText.debounce { if (it.isBlank()) 0L else 250L },
         _memories,
         _selectedFilter,
-        trashedMemories
-    ) { text, allMemories, filter, trashed ->
+        trashedMemories,
+        hiddenMemories
+    ) { text, allMemories, filter, trashed, hidden ->
         val filteredBySearch = if (text.isBlank()) {
             allMemories
         } else {
@@ -144,6 +152,7 @@ class GalleryViewModel @Inject constructor(
             "Audio" -> filteredBySearch.filter { it.audioFilePath != null }
             "Bookmarks" -> filteredBySearch.filter { it.bookmarkUrl != null }
             "Trash" -> trashed
+            "Hidden" -> hidden
             "Collections" -> emptyList() // Handled by UI to show collection list
             "All" -> filteredBySearch
             else -> filteredBySearch // Should not happen with defined filters
@@ -263,6 +272,12 @@ class GalleryViewModel @Inject constructor(
     fun restoreFromTrash(memoryId: Int) {
         viewModelScope.launch {
             memoryRepository.restoreMemory(memoryId)
+        }
+    }
+
+    fun unhideMemory(memoryId: Int) {
+        viewModelScope.launch {
+            memoryRepository.hideMemory(memoryId, false)
         }
     }
 

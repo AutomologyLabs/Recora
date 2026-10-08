@@ -633,4 +633,20 @@
     <string name="notif_channel_updates_name">Mises à jour de l\'application</string>
     <string name="notif_update_title">Nouvelle mise à jour disponible</string>
     <string name="notif_update_text">La version %1$s est maintenant disponible. Touche pour ouvrir Recora.</string>
+    <string name="gallery_filter_trash">Corbeille</string>
+    <string name="gallery_button_restore">Restaurer</string>
+    <string name="gallery_button_delete_permanently">Supprimer definitivement</string>
+    <string name="gallery_filter_hidden">Masques</string>
+    <string name="gallery_trash_banner">Les éléments supprimés restent ici 30 jours, puis sont effacés définitivement.</string>
+    <string name="gallery_hidden_banner">Les éléments masqués n’apparaissent pas dans votre galerie, vos recherches ni les réponses de l’IA. Démasquez pour les retrouver.</string>
+    <string name="gallery_button_unhide">Demasquer</string>
+    <string name="gallery_button_move_to_trash">Deplacer vers la corbeille</string>
+    <string name="gallery_trash_empty">La corbeille est vide</string>
+    <string name="gallery_hidden_empty">Rien n’est masqué</string>
+    <string name="gallery_empty_memories">Rien ici pour le moment. Enregistrez un souvenir avec le bouton +.</string>
+    <string name="gallery_pinch_hint">Pincez pour basculer entre jours, mois et années</string>
+    <string name="gallery_cd_pinch_zoom">Changer le zoom de la chronologie</string>
+    <string name="timeline_today">Aujourd’hui</string>
+    <string name="timeline_yesterday">Hier</string>
+    <string name="chat_error_model_hint">Le modèle sélectionné "%1$s" n’est pas disponible pour cette clé API. Choisissez-en un autre dans Paramètres, sous Modèle.</string>
 </resources>

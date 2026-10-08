@@ -60,9 +60,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.recora.app.domain.TimelineZoom
+import com.recora.app.domain.SECTION_TITLE_TODAY
+import com.recora.app.domain.SECTION_TITLE_YESTERDAY
 import com.recora.app.domain.groupMemoriesByZoom
+import com.recora.app.domain.zoomedIn
+import com.recora.app.domain.zoomedOut
 import java.time.ZoneId
 import java.util.Locale
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.drawBehind
@@ -70,7 +79,7 @@ import com.recora.app.ui.components.CollectionCard
 import com.recora.app.ui.components.sheets.CreateCollectionSheet
 import com.recora.app.ui.components.sheets.SelectCollectionSheet
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun GalleryScreen(
     navController: NavController,
@@ -83,7 +92,7 @@ fun GalleryScreen(
     val selectedFilter by viewModel.selectedFilter.collectAsState()
     var timelineZoom by rememberSaveable { mutableStateOf(TimelineZoom.DAYS) }
     val sections = remember(memories, timelineZoom, selectedFilter) {
-        if (selectedFilter == "Trash") emptyList()
+        if (selectedFilter == "Trash" || selectedFilter == "Hidden") emptyList()
         else groupMemoriesByZoom(
             memories,
             timelineZoom,
@@ -235,23 +244,44 @@ fun GalleryScreen(
                     }
                 }
             } else {
+                val isTrashView = selectedFilter == "Trash"
+                val isHiddenView = selectedFilter == "Hidden"
+                val timelineVisible = !isTrashView && !isHiddenView
                 LazyVerticalStaggeredGrid(
                     state = gridState,
-                    columns = StaggeredGridCells.Adaptive(minSize = 160.dp),
-                    modifier = Modifier.fillMaxSize(),
+                    columns = StaggeredGridCells.Adaptive(minSize = 150.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .timelinePinchZoom(
+                            enabled = timelineVisible && !selectionModeActive,
+                            onZoomOut = { timelineZoom = timelineZoom.zoomedOut() },
+                            onZoomIn = { timelineZoom = timelineZoom.zoomedIn() }
+                        ),
                     contentPadding = PaddingValues(
                         // Content starts exactly where the header ends
-                        top = headerHeightDp + 16.dp, 
+                        top = headerHeightDp + 16.dp,
                         bottom = padding.calculateBottomPadding() + 80.dp,
-                        start = 16.dp,
-                        end = 16.dp
+                        start = 12.dp,
+                        end = 12.dp
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalItemSpacing = 12.dp
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalItemSpacing = 10.dp
                 ) {
 
+                    if (isTrashView || isHiddenView) {
+                        item(span = StaggeredGridItemSpan.FullLine, key = "view-banner") {
+                            ViewBanner(
+                                text = stringResource(
+                                    if (isTrashView) R.string.gallery_trash_banner
+                                    else R.string.gallery_hidden_banner
+                                ),
+                                icon = if (isTrashView) Icons.Default.DeleteOutline else Icons.Default.VisibilityOff
+                            )
+                        }
+                    }
+
                     // Highlight Section
-                    if (highlightTag != null && highlightMemories.isNotEmpty()) {
+                    if (highlightTag != null && highlightMemories.isNotEmpty() && !isTrashView && !isHiddenView) {
                         item(span = StaggeredGridItemSpan.FullLine) {
                             highlightMemories.firstOrNull()?.let { highlightMemory ->
                                 HighlightMemoryCard(
@@ -273,14 +303,38 @@ fun GalleryScreen(
                         }
                     }
 
-                    if (sections.isEmpty()) {
+                    if (memories.isEmpty()) {
+                        item(span = StaggeredGridItemSpan.FullLine, key = "empty-state") {
+                            GalleryEmptyState(
+                                icon = when {
+                                    isTrashView -> Icons.Default.DeleteOutline
+                                    isHiddenView -> Icons.Default.VisibilityOff
+                                    else -> Icons.Default.PhotoLibrary
+                                },
+                                message = stringResource(
+                                    when {
+                                        isTrashView -> R.string.gallery_trash_empty
+                                        isHiddenView -> R.string.gallery_hidden_empty
+                                        else -> R.string.gallery_empty_memories
+                                    }
+                                )
+                            )
+                        }
+                    } else if (sections.isEmpty()) {
+                        // Trash and Hidden have no timeline sections; render flat.
                         items(memories, key = { it.id }) { memory ->
                             MemoryGridCard(
                                 memory = memory,
                                 selectedMemoryIds = selectedMemoryIds,
                                 selectionModeActive = selectionModeActive,
                                 viewModel = viewModel,
-                                navController = navController
+                                navController = navController,
+                                isTrashView = isTrashView,
+                                isHiddenView = isHiddenView,
+                                onOpenOptions = { memoryForOptions ->
+                                    selectedMemoryForOptions = memoryForOptions
+                                    showMemoryOptionsSheet = true
+                                }
                             )
                         }
                     } else {
@@ -289,13 +343,13 @@ fun GalleryScreen(
                                 span = StaggeredGridItemSpan.FullLine,
                                 key = "header-${section.key}"
                             ) {
-                                Text(
-                                    text = section.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 8.dp, bottom = 4.dp)
+                                SectionHeader(
+                                    title = when (section.title) {
+                                        SECTION_TITLE_TODAY -> stringResource(R.string.timeline_today)
+                                        SECTION_TITLE_YESTERDAY -> stringResource(R.string.timeline_yesterday)
+                                        else -> section.title
+                                    },
+                                    count = section.memories.size
                                 )
                             }
                             items(section.memories, key = { it.id }) { memory ->
@@ -304,7 +358,13 @@ fun GalleryScreen(
                                     selectedMemoryIds = selectedMemoryIds,
                                     selectionModeActive = selectionModeActive,
                                     viewModel = viewModel,
-                                    navController = navController
+                                    navController = navController,
+                                    isTrashView = isTrashView,
+                                    isHiddenView = isHiddenView,
+                                    onOpenOptions = { memoryForOptions ->
+                                        selectedMemoryForOptions = memoryForOptions
+                                        showMemoryOptionsSheet = true
+                                    }
                                 )
                             }
                         }
@@ -480,14 +540,18 @@ fun GalleryScreen(
                             )
                         }
 
-                        // Filters
-                        LazyRow(
+                        // Filters: wrapped, not scrolled - every filter
+                        // (especially Trash and Hidden) stays reachable and
+                        // never fights the page pager for horizontal drags.
+                        FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp),
-                            modifier = Modifier.padding(top = 12.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
                         ) {
-                            val filters = listOf("All", "Images", "Notes", "Audio", "Bookmarks", "Collections", "Trash")
-                            items(filters) { filter ->
+                            val filters = listOf("All", "Images", "Notes", "Audio", "Bookmarks", "Collections", "Trash", "Hidden")
+                            filters.forEach { filter ->
                                     val isSelected = selectedFilter == filter
                                     val filterLabel = when (filter) {
                                         "All" -> stringResource(R.string.gallery_filter_all)
@@ -497,6 +561,7 @@ fun GalleryScreen(
                                         "Bookmarks" -> stringResource(R.string.gallery_filter_bookmarks)
                                         "Collections" -> stringResource(R.string.gallery_filter_collections)
                                         "Trash" -> stringResource(R.string.gallery_filter_trash)
+                                        "Hidden" -> stringResource(R.string.gallery_filter_hidden)
                                         else -> filter
                                     }
                                     FilterChip(
@@ -519,7 +584,7 @@ fun GalleryScreen(
                 }
 
                 // Timeline zoom: days / months / years sections
-                if (!selectionModeActive && selectedFilter != "Collections" && selectedFilter != "Trash") {
+                if (!selectionModeActive && selectedFilter != "Collections" && selectedFilter != "Trash" && selectedFilter != "Hidden") {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
@@ -547,6 +612,12 @@ fun GalleryScreen(
                             )
                         }
                     }
+                    Text(
+                        text = stringResource(R.string.gallery_pinch_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
+                    )
                 }
             }
         }
@@ -666,7 +737,8 @@ fun GalleryScreen(
                         onDismiss = { showMemoryOptionsSheet = false },
                         viewModel = viewModel,
                         navController = navController,
-                        isTrashView = selectedFilter == "Trash"
+                        isTrashView = selectedFilter == "Trash",
+                        isHiddenView = selectedFilter == "Hidden"
                     )
                 }
             }
@@ -701,7 +773,8 @@ private fun MemoryOptionsSheet(
     onDismiss: () -> Unit,
     viewModel: GalleryViewModel,
     navController: NavController,
-    isTrashView: Boolean = false
+    isTrashView: Boolean = false,
+    isHiddenView: Boolean = false
 ) {
     var showDeleteMediaDialog by remember { mutableStateOf(false) }
     var showDeleteFullMemoryDialog by remember { mutableStateOf(false) }
@@ -728,30 +801,59 @@ private fun MemoryOptionsSheet(
         )
         Spacer(modifier = Modifier.height(16.dp))
 
-        if (isTrashView) {
-            Button(
-                onClick = {
-                    viewModel.restoreFromTrash(memory.id)
-                    onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.gallery_button_restore))
-            }
-            Spacer(modifier = Modifier.height(8.dp))
+        when {
+            isTrashView -> {
+                Button(
+                    onClick = {
+                        viewModel.restoreFromTrash(memory.id)
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.gallery_button_restore))
+                }
+                Spacer(modifier = Modifier.height(8.dp))
 
-            Button(
-                onClick = { showDeleteFullMemoryDialog = true },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(stringResource(R.string.gallery_button_delete_permanently))
-            }
-            Spacer(modifier = Modifier.height(16.dp))
+                Button(
+                    onClick = { showDeleteFullMemoryDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.gallery_button_delete_permanently))
+                }
+                Spacer(modifier = Modifier.height(16.dp))
 
-            Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.common_dismiss))
+                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.common_dismiss))
+                }
             }
-        } else {
+            isHiddenView -> {
+                Button(
+                    onClick = {
+                        viewModel.unhideMemory(memory.id)
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.gallery_button_unhide))
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Button(
+                    onClick = {
+                        viewModel.deleteFullMemory(memory.id)
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.gallery_button_move_to_trash))
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.common_dismiss))
+                }
+            }
+            else -> {
 
         Button(
             onClick = { showDeleteMediaDialog = true },
@@ -772,6 +874,9 @@ private fun MemoryOptionsSheet(
         Button(
             onClick = {
                 viewModel.hideMemory(memory.id)
+                // Leaving selection mode on after the item vanishes keeps a
+                // stale "1 selected" bar over the gallery.
+                viewModel.clearSelection()
                 onDismiss()
             },
             modifier = Modifier.fillMaxWidth()
@@ -783,6 +888,7 @@ private fun MemoryOptionsSheet(
         Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.common_dismiss))
         }
+            }
         }
     }
 
@@ -815,6 +921,7 @@ private fun MemoryOptionsSheet(
             confirmButton = {
                 Button(onClick = {
                     viewModel.deleteFullMemory(memory.id)
+                    viewModel.clearSelection()
                     showDeleteFullMemoryDialog = false
                     onDismiss()
                 }) {
@@ -1014,24 +1121,142 @@ private fun MemoryGridCard(
     selectedMemoryIds: Set<Int>,
     selectionModeActive: Boolean,
     viewModel: GalleryViewModel,
-    navController: NavController
+    navController: NavController,
+    isTrashView: Boolean = false,
+    isHiddenView: Boolean = false,
+    onOpenOptions: (MemoryEntity) -> Unit = { }
 ) {
     val isSelected = selectedMemoryIds.contains(memory.id)
     MemoryCard(
         memory = memory,
         isSelected = isSelected,
         onClick = { clickedMemory ->
-            if (selectionModeActive) {
-                viewModel.toggleMemorySelection(clickedMemory.id)
-            } else {
-                navController.navigate(Screen.Detail.createRoute(clickedMemory.id))
+            when {
+                selectionModeActive -> viewModel.toggleMemorySelection(clickedMemory.id)
+                isTrashView || isHiddenView -> onOpenOptions(clickedMemory)
+                else -> navController.navigate(Screen.Detail.createRoute(clickedMemory.id))
             }
         },
         onLongClick = { longPressedMemory ->
-            if (!selectionModeActive) {
+            if (!selectionModeActive && !isTrashView && !isHiddenView) {
                 viewModel.toggleSelectionMode()
+                viewModel.toggleMemorySelection(longPressedMemory.id)
+            } else if (isTrashView || isHiddenView) {
+                onOpenOptions(longPressedMemory)
             }
-            viewModel.toggleMemorySelection(longPressedMemory.id)
         }
     )
 }
+
+@Composable
+private fun SectionHeader(title: String, count: Int) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier
+                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                .padding(horizontal = 10.dp, vertical = 2.dp)
+        )
+    }
+}
+
+@Composable
+private fun ViewBanner(text: String, icon: ImageVector) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(22.dp)
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun GalleryEmptyState(icon: ImageVector, message: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 64.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.size(56.dp)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            )
+        }
+    }
+}
+
+/**
+ * Pinch-to-zoom for the timeline: pinching out steps Days to Months to Years,
+ * pinching in reverses. Runs on the Initial pointer pass and consumes events
+ * only once two pointers are down, so single-finger scrolling is untouched.
+ */
+private fun Modifier.timelinePinchZoom(
+    enabled: Boolean,
+    onZoomOut: () -> Unit,
+    onZoomIn: () -> Unit
+): Modifier = this.then(
+    if (!enabled) Modifier
+    else Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false)
+            var zoomAccumulator = 1f
+            var multiTouchSeen = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val pressedCount = event.changes.count { it.pressed }
+                if (pressedCount >= 2) {
+                    multiTouchSeen = true
+                    zoomAccumulator *= event.calculateZoom()
+                    // Two fingers: the grid must not fight the pinch with a scroll.
+                    event.changes.forEach { it.consume() }
+                    if (zoomAccumulator > 1.75f) {
+                        onZoomOut()
+                        zoomAccumulator = 1f
+                    } else if (zoomAccumulator < 0.6f) {
+                        onZoomIn()
+                        zoomAccumulator = 1f
+                    }
+                }
+                if (event.changes.none { it.pressed }) break
+            }
+        }
+    }
+)

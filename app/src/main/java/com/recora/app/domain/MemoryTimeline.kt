@@ -9,6 +9,25 @@ import java.util.Locale
 
 enum class TimelineZoom { DAYS, MONTHS, YEARS }
 
+/** Next zoom level when the user pinches out (timeline zooms out). */
+fun TimelineZoom.zoomedOut(): TimelineZoom = when (this) {
+    TimelineZoom.DAYS -> TimelineZoom.MONTHS
+    TimelineZoom.MONTHS -> TimelineZoom.YEARS
+    TimelineZoom.YEARS -> TimelineZoom.YEARS
+}
+
+/** Next zoom level when the user pinches in (timeline zooms in). */
+fun TimelineZoom.zoomedIn(): TimelineZoom = when (this) {
+    TimelineZoom.DAYS -> TimelineZoom.DAYS
+    TimelineZoom.MONTHS -> TimelineZoom.DAYS
+    TimelineZoom.YEARS -> TimelineZoom.MONTHS
+}
+
+// Section titles produced for the DAYS zoom. The UI maps these markers to
+// localized strings; other titles are formatted dates.
+const val SECTION_TITLE_TODAY = "Today"
+const val SECTION_TITLE_YESTERDAY = "Yesterday"
+
 data class MemorySection(
     val key: String,
     val title: String,
@@ -40,8 +59,8 @@ fun groupMemoriesByZoom(
             TimelineZoom.DAYS -> {
                 val period = LocalDate.parse(key.removePrefix("d:"))
                 when {
-                    period == today -> "Today"
-                    period == today.minusDays(1) -> "Yesterday"
+                    period == today -> SECTION_TITLE_TODAY
+                    period == today.minusDays(1) -> SECTION_TITLE_YESTERDAY
                     else -> period.format(DateTimeFormatter.ofPattern("MMM d, yyyy", locale))
                 }
             }
