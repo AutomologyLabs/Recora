@@ -649,4 +649,19 @@
     <string name="timeline_today">今天</string>
     <string name="timeline_yesterday">昨天</string>
     <string name="chat_error_model_hint">所选模型 "%1$s" 不适用于此 API 密钥。请在设置的模型选项中另选一个。</string>
+    <string name="gallery_cd_menu">更多选项</string>
+    <string name="hidden_pin_setup_title">保护已隐藏</string>
+    <string name="hidden_pin_setup_body">为已隐藏视图设置一个6位数字PIN码。每次打开已隐藏都需要输入。</string>
+    <string name="hidden_pin_field_hint">6位数字</string>
+    <string name="hidden_pin_confirm_label">确认PIN码</string>
+    <string name="hidden_pin_error_format">PIN码必须正好6位数字。</string>
+    <string name="hidden_pin_error_mismatch">两次输入的PIN码不一致。</string>
+    <string name="hidden_pin_verify_title">已隐藏处于锁定状态</string>
+    <string name="hidden_pin_unlock">解锁</string>
+    <string name="hidden_pin_wrong">PIN码错误。</string>
+    <string name="hidden_pin_use_device_lock">改用设备锁</string>
+    <string name="hidden_pin_forgot">忘记PIN码?</string>
+    <string name="hidden_pin_forgot_warning">没有PIN码,隐藏的条目无法恢复。重置将永久删除所有隐藏条目。系统图库中的原文件会保留。继续?</string>
+    <string name="hidden_pin_forgot_done">隐藏条目已删除。下次打开已隐藏时请设置新PIN码。</string>
+    <string name="hidden_locked_placeholder">已隐藏处于锁定状态。请从菜单打开。</string>
 </resources>

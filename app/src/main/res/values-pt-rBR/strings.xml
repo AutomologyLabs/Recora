@@ -649,4 +649,19 @@
     <string name="timeline_today">Hoje</string>
     <string name="timeline_yesterday">Ontem</string>
     <string name="chat_error_model_hint">O modelo selecionado "%1$s" não está disponível para esta chave de API. Escolha outro em Configurações, em Modelo.</string>
+    <string name="gallery_cd_menu">Mais opcoes</string>
+    <string name="hidden_pin_setup_title">Proteger Ocultos</string>
+    <string name="hidden_pin_setup_body">Escolha um PIN de 6 digitos para a vista Ocultos. Voce vai precisar dele sempre que abrir Ocultos.</string>
+    <string name="hidden_pin_field_hint">6 digitos</string>
+    <string name="hidden_pin_confirm_label">Confirmar PIN</string>
+    <string name="hidden_pin_error_format">O PIN deve ter exatamente 6 digitos.</string>
+    <string name="hidden_pin_error_mismatch">Os PINs nao coincidem.</string>
+    <string name="hidden_pin_verify_title">Ocultos esta bloqueado</string>
+    <string name="hidden_pin_unlock">Desbloquear</string>
+    <string name="hidden_pin_wrong">PIN errado.</string>
+    <string name="hidden_pin_use_device_lock">Usar o bloqueio do celular</string>
+    <string name="hidden_pin_forgot">Esqueceu o PIN?</string>
+    <string name="hidden_pin_forgot_warning">Sem o PIN, os itens ocultos nao podem ser recuperados. Redefinir exclui permanentemente todos os itens ocultos. Os originais da sua galeria sao mantidos. Continuar?</string>
+    <string name="hidden_pin_forgot_done">Itens ocultos excluidos. Escolha um novo PIN na proxima vez que abrir Ocultos.</string>
+    <string name="hidden_locked_placeholder">Ocultos esta bloqueado. Abra pelo menu.</string>
 </resources>

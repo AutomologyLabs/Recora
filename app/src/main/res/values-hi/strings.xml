@@ -649,4 +649,19 @@
     <string name="timeline_today">आज</string>
     <string name="timeline_yesterday">कल</string>
     <string name="chat_error_model_hint">चुना गया मॉडल "%1$s" इस API की के लिए उपलब्ध नहीं है। सेटिंग्स में मॉडल के अंतर्गत दूसरा चुनें।</string>
+    <string name="gallery_cd_menu">और विकल्प</string>
+    <string name="hidden_pin_setup_title">छिपे हुए को सुरक्षित करें</string>
+    <string name="hidden_pin_setup_body">छिपे हुए व्यू के लिए 6 अंकों का PIN चुनें। हर बार खोलते समय यही लगेगा।</string>
+    <string name="hidden_pin_field_hint">6 अंक</string>
+    <string name="hidden_pin_confirm_label">PIN की पुष्टि करें</string>
+    <string name="hidden_pin_error_format">PIN ठीक 6 अंकों का होना चाहिए।</string>
+    <string name="hidden_pin_error_mismatch">दोनों PIN मेल नहीं खाते।</string>
+    <string name="hidden_pin_verify_title">छिपे हुए लॉक है</string>
+    <string name="hidden_pin_unlock">अनलॉक करें</string>
+    <string name="hidden_pin_wrong">PIN गलत है।</string>
+    <string name="hidden_pin_use_device_lock">इसके बदले फोन का लॉक इस्तेमाल करें</string>
+    <string name="hidden_pin_forgot">PIN भूल गए?</string>
+    <string name="hidden_pin_forgot_warning">PIN के बिना छिपी चीजें वापस नहीं मिल सकतीं। रीसेट करने से सभी छिपी चीजें हमेशा के लिए हट जाएंगी। आपकी गैलरी की असली फोटो बची रहेंगी। जारी रखें?</string>
+    <string name="hidden_pin_forgot_done">छिपी चीजें हटा दी गईं। अगली बार खोलते समय नया PIN चुनें।</string>
+    <string name="hidden_locked_placeholder">छिपे हुए लॉक है। मेन्यू से खोलें।</string>
 </resources>
