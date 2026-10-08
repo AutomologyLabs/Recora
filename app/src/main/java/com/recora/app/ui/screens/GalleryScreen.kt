@@ -44,9 +44,14 @@ import com.recora.app.data.local.entity.MemoryEntity
 import kotlinx.coroutines.launch
 
 import android.net.Uri
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.ActivityResultLauncher
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -105,6 +110,51 @@ fun GalleryScreen(
     val highlightMemories by viewModel.highlightMemories.collectAsState()
     val selectionModeActive by viewModel.selectionModeActive.collectAsState()
     val selectedMemoryIds by viewModel.selectedMemoryIds.collectAsState()
+
+    // ==================== HIDDEN VIEW GATE ====================
+    val hiddenHasPin by viewModel.hiddenHasPin.collectAsState()
+    val hiddenUnlocked by viewModel.hiddenUnlocked.collectAsState()
+    val hiddenUseDeviceLock by viewModel.hiddenUseDeviceLock.collectAsState()
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val keyguardManager = remember {
+        appContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+    }
+    val deviceLockAvailable = keyguardManager.isDeviceSecure
+
+    val deviceLockLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            viewModel.unlockHiddenWithDeviceLock()
+        }
+    }
+
+    fun launchDeviceLock() {
+        keyguardManager.createConfirmDeviceCredentialIntent(null, null)?.let { intent ->
+            deviceLockLauncher.launch(intent)
+        }
+    }
+
+    // Leaving the Hidden view re-locks it; entering refreshes the stored PIN
+    // state so a freshly set or cleared PIN is always reflected.
+    LaunchedEffect(selectedFilter) {
+        if (selectedFilter == "Hidden") {
+            viewModel.refreshHiddenPinState()
+        } else {
+            viewModel.lockHidden()
+        }
+    }
+
+    val showHiddenGate = selectedFilter == "Hidden" && !hiddenUnlocked
+    var showForgotPinConfirm by remember { mutableStateOf(false) }
+
+    // When the user prefers device-lock auth, fire the system prompt the
+    // moment the gate appears instead of showing a PIN field.
+    LaunchedEffect(showHiddenGate, hiddenUseDeviceLock) {
+        if (showHiddenGate && hiddenUseDeviceLock && deviceLockAvailable) {
+            launchDeviceLock()
+        }
+    }
 
     val sheetState = rememberModalBottomSheetState()
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -268,7 +318,15 @@ fun GalleryScreen(
                     verticalItemSpacing = 10.dp
                 ) {
 
-                    if (isTrashView || isHiddenView) {
+                    if (isHiddenView && !hiddenUnlocked) {
+                        // Never render hidden items while the gate is closed.
+                        item(span = StaggeredGridItemSpan.FullLine, key = "hidden-locked") {
+                            GalleryEmptyState(
+                                icon = Icons.Default.Lock,
+                                message = stringResource(R.string.hidden_locked_placeholder)
+                            )
+                        }
+                    } else if (isTrashView || isHiddenView) {
                         item(span = StaggeredGridItemSpan.FullLine, key = "view-banner") {
                             ViewBanner(
                                 text = stringResource(
@@ -470,36 +528,68 @@ fun GalleryScreen(
                             
                         Spacer(modifier = Modifier.width(8.dp))
 
-                            // Stats Icon
-                            IconButton(
-                                onClick = { showStatsSheet = true },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.TrendingUp,
-                                    contentDescription = stringResource(R.string.gallery_cd_activity_stats),
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            // Settings Icon
-                            IconButton(
-                                onClick = { navController.navigate(Screen.Settings.route) },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
-                            ) {
-                                Icon(
-                                    Icons.Default.Settings,
-                                    contentDescription = stringResource(R.string.gallery_cd_settings),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                            // Overflow menu: Settings, Activity Stats, Trash,
+                            // and the PIN-protected Hidden view.
+                            var menuOpen by remember { mutableStateOf(false) }
+                            Box {
+                                IconButton(
+                                    onClick = { menuOpen = true },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Menu,
+                                        contentDescription = stringResource(R.string.gallery_cd_menu),
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = menuOpen,
+                                    onDismissRequest = { menuOpen = false }
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.gallery_cd_settings)) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.Settings, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            menuOpen = false
+                                            navController.navigate(Screen.Settings.route)
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.gallery_cd_activity_stats)) },
+                                        leadingIcon = {
+                                            Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            menuOpen = false
+                                            showStatsSheet = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.gallery_filter_trash)) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            menuOpen = false
+                                            viewModel.onFilterSelected("Trash")
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.gallery_filter_hidden)) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.VisibilityOff, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            menuOpen = false
+                                            viewModel.onFilterSelected("Hidden")
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -744,7 +834,7 @@ fun GalleryScreen(
             }
         }
 
-        if (showDeleteMultipleMemoriesDialog) {
+         if (showDeleteMultipleMemoriesDialog) {
             AlertDialog(
                 onDismissRequest = { showDeleteMultipleMemoriesDialog = false },
                 title = { Text(stringResource(R.string.gallery_dialog_confirm_delete_title)) },
@@ -759,6 +849,72 @@ fun GalleryScreen(
                 },
                 dismissButton = {
                     Button(onClick = { showDeleteMultipleMemoriesDialog = false }) {
+                        Text(stringResource(R.string.common_cancel))
+                    }
+                }
+            )
+        }
+
+        // Hidden view gate. Shown whenever the Hidden filter is active while
+        // the view is locked. First visit offers PIN setup; later visits ask
+        // for the PIN, offer device-lock auth, and the forgot-PIN reset.
+        if (showHiddenGate) {
+            if (hiddenHasPin) {
+                HiddenPinVerifyDialog(
+                    onDismiss = { viewModel.onFilterSelected("All") },
+                    onVerify = { pin ->
+                        if (viewModel.checkHiddenPin(pin)) null
+                        else appContext.getString(R.string.hidden_pin_wrong)
+                    },
+                    onUseDeviceLock = {
+                        if (deviceLockAvailable) launchDeviceLock()
+                    },
+                    deviceLockAvailable = deviceLockAvailable,
+                    onForgot = { showForgotPinConfirm = true }
+                )
+            } else {
+                HiddenPinSetupDialog(
+                    onDismiss = { viewModel.onFilterSelected("All") },
+                    onSave = { pin, confirm ->
+                        when (viewModel.setHiddenPin(pin, confirm)) {
+                            "format" -> appContext.getString(R.string.hidden_pin_error_format)
+                            "mismatch" -> appContext.getString(R.string.hidden_pin_error_mismatch)
+                            else -> null
+                        }
+                    },
+                    onUseDeviceLock = {
+                        if (deviceLockAvailable) {
+                            viewModel.setHiddenUseDeviceLock(true)
+                        }
+                    },
+                    deviceLockAvailable = deviceLockAvailable
+                )
+            }
+        }
+
+        if (showForgotPinConfirm) {
+            AlertDialog(
+                onDismissRequest = { showForgotPinConfirm = false },
+                title = { Text(stringResource(R.string.hidden_pin_forgot)) },
+                text = { Text(stringResource(R.string.hidden_pin_forgot_warning)) },
+                confirmButton = {
+                    Button(onClick = {
+                        showForgotPinConfirm = false
+                        coroutineScope.launch {
+                            viewModel.forgotHiddenPin()
+                            android.widget.Toast.makeText(
+                                appContext,
+                                appContext.getString(R.string.hidden_pin_forgot_done),
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }
+                        viewModel.onFilterSelected("All")
+                    }) {
+                        Text(stringResource(R.string.common_delete))
+                    }
+                },
+                dismissButton = {
+                    Button(onClick = { showForgotPinConfirm = false }) {
                         Text(stringResource(R.string.common_cancel))
                     }
                 }
@@ -1221,6 +1377,135 @@ private fun GalleryEmptyState(icon: ImageVector, message: String) {
             )
         }
     }
+}
+
+@Composable
+private fun HiddenPinField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = { text -> onValueChange(text.filter { it.isDigit() }.take(6)) },
+        label = { Text(label) },
+        placeholder = { Text(stringResource(R.string.hidden_pin_field_hint)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun HiddenPinSetupDialog(
+    onDismiss: () -> Unit,
+    onSave: (pin: String, confirm: String) -> String?,
+    onUseDeviceLock: () -> Unit,
+    deviceLockAvailable: Boolean
+) {
+    var pin by remember { mutableStateOf("") }
+    var confirm by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.hidden_pin_setup_title)) },
+        text = {
+            Column {
+                Text(
+                    stringResource(R.string.hidden_pin_setup_body),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                HiddenPinField(pin, { pin = it }, "PIN")
+                Spacer(modifier = Modifier.height(8.dp))
+                HiddenPinField(confirm, { confirm = it }, stringResource(R.string.hidden_pin_confirm_label))
+                error?.let { message ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = message,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val failure = onSave(pin, confirm)
+                if (failure != null) error = failure
+            }) {
+                Text(stringResource(R.string.common_save))
+            }
+        },
+        dismissButton = {
+            if (deviceLockAvailable) {
+                TextButton(onClick = onUseDeviceLock) {
+                    Text(stringResource(R.string.hidden_pin_use_device_lock))
+                }
+            } else {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun HiddenPinVerifyDialog(
+    onDismiss: () -> Unit,
+    onVerify: (pin: String) -> String?,
+    onUseDeviceLock: () -> Unit,
+    deviceLockAvailable: Boolean,
+    onForgot: () -> Unit
+) {
+    var pin by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.hidden_pin_verify_title)) },
+        text = {
+            Column {
+                HiddenPinField(pin, { pin = it }, "PIN")
+                error?.let { message ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = message,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                val failure = onVerify(pin)
+                if (failure != null) {
+                    error = failure
+                    pin = ""
+                }
+            }) {
+                Text(stringResource(R.string.hidden_pin_unlock))
+            }
+        },
+        dismissButton = {
+            Row {
+                if (deviceLockAvailable) {
+                    TextButton(onClick = onUseDeviceLock) {
+                        Text(stringResource(R.string.hidden_pin_use_device_lock))
+                    }
+                }
+                TextButton(onClick = onForgot) {
+                    Text(
+                        stringResource(R.string.hidden_pin_forgot),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+    )
 }
 
 /**

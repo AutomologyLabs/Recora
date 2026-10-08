@@ -676,4 +676,19 @@
     <string name="notif_update_text">Version %1$s is now available. Tap to open Recora.</string>
     <string name="timeline_today">Today</string>
     <string name="timeline_yesterday">Yesterday</string>
+    <string name="gallery_cd_menu">More options</string>
+    <string name="hidden_pin_setup_title">Protect Hidden</string>
+    <string name="hidden_pin_setup_body">Choose a 6 digit PIN for the Hidden view. You will need it every time you open Hidden.</string>
+    <string name="hidden_pin_field_hint">6 digits</string>
+    <string name="hidden_pin_confirm_label">Confirm PIN</string>
+    <string name="hidden_pin_error_format">The PIN must be exactly 6 digits.</string>
+    <string name="hidden_pin_error_mismatch">The PINs do not match.</string>
+    <string name="hidden_pin_verify_title">Hidden is locked</string>
+    <string name="hidden_pin_unlock">Unlock</string>
+    <string name="hidden_pin_wrong">Wrong PIN.</string>
+    <string name="hidden_pin_use_device_lock">Use device lock instead</string>
+    <string name="hidden_pin_forgot">Forgot PIN?</string>
+    <string name="hidden_pin_forgot_warning">Without the PIN, hidden items cannot be recovered. Resetting deletes every hidden item permanently. Originals in your system gallery are kept. Continue?</string>
+    <string name="hidden_pin_forgot_done">Hidden items deleted. Choose a new PIN the next time you open Hidden.</string>
+    <string name="hidden_locked_placeholder">Hidden is locked. Open it from the menu.</string>
 </resources>

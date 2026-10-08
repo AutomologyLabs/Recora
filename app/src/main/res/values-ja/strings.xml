@@ -649,4 +649,19 @@
     <string name="timeline_today">今日</string>
     <string name="timeline_yesterday">昨日</string>
     <string name="chat_error_model_hint">選択されたモデル "%1$s" はこのAPIキーでは利用できません。設定の「モデル」で別のものを選んでください。</string>
+    <string name="gallery_cd_menu">その他のオプション</string>
+    <string name="hidden_pin_setup_title">非表示を保護</string>
+    <string name="hidden_pin_setup_body">非表示ビュー用の6桁のPINを決めてください。開くたびに必要になります。</string>
+    <string name="hidden_pin_field_hint">6桁</string>
+    <string name="hidden_pin_confirm_label">PINを確認</string>
+    <string name="hidden_pin_error_format">PINはちょうど6桁で入力してください。</string>
+    <string name="hidden_pin_error_mismatch">PINが一致しません。</string>
+    <string name="hidden_pin_verify_title">非表示はロックされています</string>
+    <string name="hidden_pin_unlock">ロック解除</string>
+    <string name="hidden_pin_wrong">PINが違います。</string>
+    <string name="hidden_pin_use_device_lock">代わりに端末のロックを使う</string>
+    <string name="hidden_pin_forgot">PINを忘れましたか?</string>
+    <string name="hidden_pin_forgot_warning">PINがないと非表示の項目は復元できません。リセットすると非表示の項目すべてが完全に削除されます。ギャラリーの原本は残ります。続行しますか?</string>
+    <string name="hidden_pin_forgot_done">非表示の項目を削除しました。次回開くときに新しいPINを選んでください。</string>
+    <string name="hidden_locked_placeholder">非表示はロック中です。メニューから開いてください。</string>
 </resources>
