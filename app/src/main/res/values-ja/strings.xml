@@ -633,4 +633,20 @@
     <string name="notif_channel_updates_name">アプリのアップデート</string>
     <string name="notif_update_title">新しいアップデートあり</string>
     <string name="notif_update_text">バージョン %1$s が利用可能になりました。タップしてRecoraを開きます。</string>
+    <string name="gallery_filter_trash">ゴミ箱</string>
+    <string name="gallery_button_restore">復元</string>
+    <string name="gallery_button_delete_permanently">完全に削除</string>
+    <string name="gallery_filter_hidden">非表示</string>
+    <string name="gallery_trash_banner">削除した項目は30日間ここに残り、その後完全に削除されます。</string>
+    <string name="gallery_hidden_banner">非表示の項目はギャラリー、検索、AIの回答に表示されません。元に戻すには非表示を解除してください。</string>
+    <string name="gallery_button_unhide">非表示を解除</string>
+    <string name="gallery_button_move_to_trash">ゴミ箱へ移動</string>
+    <string name="gallery_trash_empty">ゴミ箱は空です</string>
+    <string name="gallery_hidden_empty">非表示の項目はありません</string>
+    <string name="gallery_empty_memories">まだ何もありません。+ ボタンでメモリーを保存しましょう。</string>
+    <string name="gallery_pinch_hint">ピンチして日・月・年を切り替え</string>
+    <string name="gallery_cd_pinch_zoom">タイムラインのズームを切り替え</string>
+    <string name="timeline_today">今日</string>
+    <string name="timeline_yesterday">昨日</string>
+    <string name="chat_error_model_hint">選択されたモデル "%1$s" はこのAPIキーでは利用できません。設定の「モデル」で別のものを選んでください。</string>
 </resources>

@@ -122,6 +122,16 @@
     <string name="gallery_filter_trash">Trash</string>
     <string name="gallery_button_restore">Restore</string>
     <string name="gallery_button_delete_permanently">Delete permanently</string>
+    <string name="gallery_filter_hidden">Hidden</string>
+    <string name="gallery_trash_banner">Deleted items stay here for 30 days, then are removed permanently.</string>
+    <string name="gallery_hidden_banner">Hidden items stay out of your gallery, search, and AI answers. Unhide to bring one back.</string>
+    <string name="gallery_button_unhide">Unhide</string>
+    <string name="gallery_button_move_to_trash">Move to trash</string>
+    <string name="gallery_trash_empty">Trash is empty</string>
+    <string name="gallery_hidden_empty">Nothing is hidden</string>
+    <string name="gallery_empty_memories">Nothing here yet. Save a memory with the + button.</string>
+    <string name="gallery_pinch_hint">Pinch to switch between days, months, and years</string>
+    <string name="gallery_cd_pinch_zoom">Switch timeline zoom</string>
     <string name="post_capture_tags_title">Tags</string>
     <string name="post_capture_tags_placeholder">Add a tag</string>
     <string name="post_capture_cd_add_tag">Add tag</string>
@@ -364,6 +374,7 @@
     <string name="chat_snackbar_save_note_failed">Failed to save note</string>
     <string name="chat_snackbar_audio_play_failed">Failed to play audio</string>
     <string name="chat_snackbar_error_with_message">Error: %1$s</string>
+    <string name="chat_error_model_hint">The selected model "%1$s" is not available for this API key. Pick another one in Settings, under Model.</string>
     <string name="chat_tool_indicator">%1$s…</string>
 
     <!-- ========== Audio Capture Screen ========== -->
@@ -663,4 +674,6 @@
     <string name="notif_channel_updates_name">App Updates</string>
     <string name="notif_update_title">New Update Available</string>
     <string name="notif_update_text">Version %1$s is now available. Tap to open Recora.</string>
+    <string name="timeline_today">Today</string>
+    <string name="timeline_yesterday">Yesterday</string>
 </resources>

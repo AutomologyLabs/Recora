@@ -633,4 +633,20 @@
     <string name="notif_channel_updates_name">应用更新</string>
     <string name="notif_update_title">有可用的新更新</string>
     <string name="notif_update_text">版本 %1$s 现已可用。点击打开 Recora。</string>
+    <string name="gallery_filter_trash">回收站</string>
+    <string name="gallery_button_restore">恢复</string>
+    <string name="gallery_button_delete_permanently">永久删除</string>
+    <string name="gallery_filter_hidden">已隐藏</string>
+    <string name="gallery_trash_banner">删除的条目会在这里保留30天，之后将被永久移除。</string>
+    <string name="gallery_hidden_banner">隐藏的条目不会出现在图库、搜索和AI回答中。取消隐藏即可找回。</string>
+    <string name="gallery_button_unhide">取消隐藏</string>
+    <string name="gallery_button_move_to_trash">移到回收站</string>
+    <string name="gallery_trash_empty">回收站是空的</string>
+    <string name="gallery_hidden_empty">没有隐藏的条目</string>
+    <string name="gallery_empty_memories">还没有内容。用 + 按钮保存一条记忆吧。</string>
+    <string name="gallery_pinch_hint">捏合切换日、月、年视图</string>
+    <string name="gallery_cd_pinch_zoom">切换时间线缩放</string>
+    <string name="timeline_today">今天</string>
+    <string name="timeline_yesterday">昨天</string>
+    <string name="chat_error_model_hint">所选模型 "%1$s" 不适用于此 API 密钥。请在设置的模型选项中另选一个。</string>
 </resources>

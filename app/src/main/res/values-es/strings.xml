@@ -633,4 +633,20 @@
     <string name="notif_channel_updates_name">Actualizaciones de la app</string>
     <string name="notif_update_title">Nueva actualización disponible</string>
     <string name="notif_update_text">La versión %1$s ya está disponible. Toca para abrir Recora.</string>
+    <string name="gallery_filter_trash">Papelera</string>
+    <string name="gallery_button_restore">Restaurar</string>
+    <string name="gallery_button_delete_permanently">Eliminar definitivamente</string>
+    <string name="gallery_filter_hidden">Ocultos</string>
+    <string name="gallery_trash_banner">Los elementos eliminados permanecen aquí 30 días y luego se borran definitivamente.</string>
+    <string name="gallery_hidden_banner">Los elementos ocultos no aparecen en tu galería, búsquedas ni respuestas de IA. Desoculta para recuperarlos.</string>
+    <string name="gallery_button_unhide">Mostrar</string>
+    <string name="gallery_button_move_to_trash">Mover a la papelera</string>
+    <string name="gallery_trash_empty">La papelera está vacía</string>
+    <string name="gallery_hidden_empty">Nada está oculto</string>
+    <string name="gallery_empty_memories">Todavía no hay nada. Guarda un recuerdo con el botón +.</string>
+    <string name="gallery_pinch_hint">Pellizca para cambiar entre días, meses y años</string>
+    <string name="gallery_cd_pinch_zoom">Cambiar zoom de la línea de tiempo</string>
+    <string name="timeline_today">Hoy</string>
+    <string name="timeline_yesterday">Ayer</string>
+    <string name="chat_error_model_hint">El modelo seleccionado "%1$s" no está disponible para esta clave API. Elige otro en Ajustes, en Modelo.</string>
 </resources>

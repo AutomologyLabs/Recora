@@ -633,4 +633,20 @@
     <string name="notif_channel_updates_name">ऐप अपडेट</string>
     <string name="notif_update_title">नया अपडेट उपलब्ध है</string>
     <string name="notif_update_text">वर्जन %1$s अब उपलब्ध है। Recora खोलने के लिए टैप करें।</string>
+    <string name="gallery_filter_trash">कचरा</string>
+    <string name="gallery_button_restore">पुनर्स्थापित करें</string>
+    <string name="gallery_button_delete_permanently">सदैव के लिए हटाएं</string>
+    <string name="gallery_filter_hidden">छिपे हुए</string>
+    <string name="gallery_trash_banner">हटाई गई चीजें 30 दिन यहाँ रहती हैं, फिर सदैव के लिए हट जाती हैं।</string>
+    <string name="gallery_hidden_banner">छिपी हुई चीजें आपकी गैलरी, खोज और AI उत्तरों में नहीं दिखतीं। वापस लाने के लिए अनहाइड करें।</string>
+    <string name="gallery_button_unhide">अनहाइड करें</string>
+    <string name="gallery_button_move_to_trash">कचरे में भेजें</string>
+    <string name="gallery_trash_empty">कचरा खाली है</string>
+    <string name="gallery_hidden_empty">कुछ भी छिपा नहीं है</string>
+    <string name="gallery_empty_memories">अभी कुछ नहीं है। + बटन से एक मेमोरी सेव करें।</string>
+    <string name="gallery_pinch_hint">दिन, महीने और साल के बीच स्विच करने के लिए पिंच करें</string>
+    <string name="gallery_cd_pinch_zoom">टाइमलाइन ज़ूम बदलें</string>
+    <string name="timeline_today">आज</string>
+    <string name="timeline_yesterday">कल</string>
+    <string name="chat_error_model_hint">चुना गया मॉडल "%1$s" इस API की के लिए उपलब्ध नहीं है। सेटिंग्स में मॉडल के अंतर्गत दूसरा चुनें।</string>
 </resources>
