@@ -497,6 +497,35 @@ class MemoryRepository @Inject constructor(
         }
     }
 
+    /**
+     * Permanently deletes every hidden memory. Used by the forgot-PIN reset.
+     * Only app-owned copies and rows are removed; the user's original media
+     * in the system gallery is never touched.
+     */
+    suspend fun purgeAllHiddenMemories(): Int {
+        val hidden = memoryDao.getHiddenMemories().first()
+        for (memory in hidden) {
+            memory.imageUris.orEmpty().forEach { uriString ->
+                Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
+            }
+            memory.imageUri?.let { uriString ->
+                Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
+            }
+            memory.audioFilePath?.let { uriString ->
+                Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
+            }
+            memory.videoFilePath?.let { uriString ->
+                Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
+            }
+            memoryDao.deleteMemory(memory)
+        }
+        if (hidden.isNotEmpty()) {
+            Log.d(TAG, "Purged ${hidden.size} hidden memories")
+            WidgetRefreshManager.refreshWidget(context)
+        }
+        return hidden.size
+    }
+
     suspend fun hideMemory(memoryId: Int, hide: Boolean) {
         val existingMemory = memoryDao.getMemoryById(memoryId).first()
         existingMemory?.let { memory ->
