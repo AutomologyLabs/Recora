@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_preview_background"
@@ -19,7 +20,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:src="@drawable/ic_mic"
-            android:tint="#8C25F4"
+            app:tint="#8C25F4"
             android:contentDescription="@string/shortcut_record_audio" />
 
         <TextView
@@ -48,7 +49,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:src="@drawable/ic_camera"
-            android:tint="#8C25F4"
+            app:tint="#8C25F4"
             android:contentDescription="@string/shortcut_add" />
 
         <TextView
@@ -77,7 +78,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:src="@drawable/ic_note"
-            android:tint="#8C25F4"
+            app:tint="#8C25F4"
             android:contentDescription="@string/shortcut_create_note" />
 
         <TextView

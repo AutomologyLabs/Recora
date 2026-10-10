@@ -307,20 +307,20 @@ class MemoryRepository @Inject constructor(
         return analysisResult.map { aiAnalysis ->
             val existingMemory = memoryDao.getMemoryById(memoryId).first() // Get the existing memory
             existingMemory?.let {
-            val updatedMemory = it.copy(
-                aiTitle = aiAnalysis.title,
-                aiSummary = aiAnalysis.summary,
-                // Merge so metadata-derived seed tags (time, location) survive
-                // alongside the AI-generated content tags for search.
-                aiTags = mergeTags(it.aiTags, aiAnalysis.tags),
-                aiImageAnalysis = aiAnalysis.imageAnalysis,
+                val updatedMemory = it.copy(
+                    aiTitle = aiAnalysis.title,
+                    aiSummary = aiAnalysis.summary,
+                    // Merge so metadata-derived seed tags (time, location) survive
+                    // alongside the AI-generated content tags for search.
+                    aiTags = mergeTags(it.aiTags, aiAnalysis.tags),
+                    aiImageAnalysis = aiAnalysis.imageAnalysis,
                     aiAudioTranscription = aiAnalysis.audioTranscription,
                     aiActions = aiAnalysis.actions,
                     status = "COMPLETED"
                 )
                 memoryDao.updateMemory(updatedMemory)
                 Log.d(TAG, "Memory $memoryId updated with AI analysis.")
-                
+
                 // Instant Widget Refresh
                 WidgetRefreshManager.refreshWidget(context)
 
@@ -712,8 +712,10 @@ class MemoryRepository @Inject constructor(
                 null, null, null
             )?.use { cursor ->
                 if (!cursor.moveToFirst()) return@use now
-                val taken = cursor.getLong(cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN))
-                val added = cursor.getLong(cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED))
+                val takenIndex = cursor.getColumnIndex(MediaStore.Images.Media.DATE_TAKEN)
+                val addedIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED)
+                val taken = if (takenIndex >= 0) cursor.getLong(takenIndex) else 0L
+                val added = if (addedIndex >= 0) cursor.getLong(addedIndex) else 0L
                 resolveSourceTimestamp(taken, added, now)
             } ?: now
         } catch (_: Exception) {
