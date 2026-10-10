@@ -50,7 +50,8 @@ class CaptureBarWidget : GlanceAppWidget() {
             val dynamicTheming = currentState(WidgetKeys.dynamicThemingKey) ?: true
 
             val ctx = LocalContext.current
-            val systemDark = (ctx.resources.configuration.uiMode and
+            val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+            val systemDark = (configuration.uiMode and
                 android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
                 android.content.res.Configuration.UI_MODE_NIGHT_YES
 
