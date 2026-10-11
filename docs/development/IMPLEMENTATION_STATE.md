@@ -1,10 +1,37 @@
 # Implementation State
 
-Current phase: v0.5.0 capture metadata and timeline release published
-Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; releases v0.3.0, v0.4.0-v0.4.3; v0.5.0 metadata timestamps, seeded tags, timeline zoom, battery coalescing, chat tool reflection fix
-Current milestone: Capture metadata and timeline release
-Release commit: 1af41ce fix(release): prepare v0.4.1 security patch
-Test status: Full Robolectric suite (92 tests) and 4 instrumented tests pass; minified signed release builds pass; signature verifies with APK Signature Scheme v2.
+Current phase: v0.7.1 quality pass released (lint clean, translations complete)
+Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; releases v0.3.0, v0.4.0-v0.4.3, v0.5.0, v0.6.0, v0.7.0, v0.7.1
+Current milestone: Maintenance and translation coverage
+Release commit: 038c196 chore: release v0.7.1
+Test status: Full Robolectric suite (114 tests) green; lint reports 0 errors; minified signed release builds pass for arm64-v8a, armeabi-v7a and x86_64.
+
+## v0.7.1 quality pass
+
+- Lint went from 36 errors to 0 so lint gates now pass clean in CI-style runs.
+- 28 strings that had shipped English-only were translated into es, fr, hi, ja, pt-rBR and zh-rCN (navigation, camera capture flow, post-capture tags, processing status, timeline zoom labels, custom provider help, cleartext warning).
+- MediaStore column indexes are checked before use in the capture timestamp reader (a missing column on OEM providers could crash the save path).
+- A misindented block in the AI enrichment persistence path was fixed.
+- Widgets read dark mode through LocalConfiguration instead of resources.configuration, and the widget preview layout uses app:tint as AppCompat requires.
+- No behavior changes beyond translation coverage; safe upgrade for all 0.7.0 users.
+
+## v0.7.0 hidden view and PIN gate
+
+- Hidden memories sit behind a gate: a 6 digit Recora PIN or the device lock (fingerprint, face, pattern or phone PIN). Opening Hidden asks every time; leaving locks again and nothing inside renders while locked.
+- The PIN is never stored: only a random per-install salt and a salted SHA-256 hash, both encrypted at rest.
+- Forgot PIN warns first, then permanently deletes every hidden item and clears the PIN. Originals in the system gallery are kept.
+- Gallery overflow menu at the top right: Settings, Activity Stats, Trash, Hidden.
+- Verified end to end on emulator and on a physical Mi 3W (ARM32): first-run PIN setup, wrong PIN rejection, unlock, re-lock, forgot-PIN wipe, device-lock setup and persistence across restarts.
+
+## v0.6.0 chat and gallery
+
+- Chat crashed on every message in release builds because R8 minification broke the google-genai SDK and its Jackson reflection. Both are now kept and a contract test pins the rules.
+- Chat failures caused by an unavailable model now name the model to change and where to pick another.
+- Hidden view filter chip, Trash retention banner, and filter chips that wrap instead of scrolling.
+- Deleting an image from the system gallery now moves the matching memory to trash on the next pass; the check only trusts a confirmed missing MediaStore row.
+- Gallery polish: roomier grid, pinch to switch timeline zoom, translated Today/Yesterday headers, empty states for every view.
+- Fresh-install race that could import entire photo history before the capture baseline existed was fixed; heatmap and upcoming pulse exclude trashed and hidden items.
+
 v0.5.0: Memories keep the source media's own DATE_TAKEN/DATE_ADDED instead of the import time; new memories seed searchable tags (month-year, weekday, time-of-day, best-effort EXIF locality via platform geocoder) that AI tags merge on top of; the gallery groups into Today/Yesterday/date, month, and year sections with a Days/Months/Years zoom selector; capture and processing work coalesces into single chains and the periodic sweep dropped from 15 minutes to a 12-hour safety net (UPDATE replaces old schedules); chat tool calling keeps parameter names through R8 (MethodParameters attribute + ChatTools kept, bytecode test added). Live-verified on emulator: post-baseline capture indexed under Today with the evening tag surfaced in Featured; OSV reports 0 advisories across 228 runtime coordinates after the Jackson 2.21.7 bump.
 Capture UX (v0.4.3): New photos and screenshots are indexed by default (observer registers at app start; kill switch still wins; tag notifications fire only for observer captures via Room v26 isAutoCapture). Backfill is bounded by a capture baseline recorded at first registration, so granting gallery access never dumps photo history; new captures still flow through. Verified live on emulator: pre-baseline images stay out of the gallery, a post-baseline capture is indexed and shows the tag prompt. Gallery scroll/search: stable grid keys, search ranking debounced and moved off the main thread, crossfade card images.
 Gson/R8 fix (v0.4.2): API key validation crashed on release builds because R8 obfuscated the private nested Gemini models response class out of Gson's reach. Moved the models response into the kept dto package, added keep rules for BackupManifest and WidgetMemoryItem, and preserved generic signatures. Release mapping now shows identity mapping and retained constructors for every Gson-reflected type; release APK boots on emulator.
@@ -13,7 +40,7 @@ Security tooling: Secret and code heuristic checks pass. Strix 1.4.1 could not r
 Benchmark status: On-device benchmark with Universal Sentence Encoder embeddings: lexical Top-1/3/5 = 1.00, semantic 0.87/0.90/0.90, hybrid 1.00; zero results 0/30 for all methods.
 Known issues: Non-loopback HTTP blocked by platform policy (ADR-009); automated prompt-injection tests remain open; on-device reliability scenarios (battery, Doze, storage pressure) remain open.
 Deferred work: Widget tag entry; per-endpoint runtime cleartext consent (platform limitation); Privacy/Storage Center screens (settings covers the essentials); automated prompt-injection tests
-Next phase: Resolve Gradle build-tool advisories; then optional operational polish or new scope by separate approval
+Next phase: On-device AI (offline Qwen 2.5 + Vosk + ML Kit vision) on the feature/on-device-ai branch, pending one hardware smoke run; Gradle build-tool advisories remain tracked separately
 
 ## v0.4.1 security patch
 
