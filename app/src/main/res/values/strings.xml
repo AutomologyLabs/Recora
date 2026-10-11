@@ -686,6 +686,7 @@
     <string name="hidden_pin_verify_title">Hidden is locked</string>
     <string name="hidden_pin_unlock">Unlock</string>
     <string name="hidden_pin_wrong">Wrong PIN.</string>
+    <string name="hidden_gate_locked_message">This memory is hidden. Unlock to view it.</string>
     <string name="hidden_pin_use_device_lock">Use device lock instead</string>
     <string name="hidden_pin_forgot">Forgot PIN?</string>
     <string name="hidden_pin_forgot_warning">Without the PIN, hidden items cannot be recovered. Resetting deletes every hidden item permanently. Originals in your system gallery are kept. Continue?</string>

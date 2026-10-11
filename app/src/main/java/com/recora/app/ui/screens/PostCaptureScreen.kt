@@ -1,5 +1,7 @@
 package com.recora.app.ui.screens
 
+import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -29,6 +31,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.recora.app.R
+import com.recora.app.ui.components.HiddenGateLockedContent
 import com.recora.app.navigation.Screen
 import com.google.accompanist.flowlayout.FlowRow
 import com.recora.app.ui.viewmodels.MemoryCreationViewModel
@@ -55,6 +58,55 @@ fun PostCaptureScreen(
 ) {
     val isEditMode = memoryId != null
     val memory by updateViewModel.memory.collectAsState()
+
+    // ==================== HIDDEN VIEW GATE ====================
+    // The recora://post-capture-edit deep link can land on a hidden memory;
+    // nothing from it renders until the same PIN or device-lock check used
+    // by the gallery has passed.
+    val hiddenUnlocked by updateViewModel.hiddenUnlocked.collectAsState()
+    val hiddenHasPin by updateViewModel.hiddenHasPin.collectAsState()
+    val hiddenUseDeviceLock by updateViewModel.hiddenUseDeviceLock.collectAsState()
+    val needsHiddenGate = isEditMode && memory?.isHidden == true && !hiddenUnlocked
+
+    LaunchedEffect(memory?.isHidden == true) {
+        if (memory?.isHidden == true) updateViewModel.refreshHiddenGate()
+    }
+
+    val gateContext = LocalContext.current
+    val gateKeyguardManager = remember {
+        gateContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+    }
+    val gateDeviceLockAvailable = gateKeyguardManager.isDeviceSecure
+    val gateDeviceLockLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            updateViewModel.unlockHiddenWithDeviceLock()
+        }
+    }
+    LaunchedEffect(needsHiddenGate, hiddenUseDeviceLock) {
+        if (needsHiddenGate && hiddenUseDeviceLock && gateDeviceLockAvailable) {
+            gateKeyguardManager.createConfirmDeviceCredentialIntent(null, null)?.let { gateDeviceLockLauncher.launch(it) }
+        }
+    }
+
+    if (needsHiddenGate) {
+        val appContext = LocalContext.current
+        HiddenGateLockedContent(
+            hasPin = hiddenHasPin,
+            deviceLockAvailable = gateDeviceLockAvailable,
+            onDismiss = { navController.navigateUp() },
+            onVerify = { pin ->
+                if (updateViewModel.checkHiddenPin(pin)) null
+                else appContext.getString(R.string.hidden_pin_wrong)
+            },
+            onSetup = { _, _ -> appContext.getString(R.string.hidden_pin_wrong) },
+            onUseDeviceLock = {
+                gateKeyguardManager.createConfirmDeviceCredentialIntent(null, null)?.let { gateDeviceLockLauncher.launch(it) }
+            }
+        )
+        return
+    }
 
     val draftImageUris by creationViewModel.draftImageUris.collectAsState()
     val draftAudioUri by creationViewModel.draftAudioUri.collectAsState()

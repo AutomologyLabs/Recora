@@ -659,6 +659,7 @@
     <string name="hidden_pin_verify_title">छिपे हुए लॉक है</string>
     <string name="hidden_pin_unlock">अनलॉक करें</string>
     <string name="hidden_pin_wrong">PIN गलत है।</string>
+    <string name="hidden_gate_locked_message">यह याद छिपी हुई है। देखने के लिए अनलॉक करें।</string>
     <string name="hidden_pin_use_device_lock">इसके बदले फोन का लॉक इस्तेमाल करें</string>
     <string name="hidden_pin_forgot">PIN भूल गए?</string>
     <string name="hidden_pin_forgot_warning">PIN के बिना छिपी चीजें वापस नहीं मिल सकतीं। रीसेट करने से सभी छिपी चीजें हमेशा के लिए हट जाएंगी। आपकी गैलरी की असली फोटो बची रहेंगी। जारी रखें?</string>

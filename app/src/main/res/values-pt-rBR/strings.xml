@@ -659,6 +659,7 @@
     <string name="hidden_pin_verify_title">Ocultos esta bloqueado</string>
     <string name="hidden_pin_unlock">Desbloquear</string>
     <string name="hidden_pin_wrong">PIN errado.</string>
+    <string name="hidden_gate_locked_message">Esta memória está oculta. Desbloqueie para visualizá-la.</string>
     <string name="hidden_pin_use_device_lock">Usar o bloqueio do celular</string>
     <string name="hidden_pin_forgot">Esqueceu o PIN?</string>
     <string name="hidden_pin_forgot_warning">Sem o PIN, os itens ocultos nao podem ser recuperados. Redefinir exclui permanentemente todos os itens ocultos. Os originais da sua galeria sao mantidos. Continuar?</string>

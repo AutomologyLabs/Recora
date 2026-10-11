@@ -659,6 +659,7 @@
     <string name="hidden_pin_verify_title">Masques est verrouille</string>
     <string name="hidden_pin_unlock">Deverrouiller</string>
     <string name="hidden_pin_wrong">Code incorrect.</string>
+    <string name="hidden_gate_locked_message">Ce souvenir est masqué. Déverrouillez-le pour l\'afficher.</string>
     <string name="hidden_pin_use_device_lock">Utiliser le verrouillage du telephone</string>
     <string name="hidden_pin_forgot">Code oublie ?</string>
     <string name="hidden_pin_forgot_warning">Sans le code, les elements masques sont irrecuperables. La reinitialisation supprime definitivement tous les elements masques. Les originaux de votre galerie sont conserves. Continuer ?</string>

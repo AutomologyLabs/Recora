@@ -33,7 +33,8 @@ class GalleryViewModel @Inject constructor(
     private val memoryRepository: MemoryRepository,
     private val settingsRepository: com.recora.app.data.repository.SettingsRepository,
     private val textEmbedder: MediaPipeTextEmbedder,
-    private val gson: com.google.gson.Gson
+    private val gson: com.google.gson.Gson,
+    private val hiddenGate: com.recora.app.domain.HiddenGateController
 ) : ViewModel() {
 
     private val _searchText = MutableStateFlow("")
@@ -284,30 +285,18 @@ class GalleryViewModel @Inject constructor(
 
     // ==================== HIDDEN VIEW GATE ====================
 
-    // True once the user has set a PIN or chosen device-lock auth. Refreshed
-    // on demand when the gate opens; the underlying prefs flow is a cold
-    // one-shot emitter and would otherwise never reflect later writes.
-    private val _hiddenHasPin = MutableStateFlow(false)
-    val hiddenHasPin = _hiddenHasPin.asStateFlow()
+    // Gate state lives in the shared HiddenGateController so the detail deep
+    // link and the post-capture edit flow enforce exactly the same check.
+    val hiddenHasPin = hiddenGate.hasPin
 
     val hiddenUseDeviceLock: StateFlow<Boolean> = settingsRepository.hiddenUseDeviceLockFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    private val _hiddenUnlocked = MutableStateFlow(false)
-    val hiddenUnlocked = _hiddenUnlocked.asStateFlow()
+    val hiddenUnlocked = hiddenGate.unlocked
 
-    private var cachedPinSalt: String? = null
-    private var cachedPinHash: String? = null
-
-    /**
-     * Re-reads the PIN state from storage. Called whenever the Hidden gate is
-     * about to show so a freshly created PIN is picked up without waiting for
-     * a new ViewModel.
-     */
+    /** Re-reads the PIN state from storage; call when the gate opens. */
     suspend fun refreshHiddenPinState() {
-        cachedPinSalt = settingsRepository.hiddenPinSaltFlow.first()
-        cachedPinHash = settingsRepository.hiddenPinHashFlow.first()
-        _hiddenHasPin.value = !cachedPinHash.isNullOrBlank()
+        hiddenGate.refresh()
     }
 
     /**
@@ -319,39 +308,31 @@ class GalleryViewModel @Inject constructor(
         if (!PinHasher.isValidPin(pin)) return "format"
         if (pin != confirm) return "mismatch"
         val salt = PinHasher.newSalt()
+        val hash = PinHasher.hash(pin, salt)
         viewModelScope.launch {
-            settingsRepository.saveHiddenPin(salt, PinHasher.hash(pin, salt))
-            cachedPinSalt = salt
-            cachedPinHash = PinHasher.hash(pin, salt)
-            _hiddenHasPin.value = true
-            _hiddenUnlocked.value = true
+            settingsRepository.saveHiddenPin(salt, hash)
+            hiddenGate.pinSaved(salt, hash)
         }
         return null
     }
 
     /** Checks an entered PIN. Unlocks the view when it matches. */
-    fun checkHiddenPin(pin: String): Boolean {
-        val salt = cachedPinSalt ?: return false
-        val hash = cachedPinHash ?: return false
-        val ok = PinHasher.hash(pin, salt) == hash
-        if (ok) _hiddenUnlocked.value = true
-        return ok
-    }
+    fun checkHiddenPin(pin: String): Boolean = hiddenGate.verify(pin)
 
     /** The device lock confirmed the user; unlock without the PIN. */
     fun unlockHiddenWithDeviceLock() {
-        _hiddenUnlocked.value = true
+        hiddenGate.unlockWithDeviceLock()
     }
 
     fun setHiddenUseDeviceLock(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setHiddenUseDeviceLock(enabled)
-            if (enabled) _hiddenUnlocked.value = true
+            if (enabled) hiddenGate.unlockWithDeviceLock()
         }
     }
 
     fun lockHidden() {
-        if (_hiddenUnlocked.value) _hiddenUnlocked.value = false
+        hiddenGate.lock()
     }
 
     /**
@@ -360,11 +341,8 @@ class GalleryViewModel @Inject constructor(
      */
     suspend fun forgotHiddenPin(): Int {
         settingsRepository.clearHiddenPin()
-        cachedPinSalt = null
-        cachedPinHash = null
-        _hiddenHasPin.value = false
+        hiddenGate.pinCleared()
         val purged = memoryRepository.purgeAllHiddenMemories()
-        _hiddenUnlocked.value = false
         return purged
     }
 
