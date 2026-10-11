@@ -1,0 +1,135 @@
+package com.recora.app.ai.ondevice
+
+import com.google.gson.Gson
+import com.recora.app.data.remote.dto.AiAnalysisDto
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OnDeviceJsonParserTest {
+
+    private val gson = Gson()
+
+    @Test
+    fun extractJson_stripsMarkdownFences() {
+        val raw = "Here is the analysis:\n```json\n{\"title\":\"a\"}\n```\nthanks"
+        assertEquals("{\"title\":\"a\"}", OnDeviceJsonParser.extractJson(raw))
+    }
+
+    @Test
+    fun extractJson_returnsNullWhenNoObject() {
+        assertNull(OnDeviceJsonParser.extractJson("no json here at all"))
+        assertNull(OnDeviceJsonParser.extractJson(""))
+    }
+
+    @Test
+    fun extractJson_handlesNestedBraces() {
+        val raw = """prefix {"a":{"b":"}"},"c":1} suffix"""
+        assertEquals("""{"a":{"b":"}"},"c":1}""", OnDeviceJsonParser.extractJson(raw))
+    }
+
+    @Test
+    fun repairJson_removesTrailingCommas() {
+        assertEquals("""{"a":1,"b":2}""", OnDeviceJsonParser.repairJson("""{"a":1,"b":2,}"""))
+        assertEquals("""{"a":[1,2]}""", OnDeviceJsonParser.repairJson("""{"a":[1,2,]}"""))
+    }
+
+    @Test
+    fun parse_acceptsFencedOutput() {
+        val response = """
+            ```json
+            {
+              "title": "Team lunch plan",
+              "summary": "Notes about a team lunch on Friday.",
+              "tags": ["food", "team"],
+              "actions": [{"type": "TODO", "description": "book table"}]
+            }
+            ```
+        """.trimIndent()
+        val dto = OnDeviceJsonParser.parse(response, gson)
+        assertNotNull(dto)
+        assertEquals("Team lunch plan", dto!!.title)
+        assertEquals(listOf("food", "team"), dto.tags)
+        assertEquals(1, dto.actions?.size)
+        assertEquals("TODO", dto.actions?.first()?.type)
+    }
+
+    @Test
+    fun parse_repairsTrailingComma() {
+        val response = """{"title":"t","summary":"s","tags":["x"],"actions":[],}"""
+        val dto = OnDeviceJsonParser.parse(response, gson)
+        assertNotNull(dto)
+    }
+
+    @Test
+    fun parse_rejectsGarbage() {
+        assertNull(OnDeviceJsonParser.parse("the model rambled and never emitted json", gson))
+    }
+
+    @Test
+    fun parse_rejectsMissingRequiredFields() {
+        // title/summary are required by the DTO contract
+        assertNull(OnDeviceJsonParser.parse("""{"tags":["a"]}""", gson))
+        assertNull(OnDeviceJsonParser.parse("""{"title":"","summary":""}""", gson))
+    }
+
+    @Test
+    fun sanitize_capsTagCountAndLength() {
+        val dto = AiAnalysisDto(
+            title = "T",
+            summary = "S",
+            tags = listOf("one", "one", "two", "three", "four", "five", "six", "seven"),
+            imageAnalysis = null,
+            audioTranscription = null,
+            actions = null,
+            suggestedCollections = null
+        )
+        val sanitized = OnDeviceJsonParser.sanitize(dto)
+        assertEquals(6, sanitized.tags.size)
+        assertEquals(sanitized.tags.size, sanitized.tags.toSet().size)
+    }
+
+    @Test
+    fun sanitize_validatesActions() {
+        val dto = AiAnalysisDto(
+            title = "T",
+            summary = "S",
+            tags = emptyList(),
+            imageAnalysis = null,
+            audioTranscription = null,
+            actions = listOf(
+                com.recora.app.data.remote.dto.ActionDto("EVENT", "dinner friday", "2026-10-16", "19:30"),
+                com.recora.app.data.remote.dto.ActionDto("INVALID_TYPE", "should be dropped", null, null),
+                com.recora.app.data.remote.dto.ActionDto("TODO", "bad date kept out", "tomorrow", "25:99")
+            ),
+            suggestedCollections = null
+        )
+        val sanitized = OnDeviceJsonParser.sanitize(dto)
+        // EVENT survives intact; INVALID_TYPE is dropped; TODO survives with
+        // malformed date/time removed rather than dropped entirely.
+        assertEquals(2, sanitized.actions!!.size)
+        val event = sanitized.actions!!.first { it.type == "EVENT" }
+        assertEquals("2026-10-16", event.date)
+        assertEquals("19:30", event.time)
+        val todo = sanitized.actions!!.first { it.type == "TODO" }
+        assertEquals(null, todo.date)
+        assertEquals(null, todo.time)
+        val dropped = OnDeviceJsonParser.sanitize(dto.copy()).actions!!
+        assertTrue(dropped.none { it.type == "INVALID_TYPE" })
+        assertFalse(dropped.any { it.date == "tomorrow" })
+    }
+
+    @Test
+    fun sanitize_clampsLongStrings() {
+        val long = "x".repeat(5000)
+        val sanitized = OnDeviceJsonParser.sanitize(
+            AiAnalysisDto(long, long, emptyList(), long, long, null, null)
+        )
+        assertTrue(sanitized.title.length <= 80)
+        assertTrue(sanitized.summary.length <= 500)
+        assertTrue(sanitized.imageAnalysis!!.length <= 2000)
+    }
+}
