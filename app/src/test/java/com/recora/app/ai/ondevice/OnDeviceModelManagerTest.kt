@@ -177,15 +177,68 @@ class OnDeviceModelManagerTest {
     }
 
     @Test
-    fun resolveLlmPathFallsBackToLegacyImport() = runBlocking {
-        // Nothing downloaded and no legacy path -> null
-        assertNull(manager.resolveLlmPath(null))
+    fun resolveLlmPathUsesBundledModelAndBeatsLegacy() = runBlocking {
+        // With nothing else installed, resolve must fall back to the bundled
+        // model that ships in assets and install it on first use.
+        val resolved = manager.resolveLlmPath(null)
+        assertNotNull("bundled model should install from assets", resolved)
+        assertTrue(resolved!!.endsWith("smollm2-135m.litertlm"))
 
+        // A legacy imported file must NOT win over the bundled model.
         val legacyFile = context.filesDir.resolve("imported.task").apply { writeText("x") }
-        assertEquals(legacyFile.absolutePath, manager.resolveLlmPath(legacyFile.absolutePath))
+        val stillBundled = manager.resolveLlmPath(legacyFile.absolutePath)
+        assertTrue(stillBundled!!.endsWith("smollm2-135m.litertlm"))
 
-        // Legacy path that no longer exists must not be reported
-        assertNull(manager.resolveLlmPath("/gone/missing.task"))
+        // Missing legacy paths stay missing.
+        assertEquals(stillBundled, manager.resolveLlmPath("/gone/missing.task"))
+    }
+
+    @Test
+    fun installBundledVerifiesAndInstallsFromStream() = runBlocking {
+        val payload = "bundled-weights".toByteArray()
+        val model = fakeModel(payload, fileName = "bundled.litertlm")
+            .copy(bundled = true, assetPath = "models/bundled.litertlm")
+
+        val file = manager.installBundled(model) { payload.inputStream() }
+
+        assertNotNull(file)
+        assertEquals(context.filesDir.resolve("ondevice_models/bundled.litertlm").absolutePath, file!!.absolutePath)
+        assertTrue(manager.isDownloaded(model))
+        assertTrue(manager.isUsable(model))
+        assertEquals(ModelDownloadState.Status.Done, manager.downloadStates.value[model.id]?.status)
+    }
+
+    @Test
+    fun installBundledRejectsCorruptedPayload() = runBlocking {
+        // The pinned digest describes the legitimate payload; the stream is tampered.
+        val payload = "bundled-weights".toByteArray()
+        val model = fakeModel(payload, fileName = "bundled.litertlm")
+            .copy(bundled = true, assetPath = "models/bundled.litertlm")
+
+        val file = manager.installBundled(model) { "tampered-weights".toByteArray().inputStream() }
+
+        assertNull(file)
+        assertFalse(manager.isDownloaded(model))
+        assertEquals(0, manager.storageUsedBytes())
+    }
+
+    @Test
+    fun installBundledExtractsArchives() = runBlocking {
+        val zipBytes = buildZip("vosk-fake/am/final.mdl" to "weights")
+        val model = fakeModel(
+            zipBytes,
+            fileName = "bundled-stt.zip",
+            isArchive = true,
+            extractedDirName = "vosk-fake"
+        ).copy(bundled = true, assetPath = "models/bundled-stt.zip")
+
+        val dir = manager.installBundled(model) { zipBytes.inputStream() }
+
+        assertNotNull(dir)
+        assertTrue(dir!!.isDirectory)
+        assertTrue(dir.resolve("am/final.mdl").isFile)
+        assertFalse(context.filesDir.resolve("ondevice_models/bundled-stt.zip").exists())
+        assertEquals(ModelDownloadState.Status.Done, manager.downloadStates.value[model.id]?.status)
     }
 
     @Test

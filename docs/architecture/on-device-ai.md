@@ -32,14 +32,22 @@ Design constraints that drove the choices:
 
 ## Curated models (`OnDeviceModelRegistry`)
 
-| Model | Purpose | Size | Format |
+| Model | Purpose | Size | How it arrives |
 |---|---|---|---|
-| Qwen 2.5 0.5B Instruct (q8) | default LLM | ~520 MB | MediaPipe `.task` |
-| Qwen 2.5 1.5B Instruct (q8) | optional higher-quality LLM | ~1.5 GB | MediaPipe `.task` |
-| Vosk small en-US 0.15 | speech-to-text | ~40 MB | zip → dir |
+| SmolLM2 135M Instruct | built-in LLM, zero setup | ~136 MB | bundled in the APK |
+| Vosk small en-US 0.15 | speech-to-text | ~40 MB | bundled in the APK |
+| Qwen 2.5 0.5B Instruct (q8) | better default LLM | ~520 MB | on-demand download |
+| Qwen 2.5 1.5B Instruct (q8) | best quality tier | ~1.5 GB | on-demand download |
 
-When both LLMs are installed the larger one wins; the legacy
-"import custom model file" path in Settings still works as an override.
+A fresh install works fully offline immediately: the bundled SmolLM2 and
+Vosk models ship inside the APK and are copied into private storage (digest
+verified) on first use. The binaries are fetched at build time by the
+`downloadBundledModels` Gradle task, so git stays free of 140MB+ blobs while
+the APK still carries them. Downloads, when requested, win over the bundled
+LLM (bigger and smarter); the bundled one always remains as the floor.
+
+Resolution order: largest installed download, then the bundled model
+(installing from assets if needed), then the legacy custom-file path.
 
 ## Architecture
 

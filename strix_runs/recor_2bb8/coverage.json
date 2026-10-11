@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-10-11 12:44:44 UTC",
+  "run_id": "recor_2bb8",
+  "run_name": "recor_2bb8",
+  "scope": {
+    "targets": [
+      {
+        "type": "local_code",
+        "details": {
+          "target_path": "/home/ak/Documents/Projects/AML/Recor",
+          "workspace_subdir": "Recor"
+        },
+        "original": "/home/ak/Documents/Projects/AML/Recor"
+      }
+    ],
+    "scan_mode": "standard",
+    "scope_mode": "full",
+    "diff_scope": {
+      "active": false,
+      "mode": "full"
+    },
+    "instruction": ""
+  },
+  "summary": {
+    "surfaces_reviewed": 1,
+    "outcomes": {
+      "needs_follow_up": 1
+    },
+    "findings_filed": 0,
+    "gaps": 1
+  },
+  "machine_observed": {
+    "agents": [
+      {
+        "agent_id": "37412620",
+        "agent_name": "Root Agent",
+        "status": "completed",
+        "skills": [],
+        "task": "\n\nLocal Codebases: - /home/ak/Documents/Projects/AML/Recor (available at: /workspace/Recor; this is the user's real directory, mounted live and writable — .git/.agents/.codex are read-only)",
+        "is_root": true
+      }
+    ],
+    "skills_exercised": [],
+    "findings_filed": 0,
+    "source": "runtime"
+  },
+  "completeness": {
+    "complete": true,
+    "scan_status": "completed",
+    "exit_reason": "finished_by_tool",
+    "caveats": []
+  },
+  "entries": [
+    {
+      "surface": "local_code: /workspace/Recor (host bind mount of /home/ak/Documents/Projects/AML/Recor)",
+      "risk_area": "Attack-surface availability — static + dynamic assessment of the Recor codebase",
+      "outcome": "needs_follow_up",
+      "outcome_label": "Requires further review",
+      "evidence": "Directory is a root-owned btrfs bind mount labeled user_home_t:s0 while this container runs as container_t:s0:c263,c795; open/readdir denied even under sudo (root is confined, no CAP_MAC_ADMIN; chcon rejected; /sys/fs/selinux is a masked empty tmpfs; no container runtime socket or block devices; no repo copy exists elsewhere in the sandbox). No source could be read, no service could be started, so no static or dynamic assessment of any code surface was possible. Unblocking requires the platform to fix the mount labeling (e.g. container_file_t or security-opt label=disable) or provide a readable copy.",
+      "recorded_by": "Root Agent",
+      "recorded_at": "2026-10-11 12:43:15 UTC",
+      "updated_at": "",
+      "previous_outcomes": [],
+      "source": "agent_reported"
+    }
+  ],
+  "gaps": [
+    {
+      "kind": "needs_follow_up",
+      "surface": "local_code: /workspace/Recor (host bind mount of /home/ak/Documents/Projects/AML/Recor)",
+      "risk_area": "Attack-surface availability — static + dynamic assessment of the Recor codebase",
+      "detail": "Directory is a root-owned btrfs bind mount labeled user_home_t:s0 while this container runs as container_t:s0:c263,c795; open/readdir denied even under sudo (root is confined, no CAP_MAC_ADMIN; chcon rejected; /sys/fs/selinux is a masked empty tmpfs; no container runtime socket or block devices; no repo copy exists elsewhere in the sandbox). No source could be read, no service could be started, so no static or dynamic assessment of any code surface was possible. Unblocking requires the platform to fix the mount labeling (e.g. container_file_t or security-opt label=disable) or provide a readable copy."
+    }
+  ]
+}
