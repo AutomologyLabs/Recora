@@ -168,15 +168,19 @@ class MemoryProcessingWorker @AssistedInject constructor(
             } else {
                 val e = result.exceptionOrNull()
                 Log.e(TAG, "Failed to process memory ${memory.id}", e)
-                
+
+                // The in-memory `memory` row predates this run's OCR and
+                // embedding writes; re-read the latest row so a failure
+                // writeback cannot revert them (Room updates replace the
+                // whole row).
+                val latest = memoryDao.getMemoryById(memory.id).first() ?: memory
                 if (isNetworkError(e)) {
                     Log.w(TAG, "Network error encountered. Retrying work.")
                     // Revert status to PENDING so it's picked up on retry
-                    memoryDao.updateMemory(memory.copy(status = "PENDING"))
+                    memoryDao.updateMemory(latest.copy(status = "PENDING"))
                     return Result.retry()
                 } else {
-                    val failedMemory = memory.copy(status = "FAILED")
-                    memoryDao.updateMemory(failedMemory)
+                    memoryDao.updateMemory(latest.copy(status = "FAILED"))
                 }
             }
         }
