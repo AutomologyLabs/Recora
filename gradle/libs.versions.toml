@@ -31,6 +31,8 @@ okhttp = "4.12.0"
 mediapipeGenai = "0.10.27"
 mediapipeTasksText = "0.10.29"
 mlkitTextRecognition = "16.0.1"
+mlkitImageLabeling = "17.0.9"
+vosk = "0.3.47"
 coroutinesPlayServices = "1.8.1"
 glance = "1.1.0"
 
@@ -85,6 +87,8 @@ okhttp-sse = { group = "com.squareup.okhttp3", name = "okhttp-sse", version.ref 
 mediapipe-tasks-genai = { group = "com.google.mediapipe", name = "tasks-genai", version.ref = "mediapipeGenai" }
 mediapipe-tasks-text = { group = "com.google.mediapipe", name = "tasks-text", version.ref = "mediapipeTasksText" }
 mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
+mlkit-image-labeling = { group = "com.google.mlkit", name = "image-labeling", version.ref = "mlkitImageLabeling" }
+vosk-android = { group = "com.alphacephei", name = "vosk-android", version.ref = "vosk" }
 kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutinesPlayServices" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 
