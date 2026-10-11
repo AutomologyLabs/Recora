@@ -9,6 +9,8 @@ import com.recora.app.data.local.dao.MemoryDao
 import com.recora.app.data.repository.MemoryRepository
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.ai.MediaPipeTextEmbedder
+import com.recora.app.data.remote.ai.AIProviderFactory
+import com.recora.app.data.remote.ai.AIProviderType
 import com.recora.app.processing.OcrTextExtractor
 import com.google.gson.Gson
 import dagger.assisted.Assisted
@@ -35,6 +37,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
     private val ocrTextExtractor: OcrTextExtractor,
     private val textEmbedder: MediaPipeTextEmbedder,
     private val settingsRepository: SettingsRepository,
+    private val providerFactory: AIProviderFactory,
     private val gson: Gson,
     private val actionNotificationHandler: ActionNotificationHandler
 ) : CoroutineWorker(appContext, workerParams) {
@@ -125,9 +128,12 @@ class MemoryProcessingWorker @AssistedInject constructor(
 
             // Cloud enrichment is explicit opt-in. A per-item override (null =
             // follow global) wins over the global consent setting.
+            // The on-device provider is exempt: it never sends data off the
+            // phone, so consent to cloud processing does not apply to it.
             val globalConsent = settingsRepository.cloudEnrichmentEnabledFlow.first()
             val cloudConsent = freshMemory.allowCloudProcessing ?: globalConsent
-            if (!cloudConsent) {
+            val isOnDeviceProvider = providerFactory.getProviderType() == AIProviderType.LOCAL
+            if (!cloudConsent && !isOnDeviceProvider) {
                 memoryDao.updateMemory(freshMemory.copy(status = "COMPLETED"))
                 Log.d(TAG, "Cloud enrichment disabled; memory ${memory.id} completed with local data")
                 notifyCaptureReadyIfCaptured(freshMemory)
