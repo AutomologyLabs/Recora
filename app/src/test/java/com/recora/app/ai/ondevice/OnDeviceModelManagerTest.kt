@@ -1,0 +1,191 @@
+package com.recora.app.ai.ondevice
+
+import android.app.Application
+import com.google.gson.Gson
+import kotlinx.coroutines.runBlocking
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+@RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class, sdk = [35])
+class OnDeviceModelManagerTest {
+
+    private lateinit var manager: OnDeviceModelManager
+    private lateinit var server: MockWebServer
+    private val context get() = RuntimeEnvironment.getApplication()
+
+    @Before
+    fun setUp() {
+        manager = OnDeviceModelManager(context)
+        server = MockWebServer()
+        server.start()
+        context.filesDir.resolve("ondevice_models").deleteRecursively()
+    }
+
+    @After
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    private fun sha256(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun fakeModel(
+        bytes: ByteArray,
+        fileName: String = "test-llm.task",
+        isArchive: Boolean = false,
+        extractedDirName: String? = null,
+        sha256Override: String? = null,
+        sizeOverride: Long? = null
+    ): OnDeviceModelRegistry.OnDeviceModel = OnDeviceModelRegistry.OnDeviceModel(
+        id = "test-model",
+        kind = OnDeviceModelRegistry.Kind.LLM,
+        displayName = "Test model",
+        description = "test",
+        license = "Apache-2.0",
+        url = server.url("/download").toString(),
+        fileName = fileName,
+        sizeBytes = sizeOverride ?: bytes.size.toLong(),
+        sha256 = sha256Override ?: sha256(bytes),
+        isArchive = isArchive,
+        extractedDirName = extractedDirName
+    )
+
+    private fun servedBody(bytes: ByteArray): Buffer = Buffer().apply { write(bytes) }
+
+    @Test
+    fun downloadInstallsVerifiedFile() = runBlocking {
+        val payload = "fake-llm-weights".toByteArray()
+        val model = fakeModel(payload)
+        server.enqueue(MockResponse().setBody(servedBody(payload)))
+
+        val result = manager.download(model)
+
+        assertTrue("download should succeed: ${result.exceptionOrNull()}", result.isSuccess)
+        val file = result.getOrNull()!!
+        assertEquals(context.filesDir.resolve("ondevice_models/test-llm.task").absolutePath, file.absolutePath)
+        assertTrue(file.exists())
+        assertEquals(payload.size.toLong(), file.length())
+        assertTrue(manager.isDownloaded(model))
+        assertTrue(manager.isUsable(model))
+        val state = manager.downloadStates.value[model.id]
+        assertEquals(ModelDownloadState.Status.Done, state?.status)
+    }
+
+    @Test
+    fun downloadRejectsSizeMismatchAndLeavesNothingBehind() = runBlocking {
+        val payload = "short".toByteArray()
+        val model = fakeModel(payload, sizeOverride = payload.size.toLong() + 999)
+        server.enqueue(MockResponse().setBody(servedBody(payload)))
+
+        val result = manager.download(model)
+
+        assertTrue(result.isFailure)
+        val state = manager.downloadStates.value[model.id]
+        assertEquals(ModelDownloadState.Status.Error, state?.status)
+        assertNull(manager.installedPath(model))
+        assertEquals(0, manager.storageUsedBytes())
+    }
+
+    @Test
+    fun downloadRejectsCorruptedPayload() = runBlocking {
+        val payload = "legit-weights".toByteArray()
+        val model = fakeModel("tampered-weights".toByteArray(), sha256Override = sha256(payload))
+        server.enqueue(MockResponse().setBody(servedBody("tampered-weights".toByteArray())))
+
+        val result = manager.download(model)
+
+        assertTrue(result.isFailure)
+        assertFalse(manager.isDownloaded(model))
+    }
+
+    @Test
+    fun downloadExtractsArchivesAndCleansZip() = runBlocking {
+        val zipBytes = buildZip("vosk-fake/am/manifest" to "data", "vosk-fake/conf/conf.ini" to "c")
+        val model = fakeModel(
+            zipBytes,
+            fileName = "stt.zip",
+            isArchive = true,
+            extractedDirName = "vosk-fake"
+        )
+        server.enqueue(MockResponse().setBody(servedBody(zipBytes)))
+
+        val result = manager.download(model)
+
+        assertTrue("archive download should succeed: ${result.exceptionOrNull()}", result.isSuccess)
+        val dir = result.getOrNull()!!
+        assertTrue(dir.isDirectory)
+        assertTrue(dir.resolve("am/manifest").isFile)
+        assertTrue(dir.resolve("conf/conf.ini").isFile)
+        // the zip itself must not linger
+        assertFalse(context.filesDir.resolve("ondevice_models/stt.zip").exists())
+        assertTrue(manager.isUsable(model))
+    }
+
+    @Test
+    fun resolveLlmPathFallsBackToLegacyImport() = runBlocking {
+        // Nothing downloaded and no legacy path -> null
+        assertNull(manager.resolveLlmPath(null))
+
+        val legacyFile = context.filesDir.resolve("imported.task").apply { writeText("x") }
+        assertEquals(legacyFile.absolutePath, manager.resolveLlmPath(legacyFile.absolutePath))
+
+        // Legacy path that no longer exists must not be reported
+        assertNull(manager.resolveLlmPath("/gone/missing.task"))
+    }
+
+    @Test
+    fun deleteRemovesModelAndResetsState() = runBlocking {
+        val payload = "delete-me".toByteArray()
+        val model = fakeModel(payload)
+        context.filesDir.resolve("ondevice_models").mkdirs()
+        val target = context.filesDir.resolve("ondevice_models/test-llm.task")
+        target.writeBytes(payload)
+
+        assertTrue(manager.delete(model))
+        assertFalse(target.exists())
+        assertEquals(ModelDownloadState.Status.Idle, manager.downloadStates.value[model.id]?.status)
+    }
+
+    @Test
+    fun verifyInstalledDetectsTampering() = runBlocking {
+        val payload = "original".toByteArray()
+        val model = fakeModel(payload)
+        context.filesDir.resolve("ondevice_models").mkdirs()
+        val target = context.filesDir.resolve("ondevice_models/test-llm.task")
+        target.writeBytes("swapped-in".toByteArray())
+
+        // size mismatch alone must flag it before hashing even runs
+        assertFalse(manager.isUsable(model))
+        assertFalse(manager.verifyInstalled(model))
+    }
+
+    private fun buildZip(vararg entries: Pair<String, String>): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            entries.forEach { (path, content) ->
+                zip.putNextEntry(ZipEntry(path))
+                zip.write(content.toByteArray())
+                zip.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+}
