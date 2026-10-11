@@ -292,15 +292,11 @@ fun SettingsScreen(
                             )
                         }
                     } else if (aiProvider == "LOCAL") {
-                        // LOCAL Provider
+                        // On-Device AI: curated downloadable models, fully offline
+                        val onDeviceModels by viewModel.onDeviceModels.collectAsState()
+                        val onDeviceStorageBytes by viewModel.onDeviceStorageBytes.collectAsState()
                         val localModelPath by viewModel.localModelPath.collectAsState()
                         val localModelImportState by viewModel.localModelImportState.collectAsState()
-                        
-                        val modelPickerLauncher = rememberLauncherForActivityResult(
-                            contract = ActivityResultContracts.OpenDocument()
-                        ) { uri ->
-                            uri?.let { viewModel.importLocalModel(it) }
-                        }
 
                         Text(
                             stringResource(R.string.settings_local_model_title),
@@ -314,29 +310,53 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        
-                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        onDeviceModels.forEach { model ->
+                            OnDeviceModelCard(
+                                model = model,
+                                onDownload = { viewModel.downloadOnDeviceModel(model.id) },
+                                onDelete = { viewModel.deleteOnDeviceModel(model.id) }
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+
+                        if (onDeviceStorageBytes > 0) {
+                            Text(
+                                stringResource(
+                                    R.string.settings_ondevice_storage,
+                                    formatStorageSize(onDeviceStorageBytes)
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+
+                        // Advanced: custom user-imported model file (legacy path)
+                        Text(
+                            stringResource(R.string.settings_ondevice_custom_section),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        val modelPickerLauncher = rememberLauncherForActivityResult(
+                            contract = ActivityResultContracts.OpenDocument()
+                        ) { uri ->
+                            uri?.let { viewModel.importLocalModel(it) }
+                        }
 
                         if (localModelPath.isNullOrBlank()) {
-                            OutlinedButton(
-                                onClick = { modelPickerLauncher.launch(arrayOf("*/*")) }, // Allow all files as bin/task might vary
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp)
+                            TextButton(
+                                onClick = { modelPickerLauncher.launch(arrayOf("*/*")) },
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(Icons.Default.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(stringResource(R.string.settings_local_model_import))
-                            }
-                            
-                            // Download Link Helper
-                            TextButton(
-                                onClick = {
-                                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://ai.google.dev/edge/mediapipe/solutions/genai/llm_inference/index#models"))
-                                    context.startActivity(intent)
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text(stringResource(R.string.settings_local_model_download_link))
                             }
                         } else {
                             Surface(
@@ -345,26 +365,22 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.3f),
                                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f))
                             ) {
-                                Column(modifier = Modifier.padding(16.dp)) {
+                                Column(modifier = Modifier.padding(12.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                                         Spacer(modifier = Modifier.width(8.dp))
-                                        Text(stringResource(R.string.settings_local_model_loaded), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+                                        Text(
+                                            localModelPath!!.substringAfterLast("/"),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
                                     }
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        localModelPath!!.substringAfterLast("/"),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                    )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    OutlinedButton(
+                                    TextButton(
                                         onClick = { viewModel.clearLocalModel() },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
                                     ) {
                                         Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
                                         Text(stringResource(R.string.settings_local_model_delete))
                                     }
                                 }
@@ -377,10 +393,10 @@ fun SettingsScreen(
                             Text(stringResource(R.string.settings_local_model_importing), style = MaterialTheme.typography.bodySmall)
                         } else if (localModelImportState is ApiKeyUiState.Error) {
                              Text(
-                                stringResource(R.string.settings_error_with_message, (localModelImportState as ApiKeyUiState.Error).message),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall
-                            )
+                                 stringResource(R.string.settings_error_with_message, (localModelImportState as ApiKeyUiState.Error).message),
+                                 color = MaterialTheme.colorScheme.error,
+                                 style = MaterialTheme.typography.bodySmall
+                             )
                         }
                     } else if (aiProvider == "OPENAI_COMPATIBLE") {
                         val customBaseUrl by viewModel.customBaseUrl.collectAsState()
@@ -1874,6 +1890,125 @@ fun GeminiModelSheet(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatStorageSize(bytes: Long): String {
+    val mb = bytes / (1024.0 * 1024.0)
+    return if (mb >= 1024) {
+        String.format(java.util.Locale.US, "%.1f GB", mb / 1024)
+    } else {
+        String.format(java.util.Locale.US, "%d MB", mb.toLong())
+    }
+}
+
+@Composable
+private fun OnDeviceModelCard(
+    model: SettingsViewModel.OnDeviceModelUi,
+    onDownload: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val downloading = model.downloadState.status == com.recora.app.ai.ondevice.ModelDownloadState.Status.Downloading ||
+        model.downloadState.status == com.recora.app.ai.ondevice.ModelDownloadState.Status.Verifying
+    val percent = (model.downloadState.progress * 100).toInt()
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.3f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Default.Memory,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        model.displayName,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        "${model.sizeMb} MB",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (model.isDownloaded) {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = stringResource(R.string.settings_ondevice_installed),
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+
+            Text(
+                model.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            when {
+                model.isDownloaded -> {
+                    TextButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.settings_ondevice_delete))
+                    }
+                }
+                downloading -> {
+                    LinearProgressIndicator(
+                        progress = { model.downloadState.progress },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        if (model.downloadState.status == com.recora.app.ai.ondevice.ModelDownloadState.Status.Verifying) {
+                            stringResource(R.string.settings_ondevice_verifying)
+                        } else {
+                            stringResource(R.string.settings_ondevice_downloading, percent)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                model.downloadState.status == com.recora.app.ai.ondevice.ModelDownloadState.Status.Error -> {
+                    Text(
+                        stringResource(R.string.settings_ondevice_download_failed, model.downloadState.error ?: ""),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    TextButton(onClick = onDownload) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.settings_ondevice_download, model.sizeMb))
+                    }
+                }
+                else -> {
+                    OutlinedButton(
+                        onClick = onDownload,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_ondevice_download, model.sizeMb))
                     }
                 }
             }

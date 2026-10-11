@@ -48,7 +48,8 @@ class SettingsViewModel @Inject constructor(
     private val backupRepository: com.recora.app.data.repository.BackupRepository,
     private val memoryRepository: com.recora.app.data.repository.MemoryRepository,
     private val openAICompatibleProvider: com.recora.app.data.remote.ai.OpenAICompatibleProvider,
-    private val geminiProvider: com.recora.app.data.remote.ai.GeminiProvider
+    private val geminiProvider: com.recora.app.data.remote.ai.GeminiProvider,
+    private val onDeviceModelManager: com.recora.app.ai.ondevice.OnDeviceModelManager
 ) : ViewModel() {
 
     // Backup State
@@ -327,12 +328,71 @@ class SettingsViewModel @Inject constructor(
     private val _localModelImportState = MutableStateFlow<ApiKeyUiState>(ApiKeyUiState.Idle) // Reuse ApiKeyUiState for simplicity or create new
     val localModelImportState: StateFlow<ApiKeyUiState> = _localModelImportState.asStateFlow()
 
+    // On-Device AI models (curated downloads, fully offline)
+    data class OnDeviceModelUi(
+        val id: String,
+        val displayName: String,
+        val description: String,
+        val sizeMb: Long,
+        val isDownloaded: Boolean,
+        val downloadState: com.recora.app.ai.ondevice.ModelDownloadState
+    )
+
+    private val _onDeviceModels = MutableStateFlow<List<OnDeviceModelUi>>(emptyList())
+    val onDeviceModels: StateFlow<List<OnDeviceModelUi>> = _onDeviceModels.asStateFlow()
+
+    private val _onDeviceStorageBytes = MutableStateFlow(0L)
+    val onDeviceStorageBytes: StateFlow<Long> = _onDeviceStorageBytes.asStateFlow()
+
     init {
         // Initialize custom settings from repository
         viewModelScope.launch {
             _customBaseUrl.value = settingsRepository.customBaseUrlFlow.first()
             _customModelName.value = settingsRepository.customModelNameFlow.first()
             _customApiKey.value = settingsRepository.customApiKeyFlow.first() ?: ""
+        }
+        // Mirror on-device model manager state for the settings UI.
+        viewModelScope.launch {
+            onDeviceModelManager.downloadStates.collect { states ->
+                _onDeviceModels.value = com.recora.app.ai.ondevice.OnDeviceModelRegistry.all.map { model ->
+                    OnDeviceModelUi(
+                        id = model.id,
+                        displayName = model.displayName,
+                        description = model.description,
+                        sizeMb = model.sizeBytes / (1024 * 1024),
+                        isDownloaded = onDeviceModelManager.isDownloaded(model),
+                        downloadState = states[model.id] ?: com.recora.app.ai.ondevice.ModelDownloadState.Idle
+                    )
+                }
+                _onDeviceStorageBytes.value = onDeviceModelManager.storageUsedBytes()
+            }
+        }
+    }
+
+    fun downloadOnDeviceModel(modelId: String) {
+        viewModelScope.launch {
+            val model = com.recora.app.ai.ondevice.OnDeviceModelRegistry.byId(modelId) ?: return@launch
+            onDeviceModelManager.download(model)
+        }
+    }
+
+    fun deleteOnDeviceModel(modelId: String) {
+        viewModelScope.launch {
+            val model = com.recora.app.ai.ondevice.OnDeviceModelRegistry.byId(modelId) ?: return@launch
+            onDeviceModelManager.delete(model)
+            // Re-publish state immediately so the UI reflects the removal.
+            _onDeviceModels.value = com.recora.app.ai.ondevice.OnDeviceModelRegistry.all.map { m ->
+                OnDeviceModelUi(
+                    id = m.id,
+                    displayName = m.displayName,
+                    description = m.description,
+                    sizeMb = m.sizeBytes / (1024 * 1024),
+                    isDownloaded = onDeviceModelManager.isDownloaded(m),
+                    downloadState = onDeviceModelManager.downloadStates.value[m.id]
+                        ?: com.recora.app.ai.ondevice.ModelDownloadState.Idle
+                )
+            }
+            _onDeviceStorageBytes.value = onDeviceModelManager.storageUsedBytes()
         }
     }
 
