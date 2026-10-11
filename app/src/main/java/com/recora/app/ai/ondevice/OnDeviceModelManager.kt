@@ -116,23 +116,26 @@ class OnDeviceModelManager @Inject constructor(
         return files.sumOf { it.length() }
     }
 
-    fun delete(model: OnDeviceModelRegistry.OnDeviceModel): Boolean = try {
-        val target = if (model.isArchive) {
-            model.extractedDirName?.let { File(sttDir, it) }
-        } else {
-            File(modelsDir, model.fileName)
+    suspend fun delete(model: OnDeviceModelRegistry.OnDeviceModel): Boolean =
+        downloadMutex.withLock {
+            try {
+                val target = if (model.isArchive) {
+                    model.extractedDirName?.let { File(sttDir, it) }
+                } else {
+                    File(modelsDir, model.fileName)
+                }
+                val removed = when {
+                    target == null -> false
+                    target.isDirectory -> target.deleteRecursively()
+                    else -> target.delete()
+                }
+                _downloadStates.update { it + (model.id to ModelDownloadState.Idle) }
+                removed
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to delete model ${model.id}: ${e.message}")
+                false
+            }
         }
-        val removed = when {
-            target == null -> false
-            target.isDirectory -> target.deleteRecursively()
-            else -> target.delete()
-        }
-        _downloadStates.update { it + (model.id to ModelDownloadState.Idle) }
-        removed
-    } catch (e: Exception) {
-        Log.w(TAG, "Failed to delete model ${model.id}: ${e.message}")
-        false
-    }
 
     /**
      * Downloads a model over HTTPS, verifies its SHA-256 digest and installs
@@ -209,6 +212,14 @@ class OnDeviceModelManager @Inject constructor(
                             out.write(buffer, 0, n)
                             digest.update(buffer, 0, n)
                             read += n
+                            // A pinned-size model must never stream unbounded
+                            // data into app storage; abort the moment we know.
+                            if (read > model.sizeBytes) {
+                                partial.delete()
+                                return Result.failure(IllegalStateException(
+                                    "Download exceeds expected size for ${model.id}"
+                                ))
+                            }
                             publishProgress(model.id, read, model.sizeBytes)
                         }
                     }
@@ -252,7 +263,6 @@ class OnDeviceModelManager @Inject constructor(
                     if (extractedDir.exists()) extractedDir.deleteRecursively()
 
                     val root = model.extractedDirName!!
-                    val sttRoot = sttDir.canonicalFile
                     java.util.zip.ZipFile(zip).use { archive ->
                         val entries = archive.entries()
                         while (entries.hasMoreElements()) {
@@ -262,9 +272,10 @@ class OnDeviceModelManager @Inject constructor(
                             // stt/<root>/<root>/... which would break Vosk.
                             val entryName = entry.name.removePrefix("$root/")
                             val out = File(extractedDir, entryName)
-                            // Zip-slip guard: every output must stay inside the STT dir
-                            val sttRootPath = sttDir.canonicalPath + File.separator
-                            if (!out.canonicalPath.startsWith(sttRootPath)) {
+                            // Zip-slip guard: every output must stay inside this
+                            // model's own directory, not merely inside stt/
+                            val modelRoot = extractedDir.canonicalPath + File.separator
+                            if (!out.canonicalPath.startsWith(modelRoot)) {
                                 throw SecurityException("Archive entry escapes model dir: ${entry.name}")
                             }
                             if (entry.isDirectory) {
