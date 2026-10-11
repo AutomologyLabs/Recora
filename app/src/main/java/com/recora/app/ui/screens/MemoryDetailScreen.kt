@@ -4,6 +4,8 @@ import android.text.method.ScrollingMovementMethod
 import android.util.TypedValue
 import android.widget.TextView
 import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,6 +49,7 @@ import com.recora.app.R
 import com.recora.app.data.local.entity.MemoryEntity
 import com.recora.app.data.remote.dto.ActionDto
 import com.recora.app.ui.components.AudioPlayer
+import com.recora.app.ui.components.HiddenGateLockedContent
 import com.recora.app.ui.components.FullscreenImageViewer
 import com.recora.app.ui.components.MarkdownText
 import com.recora.app.ui.components.sheets.AddTaskSheet
@@ -83,6 +86,53 @@ fun MemoryDetailScreen(
     val audioCurrentTime by viewModel.audioCurrentTime.collectAsState()
     val audioTotalTime by viewModel.audioTotalTime.collectAsState()
     val context = LocalContext.current
+
+    // ==================== HIDDEN VIEW GATE ====================
+    // Deep links (recora://detail/{id}) can land directly on a hidden
+    // memory. Nothing from the memory renders until the same PIN or
+    // device-lock check used by the gallery has passed.
+    val hiddenUnlocked by viewModel.hiddenUnlocked.collectAsState()
+    val hiddenHasPin by viewModel.hiddenHasPin.collectAsState()
+    val hiddenUseDeviceLock by viewModel.hiddenUseDeviceLock.collectAsState()
+    val needsHiddenGate = memory?.isHidden == true && !hiddenUnlocked
+
+    LaunchedEffect(memory?.isHidden == true) {
+        if (memory?.isHidden == true) viewModel.refreshHiddenGate()
+    }
+
+    val keyguardManager = remember {
+        context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+    }
+    val deviceLockAvailable = keyguardManager.isDeviceSecure
+    val deviceLockLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            viewModel.unlockHiddenWithDeviceLock()
+        }
+    }
+    LaunchedEffect(needsHiddenGate, hiddenUseDeviceLock) {
+        if (needsHiddenGate && hiddenUseDeviceLock && deviceLockAvailable) {
+            keyguardManager.createConfirmDeviceCredentialIntent(null, null)?.let { deviceLockLauncher.launch(it) }
+        }
+    }
+
+    if (needsHiddenGate) {
+        HiddenGateLockedContent(
+            hasPin = hiddenHasPin,
+            deviceLockAvailable = deviceLockAvailable,
+            onDismiss = { navController.navigateUp() },
+            onVerify = { pin ->
+                if (viewModel.checkHiddenPin(pin)) null
+                else context.getString(R.string.hidden_pin_wrong)
+            },
+            onSetup = { _, _ -> context.getString(R.string.hidden_pin_wrong) },
+            onUseDeviceLock = {
+                keyguardManager.createConfirmDeviceCredentialIntent(null, null)?.let { deviceLockLauncher.launch(it) }
+            }
+        )
+        return
+    }
 
     val pendingDeletionIntent by viewModel.pendingDeletionIntent.collectAsState()
     val deletionComplete by viewModel.deletionComplete.collectAsState()

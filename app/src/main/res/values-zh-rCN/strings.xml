@@ -659,6 +659,7 @@
     <string name="hidden_pin_verify_title">已隐藏处于锁定状态</string>
     <string name="hidden_pin_unlock">解锁</string>
     <string name="hidden_pin_wrong">PIN码错误。</string>
+    <string name="hidden_gate_locked_message">此回忆已隐藏。解锁后查看。</string>
     <string name="hidden_pin_use_device_lock">改用设备锁</string>
     <string name="hidden_pin_forgot">忘记PIN码?</string>
     <string name="hidden_pin_forgot_warning">没有PIN码,隐藏的条目无法恢复。重置将永久删除所有隐藏条目。系统图库中的原文件会保留。继续?</string>

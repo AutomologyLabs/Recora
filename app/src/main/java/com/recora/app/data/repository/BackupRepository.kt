@@ -229,17 +229,10 @@ class BackupRepository @Inject constructor(
                                 // Only accept flat, safely-named assets. Reject everything else
                                 // instead of draining untrusted entries from the zip stream.
                                 if (SAFE_ASSET_ENTRY.matches(name)) {
-                                    val stagedFile = File(stagingDir, name.removePrefix("assets/"))
-                                    if (!stagedFile.parentFile?.mkdirs().let { it == true || stagedFile.parentFile?.isDirectory == true }) {
-                                        emit(Result.failure(IllegalStateException("Could not stage backup asset")))
-                                        return@flow
-                                    }
-                                    if (stagedFile.canonicalPath == stagingDir.canonicalPath ||
-                                        !stagedFile.canonicalPath.startsWith(stagingDir.canonicalPath + File.separator)
-                                    ) {
-                                        emit(Result.failure(IllegalStateException("Invalid backup asset path")))
-                                        return@flow
-                                    }
+                                    // Entry names never become file names: stage under a
+                                    // random UUID so a crafted archive name cannot
+                                    // influence the staging path at all.
+                                    val stagedFile = File(stagingDir, java.util.UUID.randomUUID().toString())
                                     val copied = FileOutputStream(stagedFile).use { out ->
                                         copyWithLimit(zipIn, out, MAX_IMPORT_TOTAL_BYTES - extractedBytes)
                                     }

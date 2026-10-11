@@ -659,6 +659,7 @@
     <string name="hidden_pin_verify_title">非表示はロックされています</string>
     <string name="hidden_pin_unlock">ロック解除</string>
     <string name="hidden_pin_wrong">PINが違います。</string>
+    <string name="hidden_gate_locked_message">このメモリーは非表示です。表示するにはロックを解除してください。</string>
     <string name="hidden_pin_use_device_lock">代わりに端末のロックを使う</string>
     <string name="hidden_pin_forgot">PINを忘れましたか?</string>
     <string name="hidden_pin_forgot_warning">PINがないと非表示の項目は復元できません。リセットすると非表示の項目すべてが完全に削除されます。ギャラリーの原本は残ります。続行しますか?</string>

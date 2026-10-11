@@ -659,6 +659,7 @@
     <string name="hidden_pin_verify_title">Ocultos esta bloqueado</string>
     <string name="hidden_pin_unlock">Desbloquear</string>
     <string name="hidden_pin_wrong">PIN incorrecto.</string>
+    <string name="hidden_gate_locked_message">Este recuerdo está oculto. Desbloquéalo para verlo.</string>
     <string name="hidden_pin_use_device_lock">Usar el bloqueo del movil</string>
     <string name="hidden_pin_forgot">Olvidaste el PIN?</string>
     <string name="hidden_pin_forgot_warning">Sin el PIN no se pueden recuperar los elementos ocultos. Restablecer borra todos los elementos ocultos de forma permanente. Los originales de tu galeria se conservan. Continuar?</string>

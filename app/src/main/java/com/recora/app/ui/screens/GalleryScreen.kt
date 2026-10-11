@@ -39,6 +39,8 @@ import androidx.navigation.NavController
 import com.recora.app.R
 import com.recora.app.navigation.Screen
 import com.recora.app.ui.components.MemoryCard
+import com.recora.app.ui.components.HiddenPinSetupDialog
+import com.recora.app.ui.components.HiddenPinVerifyDialog
 import com.recora.app.ui.viewmodels.GalleryViewModel
 import com.recora.app.data.local.entity.MemoryEntity
 import kotlinx.coroutines.launch
@@ -1380,134 +1382,6 @@ private fun GalleryEmptyState(icon: ImageVector, message: String) {
 }
 
 @Composable
-private fun HiddenPinField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: String
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = { text -> onValueChange(text.filter { it.isDigit() }.take(6)) },
-        label = { Text(label) },
-        placeholder = { Text(stringResource(R.string.hidden_pin_field_hint)) },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-@Composable
-private fun HiddenPinSetupDialog(
-    onDismiss: () -> Unit,
-    onSave: (pin: String, confirm: String) -> String?,
-    onUseDeviceLock: () -> Unit,
-    deviceLockAvailable: Boolean
-) {
-    var pin by remember { mutableStateOf("") }
-    var confirm by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.hidden_pin_setup_title)) },
-        text = {
-            Column {
-                Text(
-                    stringResource(R.string.hidden_pin_setup_body),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                HiddenPinField(pin, { pin = it }, "PIN")
-                Spacer(modifier = Modifier.height(8.dp))
-                HiddenPinField(confirm, { confirm = it }, stringResource(R.string.hidden_pin_confirm_label))
-                error?.let { message ->
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = message,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val failure = onSave(pin, confirm)
-                if (failure != null) error = failure
-            }) {
-                Text(stringResource(R.string.common_save))
-            }
-        },
-        dismissButton = {
-            if (deviceLockAvailable) {
-                TextButton(onClick = onUseDeviceLock) {
-                    Text(stringResource(R.string.hidden_pin_use_device_lock))
-                }
-            } else {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.common_cancel))
-                }
-            }
-        }
-    )
-}
-
-@Composable
-private fun HiddenPinVerifyDialog(
-    onDismiss: () -> Unit,
-    onVerify: (pin: String) -> String?,
-    onUseDeviceLock: () -> Unit,
-    deviceLockAvailable: Boolean,
-    onForgot: () -> Unit
-) {
-    var pin by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.hidden_pin_verify_title)) },
-        text = {
-            Column {
-                HiddenPinField(pin, { pin = it }, "PIN")
-                error?.let { message ->
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = message,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val failure = onVerify(pin)
-                if (failure != null) {
-                    error = failure
-                    pin = ""
-                }
-            }) {
-                Text(stringResource(R.string.hidden_pin_unlock))
-            }
-        },
-        dismissButton = {
-            Row {
-                if (deviceLockAvailable) {
-                    TextButton(onClick = onUseDeviceLock) {
-                        Text(stringResource(R.string.hidden_pin_use_device_lock))
-                    }
-                }
-                TextButton(onClick = onForgot) {
-                    Text(
-                        stringResource(R.string.hidden_pin_forgot),
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-            }
-        }
-    )
-}
-
 /**
  * Pinch-to-zoom for the timeline: pinching out steps Days to Months to Years,
  * pinching in reverses. Runs on the Initial pointer pass and consumes events
