@@ -18,6 +18,10 @@ object AudioPcmDecoder {
     private const val TIMEOUT_US = 10_000L
     private const val MAX_STALL_ATTEMPTS = 1_000 // ~10s without progress => abort
 
+    /** 10 minutes of 16 kHz mono PCM (~19 MB). Longer audio is rejected
+     *  instead of exhausting RAM on a phone. */
+    private const val MAX_DECODABLE_SAMPLES = TARGET_SAMPLE_RATE * 60 * 10
+
     data class PcmResult(
         val samples: ShortArray,
         val sampleRate: Int,
@@ -67,6 +71,7 @@ object AudioPcmDecoder {
                 var sawInputEOS = false
                 var sawOutputEOS = false
                 var stall = 0
+                var totalSamples = 0
 
                 while (!sawOutputEOS && stall < MAX_STALL_ATTEMPTS) {
                     var progressed = false
@@ -99,6 +104,12 @@ object AudioPcmDecoder {
                                 shorts[j] = readLittleEndianShort(out)
                             }
                             chunks.add(shorts)
+                            totalSamples += shortCount
+                            if (totalSamples > MAX_DECODABLE_SAMPLES) {
+                                throw IllegalStateException(
+                                    "Audio longer than the on-device transcription limit"
+                                )
+                            }
                             val eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                             codec.releaseOutputBuffer(outIdx, false)
                             if (eos) sawOutputEOS = true
