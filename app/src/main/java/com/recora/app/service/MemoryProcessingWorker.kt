@@ -10,7 +10,7 @@ import com.recora.app.data.repository.MemoryRepository
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.ai.MediaPipeTextEmbedder
 import com.recora.app.data.remote.ai.AIProviderFactory
-import com.recora.app.data.remote.ai.AIProviderType
+import com.recora.app.data.remote.ai.LocalAIProvider
 import com.recora.app.processing.OcrTextExtractor
 import com.google.gson.Gson
 import dagger.assisted.Assisted
@@ -130,9 +130,12 @@ class MemoryProcessingWorker @AssistedInject constructor(
             // follow global) wins over the global consent setting.
             // The on-device provider is exempt: it never sends data off the
             // phone, so consent to cloud processing does not apply to it.
+            // The provider is resolved once so a mid-run settings flip can
+            // never route a no-consent memory to a cloud provider.
+            val provider = providerFactory.getProvider()
+            val isOnDeviceProvider = provider is LocalAIProvider
             val globalConsent = settingsRepository.cloudEnrichmentEnabledFlow.first()
             val cloudConsent = freshMemory.allowCloudProcessing ?: globalConsent
-            val isOnDeviceProvider = providerFactory.getProviderType() == AIProviderType.LOCAL
             if (!cloudConsent && !isOnDeviceProvider) {
                 memoryDao.updateMemory(freshMemory.copy(status = "COMPLETED"))
                 Log.d(TAG, "Cloud enrichment disabled; memory ${memory.id} completed with local data")
@@ -148,7 +151,8 @@ class MemoryProcessingWorker @AssistedInject constructor(
                 bookmarkUrl = memory.bookmarkUrl,
                 bookmarkTitle = memory.bookmarkTitle,
                 bookmarkDescription = memory.bookmarkDescription,
-                bookmarkImageUrl = memory.bookmarkImageUrl
+                bookmarkImageUrl = memory.bookmarkImageUrl,
+                resolvedProvider = provider
             )
 
             if (result.isSuccess) {

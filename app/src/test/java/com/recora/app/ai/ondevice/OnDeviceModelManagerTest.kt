@@ -117,6 +117,43 @@ class OnDeviceModelManagerTest {
     }
 
     @Test
+    fun downloadAbortsWhenStreamExceedsPinnedSize() = runBlocking {
+        val declared = "tiny".toByteArray()
+        val model = fakeModel(declared)
+        val oversized = ByteArray(declared.size * 3) { 'x'.code.toByte() }
+        server.enqueue(MockResponse().setBody(servedBody(oversized)))
+
+        val result = manager.download(model)
+
+        assertTrue(result.isFailure)
+        assertEquals(ModelDownloadState.Status.Error, manager.downloadStates.value[model.id]?.status)
+        // The .part file must be gone; storage must be untouched.
+        assertEquals(0, manager.storageUsedBytes())
+    }
+
+    @Test
+    fun archiveEntriesCannotEscapeTheModelDirectory() = runBlocking {
+        val zipBytes = buildZip(
+            "vosk-fake/am/manifest" to "ok",
+            "vosk-fake/../escaped.txt" to "evil"
+        )
+        val model = fakeModel(
+            zipBytes,
+            fileName = "stt.zip",
+            isArchive = true,
+            extractedDirName = "vosk-fake"
+        )
+        server.enqueue(MockResponse().setBody(servedBody(zipBytes)))
+
+        val result = manager.download(model)
+
+        assertTrue(result.isFailure)
+        // Nothing may exist outside the model dir, and no half-installed model remains.
+        assertFalse(context.filesDir.resolve("ondevice_models/stt/escaped.txt").exists())
+        assertFalse(context.filesDir.resolve("ondevice_models/stt/vosk-fake").exists())
+    }
+
+    @Test
     fun downloadExtractsArchivesAndCleansZip() = runBlocking {
         val zipBytes = buildZip("vosk-fake/am/manifest" to "data", "vosk-fake/conf/conf.ini" to "c")
         val model = fakeModel(

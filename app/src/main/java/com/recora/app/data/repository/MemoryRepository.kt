@@ -272,7 +272,8 @@ class MemoryRepository @Inject constructor(
         bookmarkUrl: String? = null,
         bookmarkTitle: String? = null,
         bookmarkDescription: String? = null,
-        bookmarkImageUrl: String? = null
+        bookmarkImageUrl: String? = null,
+        resolvedProvider: com.recora.app.data.remote.ai.AIProvider? = null
     ): Result<com.recora.app.data.remote.dto.AiAnalysisDto> {
         Log.d(TAG, "processMemoryWithAI started for memoryId: $memoryId with ${imageUris.size} images")
         if (!geminiService.isEnabled()) {
@@ -290,14 +291,15 @@ class MemoryRepository @Inject constructor(
         val existingCollections = collectionDao.getAllCollections().first().map { "${it.name}: ${it.description}" }
 
         val analysisResult = geminiService.processMemory(
-            imageUris, 
-            audioUri, 
+            imageUris,
+            audioUri,
             userText,
             bookmarkUrl,
             bookmarkTitle,
             bookmarkDescription,
             bookmarkImageUrl,
-            existingCollections
+            existingCollections,
+            resolvedProvider
         )
 
         analysisResult.onFailure {

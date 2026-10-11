@@ -59,6 +59,11 @@ class LocalAIProvider @Inject constructor(
         private const val MAX_IMAGES_PER_MEMORY = 3
         private const val MAX_CONTEXT_CHARS = 6000
         private const val CONTEXT_BATCH_CHARS = 2500
+
+        // Must mirror the parser caps: merged fields re-entering the DTO
+        // from deterministic signals keep the same limits as model output.
+        private const val MAX_TRANSCRIPTION_CHARS = 8000
+        private const val MAX_IMAGE_ANALYSIS_CHARS = 2000
     }
 
     override val providerName: String = "On-Device AI"
@@ -150,7 +155,7 @@ class LocalAIProvider @Inject constructor(
     // --- On-device perception helpers ---
 
     private suspend fun transcribeAudio(bytes: ByteArray): String? {
-        val temp = File(context.cacheDir, "ondevice_stt_${System.currentTimeMillis()}.audio")
+        val temp = File.createTempFile("ondevice_stt_", ".audio", context.cacheDir)
         return try {
             temp.writeBytes(bytes)
             transcriber.transcribe(temp).getOrNull()?.takeIf { it.isNotBlank() }
@@ -379,8 +384,10 @@ class LocalAIProvider @Inject constructor(
                 return@withContext Result.success(fallback)
             }
             val merged = parsed.copy(
-                audioTranscription = transcription ?: parsed.audioTranscription ?: fallback.audioTranscription,
-                imageAnalysis = parsed.imageAnalysis ?: fallback.imageAnalysis
+                audioTranscription = (transcription ?: parsed.audioTranscription ?: fallback.audioTranscription)
+                    ?.take(MAX_TRANSCRIPTION_CHARS),
+                imageAnalysis = (parsed.imageAnalysis ?: fallback.imageAnalysis)
+                    ?.take(MAX_IMAGE_ANALYSIS_CHARS)
             )
             Result.success(merged)
         } catch (e: Exception) {
