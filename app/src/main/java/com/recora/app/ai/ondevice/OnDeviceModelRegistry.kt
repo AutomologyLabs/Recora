@@ -26,7 +26,31 @@ object OnDeviceModelRegistry {
         /** True when the download is an archive that must be extracted. */
         val isArchive: Boolean = false,
         /** Directory (relative to the STT folder) containing the model after extraction. */
-        val extractedDirName: String? = null
+        val extractedDirName: String? = null,
+        /** True when the model ships inside the APK assets and needs no download. */
+        val bundled: Boolean = false,
+        /** Path inside APK assets when [bundled] is true. */
+        val assetPath: String? = null
+    )
+
+    /**
+     * Zero-download tier bundled in the APK. SmolLM2 135M instruct gives every
+     * install working offline AI out of the box: smaller and less capable than
+     * the Qwen downloads, but the deterministic fallback path keeps its output
+     * structurally valid.
+     */
+    val SMOLLM2_135M = OnDeviceModel(
+        id = "smollm2-135m",
+        kind = Kind.LLM,
+        displayName = "SmolLM2 135M (built in)",
+        description = "Built into the app, works immediately with no download. Download Qwen for noticeably better quality.",
+        license = "Apache-2.0",
+        url = "https://huggingface.co/litert-community/SmolLM2-135M-Instruct/resolve/main/SmolLM2_135M_Instruct.litertlm",
+        fileName = "smollm2-135m.litertlm",
+        sizeBytes = 142_819_328L,
+        sha256 = "ccdc5c85735743f081b7d44ca309cab569f76c0f2f0e8e163449a63721969c37",
+        bundled = true,
+        assetPath = "models/SmolLM2_135M_Instruct.litertlm"
     )
 
     /**
@@ -65,22 +89,25 @@ object OnDeviceModelRegistry {
     /**
      * Offline speech-to-text. Vosk small en-US runs at real-time speed on a
      * single CPU core with ~50 MB RAM. English only for now.
+     * Bundled in the APK so voice notes transcribe offline out of the box.
      */
     val VOSK_SMALL_EN = OnDeviceModel(
         id = "vosk-small-en-us",
         kind = Kind.STT,
         displayName = "Vosk Speech (small, en-US)",
-        description = "Offline audio transcription. English.",
+        description = "Offline audio transcription. English. Built into the app.",
         license = "Apache-2.0",
         url = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
         fileName = "vosk-small-en-us-0.15.zip",
         sizeBytes = 41_205_931L,
         sha256 = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498",
         isArchive = true,
-        extractedDirName = "vosk-model-small-en-us-0.15"
+        extractedDirName = "vosk-model-small-en-us-0.15",
+        bundled = true,
+        assetPath = "models/vosk-small-en-us-0.15.zip"
     )
 
-    val all: List<OnDeviceModel> = listOf(QWEN2_5_0_5B, QWEN2_5_1_5B, VOSK_SMALL_EN)
+    val all: List<OnDeviceModel> = listOf(QWEN2_5_0_5B, QWEN2_5_1_5B, SMOLLM2_135M, VOSK_SMALL_EN)
 
     val llmModels: List<OnDeviceModel> = all.filter { it.kind == Kind.LLM }
 

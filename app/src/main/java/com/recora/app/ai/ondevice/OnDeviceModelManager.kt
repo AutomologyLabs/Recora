@@ -93,23 +93,47 @@ class OnDeviceModelManager @Inject constructor(
     }
 
     /**
-     * Resolves the active LLM to load: a verified curated download, or the
-     * legacy user-imported path from settings when one exists.
+     * Resolves the active LLM to load: a verified curated download first
+     * (bigger model wins), then the bundled APK model, then the legacy
+     * user-imported path. The bundled model is installed from assets on
+     * first use so the app works offline immediately after installation.
      */
     fun resolveLlmPath(legacyCustomPath: String?): String? {
         val curated = OnDeviceModelRegistry.llmModels
-            .filter { isUsable(it) }
+            .filter { !it.bundled && isUsable(it) }
             .maxByOrNull { it.sizeBytes } // prefer the bigger (smarter) model
         if (curated != null) return installedPath(curated)
+
+        OnDeviceModelRegistry.llmModels
+            .filter { it.bundled }
+            .maxByOrNull { it.sizeBytes }
+            ?.let { bundled ->
+                if (isUsable(bundled)) return installedPath(bundled)
+                installBundled(bundled)?.let { return it.absolutePath }
+            }
+
         if (!legacyCustomPath.isNullOrBlank() && File(legacyCustomPath).exists()) {
             return legacyCustomPath
         }
         return null
     }
 
-    /** Resolves the installed STT model directory, if any. */
-    fun resolveSttPath(): String? =
-        OnDeviceModelRegistry.sttModels.firstOrNull { isUsable(it) }?.let { installedPath(it) }
+    /** Resolves the installed STT model directory, installing the bundled one from assets when needed. */
+    fun resolveSttPath(): String? {
+        OnDeviceModelRegistry.sttModels
+            .filter { !it.bundled && isUsable(it) }
+            .firstOrNull()
+            ?.let { return installedPath(it) }
+
+        OnDeviceModelRegistry.sttModels
+            .filter { it.bundled }
+            .firstOrNull()
+            ?.let { bundled ->
+                if (isUsable(bundled)) return installedPath(bundled)
+                installBundled(bundled)?.let { return it.absolutePath }
+            }
+        return null
+    }
 
     fun storageUsedBytes(): Long {
         val files = modelsDir.walkTopDown().filter { it.isFile }.toList()
@@ -149,11 +173,22 @@ class OnDeviceModelManager @Inject constructor(
 
                     _downloadStates.update { it + (model.id to ModelDownloadState(status = ModelDownloadState.Status.Downloading, progress = 0f)) }
 
-                    val result = if (model.isArchive) {
-                        downloadAndExtract(model)
-                    } else {
-                        downloadAndVerify(model)
+                    val openHttp = {
+                        val resp = client.newCall(
+                            Request.Builder().url(model.url).build()
+                        ).execute()
+                        if (!resp.isSuccessful) {
+                            resp.close()
+                            throw IllegalStateException("Download failed: HTTP ${resp.code}")
+                        }
+                        resp.body?.byteStream() ?: throw IllegalStateException("Empty download body")
                     }
+
+                    val result = writeVerifiedFile(model, openHttp, publishProgress = true)
+                        .fold(
+                            onSuccess = { if (model.isArchive) extractArchive(model, it) else Result.success(it) },
+                            onFailure = { Result.failure(it) }
+                        )
 
                     result.fold(
                         onSuccess = { file ->
@@ -177,6 +212,39 @@ class OnDeviceModelManager @Inject constructor(
             }
         }
 
+    /**
+     * Installs a model that ships inside the APK assets. MediaPipe and Vosk
+     * need real file paths, so the bytes are copied into private storage and
+     * digest-verified on first use. Returns the installed file or null.
+     */
+    fun installBundled(
+        model: OnDeviceModelRegistry.OnDeviceModel,
+        open: (() -> java.io.InputStream)? = null
+    ): File? {
+        if (!model.bundled) return null
+        return try {
+            val streamFactory = open ?: {
+                model.assetPath?.let { context.assets.open(it) }
+                    ?: throw IllegalStateException("Bundled model ${model.id} has no asset path")
+            }
+            val result = writeVerifiedFile(model, streamFactory, publishProgress = false)
+                .fold(
+                    onSuccess = { if (model.isArchive) extractArchive(model, it) else Result.success(it) },
+                    onFailure = { Result.failure(it) }
+                )
+            if (result.isSuccess) {
+                _downloadStates.update { it + (model.id to ModelDownloadState.Done) }
+                result.getOrNull()
+            } else {
+                Log.e(TAG, "Bundled install failed for ${model.id}: ${result.exceptionOrNull()?.message}")
+                null
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Bundled install failed for ${model.id}", e)
+            null
+        }
+    }
+
     private fun publishProgress(id: String, read: Long, total: Long) {
         val progress = if (total > 0) read.toFloat() / total else 0f
         _downloadStates.update {
@@ -184,125 +252,107 @@ class OnDeviceModelManager @Inject constructor(
         }
     }
 
-    private fun downloadAndVerify(model: OnDeviceModelRegistry.OnDeviceModel): Result<File> {
+    /**
+     * Streams model bytes into a .part file, enforces the pinned size and
+     * SHA-256 digest, then atomically renames into place. Shared by network
+     * downloads and bundled asset installs.
+     */
+    private fun writeVerifiedFile(
+        model: OnDeviceModelRegistry.OnDeviceModel,
+        open: () -> java.io.InputStream,
+        publishProgress: Boolean
+    ): Result<File> {
         val target = File(modelsDir, model.fileName)
         val partial = File(modelsDir, model.fileName + ".part")
         val digest = MessageDigest.getInstance("SHA-256")
         var read = 0L
 
-        try {
-            val response = client.newCall(
-                Request.Builder().url(model.url).build()
-            ).execute()
-
-            response.use { resp ->
-                if (!resp.isSuccessful) {
-                    return Result.failure(IllegalStateException("Download failed: HTTP ${resp.code}"))
-                }
-                val body = resp.body ?: return Result.failure(IllegalStateException("Empty download body"))
-
-                partial.delete()
-
+        return try {
+            partial.delete()
+            open().use { input ->
                 partial.outputStream().use { out ->
-                    body.byteStream().use { input ->
-                        val buffer = ByteArray(READ_CHUNK)
-                        while (true) {
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            out.write(buffer, 0, n)
-                            digest.update(buffer, 0, n)
-                            read += n
-                            // A pinned-size model must never stream unbounded
-                            // data into app storage; abort the moment we know.
-                            if (read > model.sizeBytes) {
-                                partial.delete()
-                                return Result.failure(IllegalStateException(
-                                    "Download exceeds expected size for ${model.id}"
-                                ))
-                            }
-                            publishProgress(model.id, read, model.sizeBytes)
+                    val buffer = ByteArray(READ_CHUNK)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                        digest.update(buffer, 0, n)
+                        read += n
+                        // A pinned-size model must never stream unbounded
+                        // data into app storage; abort the moment we know.
+                        if (read > model.sizeBytes) {
+                            throw IllegalStateException("Stream exceeds expected size for ${model.id}")
                         }
+                        if (publishProgress) publishProgress(model.id, read, model.sizeBytes)
                     }
                 }
             }
 
             if (read != model.sizeBytes) {
-                partial.delete()
-                return Result.failure(IllegalStateException(
-                    "Size mismatch: expected ${model.sizeBytes} bytes, got $read"
-                ))
+                throw IllegalStateException("Size mismatch: expected ${model.sizeBytes} bytes, got $read")
             }
-
-            val actualHash = digestToString(digest)
-            if (!actualHash.equals(model.sha256, ignoreCase = true)) {
-                partial.delete()
-                return Result.failure(IllegalStateException("Integrity check failed for ${model.id}"))
+            if (!digestToString(digest).equals(model.sha256, ignoreCase = true)) {
+                throw IllegalStateException("Integrity check failed for ${model.id}")
             }
 
             if (target.exists()) target.delete()
             if (!partial.renameTo(target)) {
-                partial.delete()
-                return Result.failure(IllegalStateException("Could not finalize download"))
+                throw IllegalStateException("Could not finalize model ${model.id}")
             }
 
-            Log.i(TAG, "Installed on-device model ${model.id} (${read / 1024 / 1024}MB)")
-            return Result.success(target)
+            Log.i(TAG, "Installed on-device model ${model.id} ($read bytes)")
+            Result.success(target)
         } catch (e: Exception) {
             partial.delete()
-            return Result.failure(e)
+            Result.failure(e)
         }
     }
 
-    private fun downloadAndExtract(model: OnDeviceModelRegistry.OnDeviceModel): Result<File> {
-        val zip = File(modelsDir, model.fileName)
-        val zipResult = downloadAndVerify(model)
-        return zipResult.fold(
-            onSuccess = {
-                try {
-                    val extractedDir = File(sttDir, model.extractedDirName!!)
-                    if (extractedDir.exists()) extractedDir.deleteRecursively()
+    /** Extracts a verified archive into the STT dir and removes the zip. */
+    private fun extractArchive(model: OnDeviceModelRegistry.OnDeviceModel, zip: File): Result<File> {
+        return try {
+            val extractedDir = File(sttDir, model.extractedDirName!!)
+            if (extractedDir.exists()) extractedDir.deleteRecursively()
 
-                    val root = model.extractedDirName!!
-                    java.util.zip.ZipFile(zip).use { archive ->
-                        val entries = archive.entries()
-                        while (entries.hasMoreElements()) {
-                            val entry = entries.nextElement()
-                            // Archives from the publisher usually contain the
-                            // model root directory; strip it to avoid nesting
-                            // stt/<root>/<root>/... which would break Vosk.
-                            val entryName = entry.name.removePrefix("$root/")
-                            val out = File(extractedDir, entryName)
-                            // Zip-slip guard: every output must stay inside this
-                            // model's own directory, not merely inside stt/
-                            val modelRoot = extractedDir.canonicalPath + File.separator
-                            if (!out.canonicalPath.startsWith(modelRoot)) {
-                                throw SecurityException("Archive entry escapes model dir: ${entry.name}")
-                            }
-                            if (entry.isDirectory) {
-                                out.mkdirs()
-                            } else {
-                                out.parentFile?.mkdirs()
-                                archive.getInputStream(entry).use { input ->
-                                    FileOutputStream(out).use { output -> input.copyTo(output) }
-                                }
-                            }
+            val root = model.extractedDirName!!
+            java.util.zip.ZipFile(zip).use { archive ->
+                val entries = archive.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    // Archives from the publisher usually contain the
+                    // model root directory; strip it to avoid nesting
+                    // stt/<root>/<root>/... which would break Vosk.
+                    val entryName = entry.name.removePrefix("$root/")
+                    val out = File(extractedDir, entryName)
+                    // Zip-slip guard: every output must stay inside this
+                    // model's own directory, not merely inside stt/
+                    val modelRoot = extractedDir.canonicalPath + File.separator
+                    if (!out.canonicalPath.startsWith(modelRoot)) {
+                        throw SecurityException("Archive entry escapes model dir: ${entry.name}")
+                    }
+                    if (entry.isDirectory) {
+                        out.mkdirs()
+                    } else {
+                        out.parentFile?.mkdirs()
+                        archive.getInputStream(entry).use { input ->
+                            FileOutputStream(out).use { output -> input.copyTo(output) }
                         }
                     }
-                    zip.delete()
-
-                    if (!extractedDir.isDirectory || extractedDir.listFiles()?.isEmpty() != false) {
-                        extractedDir.deleteRecursively()
-                        return Result.failure(IllegalStateException("Archive extraction failed"))
-                    }
-                    Log.i(TAG, "Installed on-device STT model ${model.id}")
-                    Result.success(extractedDir)
-                } catch (e: Exception) {
-                    File(sttDir, model.extractedDirName!!).deleteRecursively()
-                    Result.failure(e)
                 }
-            },
-            onFailure = { zip.delete(); Result.failure(it) }
-        )
+            }
+            zip.delete()
+
+            if (!extractedDir.isDirectory || extractedDir.listFiles()?.isEmpty() != false) {
+                extractedDir.deleteRecursively()
+                return Result.failure(IllegalStateException("Archive extraction failed"))
+            }
+            Log.i(TAG, "Installed on-device STT model ${model.id}")
+            Result.success(extractedDir)
+        } catch (e: Exception) {
+            zip.delete()
+            File(sttDir, model.extractedDirName!!).deleteRecursively()
+            Result.failure(e)
+        }
     }
 
     /** Slow-path digest verification for already-installed files. */

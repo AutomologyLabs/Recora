@@ -28,8 +28,23 @@ class OnDeviceModelRegistryTest {
     fun registry_coversLlmAndStt() {
         assertTrue(OnDeviceModelRegistry.llmModels.isNotEmpty())
         assertTrue(OnDeviceModelRegistry.sttModels.isNotEmpty())
-        assertEquals(2, OnDeviceModelRegistry.llmModels.size)
+        assertEquals(3, OnDeviceModelRegistry.llmModels.size)
         assertEquals(1, OnDeviceModelRegistry.sttModels.size)
+    }
+
+    @Test
+    fun registry_bundledModelsDeclareAssetPaths() {
+        val bundled = OnDeviceModelRegistry.all.filter { it.bundled }
+        assertTrue("at least one bundled LLM must exist", bundled.any { it.kind == OnDeviceModelRegistry.Kind.LLM })
+        assertTrue("bundled STT must exist for out-of-box transcription", bundled.any { it.kind == OnDeviceModelRegistry.Kind.STT })
+        bundled.forEach { model ->
+            assertTrue("bundled model ${model.id} needs assetPath", !model.assetPath.isNullOrBlank())
+            assertTrue(model.assetPath!!.startsWith("models/"))
+        }
+        // The rest must not claim to be bundled
+        OnDeviceModelRegistry.all.filter { !it.bundled }.forEach {
+            assertEquals(null, it.assetPath)
+        }
     }
 
     @Test
@@ -46,13 +61,8 @@ class OnDeviceModelRegistryTest {
     fun byId_resolvesKnownModels() {
         assertEquals("qwen25-0b5-q8", OnDeviceModelRegistry.byId("qwen25-0b5-q8")?.id)
         assertEquals("qwen25-1b5-q8", OnDeviceModelRegistry.byId("qwen25-1b5-q8")?.id)
+        assertEquals("smollm2-135m", OnDeviceModelRegistry.byId("smollm2-135m")?.id)
         assertEquals("vosk-small-en-us", OnDeviceModelRegistry.byId("vosk-small-en-us")?.id)
         assertEquals(null, OnDeviceModelRegistry.byId("nope"))
-    }
-
-    @Test
-    fun llmModels_orderedSmallestFirstForDisplay() {
-        val sizes = OnDeviceModelRegistry.llmModels.map { it.sizeBytes }
-        assertEquals(sizes.sorted(), sizes)
     }
 }

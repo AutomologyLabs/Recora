@@ -335,8 +335,23 @@ class SettingsViewModel @Inject constructor(
         val description: String,
         val sizeMb: Long,
         val isDownloaded: Boolean,
+        val bundled: Boolean,
         val downloadState: com.recora.app.ai.ondevice.ModelDownloadState
     )
+
+    private fun snapshotModels(): List<OnDeviceModelUi> =
+        com.recora.app.ai.ondevice.OnDeviceModelRegistry.all.map { model ->
+            OnDeviceModelUi(
+                id = model.id,
+                displayName = model.displayName,
+                description = model.description,
+                sizeMb = model.sizeBytes / (1024 * 1024),
+                isDownloaded = onDeviceModelManager.isDownloaded(model),
+                bundled = model.bundled,
+                downloadState = onDeviceModelManager.downloadStates.value[model.id]
+                    ?: com.recora.app.ai.ondevice.ModelDownloadState.Idle
+            )
+        }
 
     private val _onDeviceModels = MutableStateFlow<List<OnDeviceModelUi>>(emptyList())
     val onDeviceModels: StateFlow<List<OnDeviceModelUi>> = _onDeviceModels.asStateFlow()
@@ -353,17 +368,15 @@ class SettingsViewModel @Inject constructor(
         }
         // Mirror on-device model manager state for the settings UI.
         viewModelScope.launch {
+            // Bundled models ship inside the APK; copy them into place so the
+            // cards reflect reality (and the provider finds them) immediately.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.recora.app.ai.ondevice.OnDeviceModelRegistry.all
+                    .filter { it.bundled }
+                    .forEach { onDeviceModelManager.installBundled(it) }
+            }
             onDeviceModelManager.downloadStates.collect { states ->
-                _onDeviceModels.value = com.recora.app.ai.ondevice.OnDeviceModelRegistry.all.map { model ->
-                    OnDeviceModelUi(
-                        id = model.id,
-                        displayName = model.displayName,
-                        description = model.description,
-                        sizeMb = model.sizeBytes / (1024 * 1024),
-                        isDownloaded = onDeviceModelManager.isDownloaded(model),
-                        downloadState = states[model.id] ?: com.recora.app.ai.ondevice.ModelDownloadState.Idle
-                    )
-                }
+                _onDeviceModels.value = snapshotModels()
                 _onDeviceStorageBytes.value = onDeviceModelManager.storageUsedBytes()
             }
         }
@@ -372,7 +385,13 @@ class SettingsViewModel @Inject constructor(
     fun downloadOnDeviceModel(modelId: String) {
         viewModelScope.launch {
             val model = com.recora.app.ai.ondevice.OnDeviceModelRegistry.byId(modelId) ?: return@launch
-            onDeviceModelManager.download(model)
+            if (model.bundled) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    onDeviceModelManager.installBundled(model)
+                }
+            } else {
+                onDeviceModelManager.download(model)
+            }
         }
     }
 
@@ -381,17 +400,7 @@ class SettingsViewModel @Inject constructor(
             val model = com.recora.app.ai.ondevice.OnDeviceModelRegistry.byId(modelId) ?: return@launch
             onDeviceModelManager.delete(model)
             // Re-publish state immediately so the UI reflects the removal.
-            _onDeviceModels.value = com.recora.app.ai.ondevice.OnDeviceModelRegistry.all.map { m ->
-                OnDeviceModelUi(
-                    id = m.id,
-                    displayName = m.displayName,
-                    description = m.description,
-                    sizeMb = m.sizeBytes / (1024 * 1024),
-                    isDownloaded = onDeviceModelManager.isDownloaded(m),
-                    downloadState = onDeviceModelManager.downloadStates.value[m.id]
-                        ?: com.recora.app.ai.ondevice.ModelDownloadState.Idle
-                )
-            }
+            _onDeviceModels.value = snapshotModels()
             _onDeviceStorageBytes.value = onDeviceModelManager.storageUsedBytes()
         }
     }

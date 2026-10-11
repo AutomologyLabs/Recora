@@ -1,4 +1,6 @@
 
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -14,6 +16,69 @@ val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localProperties.load(localPropertiesFile.inputStream())
+}
+
+// Bundled on-device AI models. The binaries are fetched at build time from
+// their upstream publishers into an assets source dir, so the APK ships them
+// (offline AI works with zero downloads) while git stays free of 140MB+ blobs
+// that would exceed GitHub's 100MB file limit anyway.
+val bundledModelsDir = layout.buildDirectory.dir("bundled-models").get().asFile
+val bundledModels: List<Triple<String, String, String>> = listOf(
+    // name toTriple: (relative asset path, source URL, sha256)
+    Triple(
+        "models/SmolLM2_135M_Instruct.litertlm",
+        "https://huggingface.co/litert-community/SmolLM2-135M-Instruct/resolve/main/SmolLM2_135M_Instruct.litertlm",
+        "ccdc5c85735743f081b7d44ca309cab569f76c0f2f0e8e163449a63721969c37"
+    ),
+    Triple(
+        "models/vosk-small-en-us-0.15.zip",
+        "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
+        "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
+    )
+)
+
+val downloadBundledModels by tasks.registering {
+    description = "Fetches the APK-bundled on-device AI models, verified by SHA-256."
+    outputs.files(bundledModels.map { File(bundledModelsDir, it.first) })
+
+    doLast {
+        fun sha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    digest.update(buffer, 0, n)
+                }
+            }
+            return digest.digest().joinToString("") { b -> "%02x".format(b) }
+        }
+
+        bundledModels.forEach { (assetPath, url, sha256) ->
+            val target = File(bundledModelsDir, assetPath)
+            if (target.exists() && target.length() > 0 && sha256(target) == sha256) {
+                return@forEach
+            }
+            if (target.exists()) target.delete()
+            target.parentFile.mkdirs()
+            val partial = File(target.parentFile, target.name + ".part")
+            logger.lifecycle("Bundled model: downloading ${File(assetPath).name}")
+            URI(url).toURL().openStream().use { input ->
+                partial.outputStream().use { output -> input.copyTo(output) }
+            }
+            val actual = sha256(partial)
+            if (actual != sha256) {
+                partial.delete()
+                throw GradleException("Bundled model integrity check failed for $assetPath (got $actual)")
+            }
+            if (target.exists()) target.delete()
+            if (!partial.renameTo(target)) {
+                partial.delete()
+                throw GradleException("Could not finalize bundled model $assetPath")
+            }
+        }
+    }
 }
 
 android {
@@ -86,10 +151,14 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
     sourceSets {
+        getByName("main").assets.srcDir(bundledModelsDir)
         getByName("test").resources.srcDir("$projectDir/schemas")
         getByName("test").resources.srcDir(rootProject.file("docs/benchmark"))
     }
 }
+
+// Asset merging must have the bundled models on disk before it runs.
+tasks.named("preBuild") { dependsOn(downloadBundledModels) }
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
