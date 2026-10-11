@@ -67,7 +67,8 @@ class ChatToolsExecutor : ToolExecutor {
     }
     
     override suspend fun executeTool(toolName: String, arguments: Map<String, Any?>): String {
-        Log.d(TAG, "Executing tool: $toolName with arguments: $arguments")
+        // Never log tool arguments: they carry user memory-derived content.
+        Log.d(TAG, "Executing tool: $toolName")
         
         return try {
             when (toolName) {

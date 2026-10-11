@@ -119,8 +119,12 @@ class MemoryProcessingWorker @AssistedInject constructor(
                     }
             }
 
+            // Re-read after the OCR writeback: every later writeback must
+            // carry the OCR columns, or Room's full-row update erases them.
+            val latestMemory = memoryDao.getMemoryById(memory.id).first() ?: freshMemory
+
             // Local embeddings make semantic retrieval work offline at query time
-            generateEmbeddingIfNeeded(freshMemory)
+            generateEmbeddingIfNeeded(latestMemory)
 
             // For CHAT memories the conversation lives in chatExport; route it into userText
             // so the AI actually sees text content to summarize/tag.
@@ -135,11 +139,11 @@ class MemoryProcessingWorker @AssistedInject constructor(
             val provider = providerFactory.getProvider()
             val isOnDeviceProvider = provider is LocalAIProvider
             val globalConsent = settingsRepository.cloudEnrichmentEnabledFlow.first()
-            val cloudConsent = freshMemory.allowCloudProcessing ?: globalConsent
+            val cloudConsent = latestMemory.allowCloudProcessing ?: globalConsent
             if (!cloudConsent && !isOnDeviceProvider) {
-                memoryDao.updateMemory(freshMemory.copy(status = "COMPLETED"))
+                memoryDao.updateMemory(latestMemory.copy(status = "COMPLETED"))
                 Log.d(TAG, "Cloud enrichment disabled; memory ${memory.id} completed with local data")
-                notifyCaptureReadyIfCaptured(freshMemory)
+                notifyCaptureReadyIfCaptured(latestMemory)
                 continue
             }
 

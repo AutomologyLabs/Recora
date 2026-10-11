@@ -42,18 +42,29 @@ class OnDeviceSpeechTranscriber @Inject constructor(
     private var modelPath: String? = null
     private val mutex = Mutex()
 
+    /** Set when close() races an active transcription; the model is freed
+     *  the moment the running transcribe() releases the mutex. */
+    private val closeRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+
     /** PCM chunk size fed to the recognizer per accept call. */
     private val feedChunkSamples = 8_192
 
     fun close() {
-        mutex.tryLock()
-        try {
-            model?.close()
-        } catch (e: Exception) {
-            Log.w(TAG, "Error closing Vosk model", e)
+        if (mutex.tryLock()) {
+            try {
+                model?.close()
+            } catch (e: Exception) {
+                Log.w(TAG, "Error closing Vosk model", e)
+            }
+            model = null
+            modelPath = null
+            closeRequested.set(false)
+            mutex.unlock()
+        } else {
+            // A transcription is running under the lock; defer the free so we
+            // never yank the native Model out from under a live Recognizer.
+            closeRequested.set(true)
         }
-        model = null
-        modelPath = null
     }
 
     fun isAvailable(): Boolean {
@@ -66,7 +77,7 @@ class OnDeviceSpeechTranscriber @Inject constructor(
      * cloud providers' transcript format.
      */
     suspend fun transcribe(audioFile: File): Result<String> = withContext(Dispatchers.IO) {
-        mutex.withLock {
+        val result = mutex.withLock {
             try {
                 val sttPath = modelManager.resolveSttPath()
                     ?: return@withContext Result.failure(IllegalStateException("No on-device speech model installed"))
@@ -113,6 +124,25 @@ class OnDeviceSpeechTranscriber @Inject constructor(
             } catch (e: Exception) {
                 Log.e(TAG, "On-device transcription failed", e)
                 Result.failure(e)
+            }
+        }
+        maybeHandleDeferredClose()
+        result
+    }
+
+    /** Frees the model if close() was requested while this transcribe held the mutex. */
+    private fun maybeHandleDeferredClose() {
+        if (closeRequested.compareAndSet(true, false)) {
+            if (mutex.tryLock()) {
+                try {
+                    model?.close()
+                } catch (_: Exception) {
+                }
+                model = null
+                modelPath = null
+                mutex.unlock()
+            } else {
+                closeRequested.set(true)
             }
         }
     }
