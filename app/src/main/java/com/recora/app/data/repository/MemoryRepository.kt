@@ -881,12 +881,15 @@ class MemoryRepository @Inject constructor(
             )
             .setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
-        // One pending worker is enough: it drains every PENDING memory. Unique
-        // KEEP stops repeated saves from launching a worker each, which caused
-        // a foreground-service churn and battery spike during bursts.
+        // One pending worker is enough: it drains every PENDING memory.
+        // REPLACE instead of KEEP: repeated saves still collapse into one
+        // worker, but a new save must never inherit the exponential backoff
+        // of a previous run that died to a background process kill, which
+        // otherwise leaves fresh memories sitting unprocessed for up to an
+        // hour after a few kills.
         workManager.enqueueUniqueWork(
             PROCESSING_WORK_NAME,
-            androidx.work.ExistingWorkPolicy.KEEP,
+            androidx.work.ExistingWorkPolicy.REPLACE,
             workRequest
         )
         Log.d(TAG, "Enqueued MemoryProcessingWorker for background execution")

@@ -34,45 +34,28 @@ object OnDeviceModelRegistry {
     )
 
     /**
-     * Zero-download tier bundled in the APK. SmolLM2 135M instruct gives every
-     * install working offline AI out of the box: smaller and less capable than
-     * the Qwen downloads, but the deterministic fallback path keeps its output
-     * structurally valid.
-     */
-    val SMOLLM2_135M = OnDeviceModel(
-        id = "smollm2-135m",
-        kind = Kind.LLM,
-        displayName = "SmolLM2 135M (built in)",
-        description = "Built into the app, works immediately with no download. Download Qwen for noticeably better quality.",
-        license = "Apache-2.0",
-        url = "https://huggingface.co/litert-community/SmolLM2-135M-Instruct/resolve/main/SmolLM2_135M_Instruct.litertlm",
-        fileName = "smollm2-135m.litertlm",
-        sizeBytes = 142_819_328L,
-        sha256 = "ccdc5c85735743f081b7d44ca309cab569f76c0f2f0e8e163449a63721969c37",
-        bundled = true,
-        assetPath = "models/SmolLM2_135M_Instruct.litertlm"
-    )
-
-    /**
-     * Default local LLM. Qwen 2.5 0.5B instruct, q8-quantised for MediaPipe
-     * LlmInference. ~520 MB download, runs comfortably on mid-range phones
-     * and handles title/summary/tag JSON reliably.
+     * Default local LLM, bundled in the APK. Qwen 2.5 0.5B instruct, q8
+     * quantised for MediaPipe LlmInference. A fresh install works offline
+     * immediately: the bytes ship inside the app and install on first use.
      */
     val QWEN2_5_0_5B = OnDeviceModel(
         id = "qwen25-0b5-q8",
         kind = Kind.LLM,
         displayName = "Qwen 2.5 0.5B",
-        description = "Recommended. Best speed/quality balance for a phone.",
+        description = "Built into the app, works immediately with no download. Download Qwen 2.5 1.5B for the best quality.",
         license = "Apache-2.0",
         url = "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
         fileName = "qwen25-0.5b-instruct-q8.task",
         sizeBytes = 546_660_344L,
-        sha256 = "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2"
+        sha256 = "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2",
+        bundled = true,
+        assetPath = "models/qwen25-0.5b-instruct-q8.task"
     )
 
     /**
      * Higher-quality tier for phones with RAM to spare (~1.6 GB resident).
-     * Same pipeline, noticeably smarter enrichment and chat.
+     * Same pipeline, noticeably smarter enrichment and chat. Optional
+     * download; the bundled 0.5B already covers the base experience.
      */
     val QWEN2_5_1_5B = OnDeviceModel(
         id = "qwen25-1b5-q8",
@@ -107,7 +90,7 @@ object OnDeviceModelRegistry {
         assetPath = "models/vosk-small-en-us-0.15.zip"
     )
 
-    val all: List<OnDeviceModel> = listOf(QWEN2_5_0_5B, QWEN2_5_1_5B, SMOLLM2_135M, VOSK_SMALL_EN)
+    val all: List<OnDeviceModel> = listOf(QWEN2_5_0_5B, QWEN2_5_1_5B, VOSK_SMALL_EN)
 
     val llmModels: List<OnDeviceModel> = all.filter { it.kind == Kind.LLM }
 

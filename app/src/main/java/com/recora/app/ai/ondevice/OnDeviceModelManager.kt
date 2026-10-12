@@ -239,8 +239,11 @@ class OnDeviceModelManager @Inject constructor(
                 Log.e(TAG, "Bundled install failed for ${model.id}: ${result.exceptionOrNull()?.message}")
                 null
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Bundled install failed for ${model.id}", e)
+        } catch (t: Throwable) {
+            // The bundled copy can fail hard on constrained environments
+            // (Robolectric loads the whole asset into memory); resolution
+            // then simply falls through to the legacy path instead of dying.
+            Log.e(TAG, "Bundled install failed for ${model.id}: ${t.javaClass.simpleName}")
             null
         }
     }
@@ -323,6 +326,11 @@ class OnDeviceModelManager @Inject constructor(
                     // model root directory; strip it to avoid nesting
                     // stt/<root>/<root>/... which would break Vosk.
                     val entryName = entry.name.removePrefix("$root/")
+                    if (entryName.isBlank()) {
+                        // The archive's own root directory entry: the model
+                        // dir itself, which already exists. Nothing to do.
+                        continue
+                    }
                     val out = File(extractedDir, entryName)
                     // Zip-slip guard: every output must stay inside this
                     // model's own directory, not merely inside stt/

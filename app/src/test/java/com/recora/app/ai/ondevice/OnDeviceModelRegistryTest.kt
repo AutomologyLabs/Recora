@@ -28,8 +28,18 @@ class OnDeviceModelRegistryTest {
     fun registry_coversLlmAndStt() {
         assertTrue(OnDeviceModelRegistry.llmModels.isNotEmpty())
         assertTrue(OnDeviceModelRegistry.sttModels.isNotEmpty())
-        assertEquals(3, OnDeviceModelRegistry.llmModels.size)
+        assertEquals(2, OnDeviceModelRegistry.llmModels.size)
         assertEquals(1, OnDeviceModelRegistry.sttModels.size)
+    }
+
+    @Test
+    fun bundledLlmIsTheSameArtifactAsTheVerifiedDownloadTier() {
+        val bundled = OnDeviceModelRegistry.QWEN2_5_0_5B
+        assertTrue("the default LLM must ship inside the APK", bundled.bundled)
+        assertEquals(546_660_344L, bundled.sizeBytes)
+        // Pinned against a full verified download; MediaPipe requires the
+        // SentencePiece tokenizer that older .litertlm builds lack.
+        assertEquals("e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2", bundled.sha256)
     }
 
     @Test
@@ -61,7 +71,6 @@ class OnDeviceModelRegistryTest {
     fun byId_resolvesKnownModels() {
         assertEquals("qwen25-0b5-q8", OnDeviceModelRegistry.byId("qwen25-0b5-q8")?.id)
         assertEquals("qwen25-1b5-q8", OnDeviceModelRegistry.byId("qwen25-1b5-q8")?.id)
-        assertEquals("smollm2-135m", OnDeviceModelRegistry.byId("smollm2-135m")?.id)
         assertEquals("vosk-small-en-us", OnDeviceModelRegistry.byId("vosk-small-en-us")?.id)
         assertEquals(null, OnDeviceModelRegistry.byId("nope"))
     }

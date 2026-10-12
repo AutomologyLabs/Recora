@@ -27,9 +27,9 @@ val bundledModelsDir = layout.buildDirectory.dir("bundled-models").get().asFile
 val bundledModels: List<Triple<String, String, String>> = listOf(
     // name toTriple: (relative asset path, source URL, sha256)
     Triple(
-        "models/SmolLM2_135M_Instruct.litertlm",
-        "https://huggingface.co/litert-community/SmolLM2-135M-Instruct/resolve/main/SmolLM2_135M_Instruct.litertlm",
-        "ccdc5c85735743f081b7d44ca309cab569f76c0f2f0e8e163449a63721969c37"
+        "models/qwen25-0.5b-instruct-q8.task",
+        "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
+        "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2"
     ),
     Triple(
         "models/vosk-small-en-us-0.15.zip",
@@ -153,6 +153,15 @@ android {
             )
             signingConfig = signingConfigs.getByName("release")
         }
+        // Hardware QA: release-signed so it installs over the release build
+        // without wiping data, debuggable and unminified so logcat works.
+        create("qa") {
+            initWith(getByName("release"))
+            isDebuggable = true
+            isMinifyEnabled = false
+            isShrinkResources = false
+            matchingFallbacks += listOf("release")
+        }
         debug {
         }
     }
@@ -174,6 +183,8 @@ android {
     }
     sourceSets {
         getByName("main").assets.srcDir(bundledModelsDir)
+        // qa inherits release-only resources like the network security config
+        getByName("qa").res.srcDir("src/release/res")
         getByName("test").resources.srcDir("$projectDir/schemas")
         getByName("test").resources.srcDir(rootProject.file("docs/benchmark"))
     }
