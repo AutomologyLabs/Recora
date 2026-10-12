@@ -34,3 +34,4 @@ credentials.json
 *.hprof
 *.log
 .DS_Store
+strix_runs/

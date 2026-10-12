@@ -3,6 +3,7 @@ package com.recora.app.domain
 import android.app.Application
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.utils.PinHasher
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,5 +77,27 @@ class HiddenGateControllerTest {
         assertFalse(gate.hasPin.value)
         assertFalse(gate.unlocked.value)
         assertFalse(gate.verify("135790"))
+    }
+
+    @Test
+    fun legacyPinHashMigratesToPbkdf2AfterSuccessfulVerify() = runBlocking {
+        val (repository, gate) = fresh()
+        val salt = com.recora.app.utils.PinHasher.newSalt()
+        // The pre-0.7.2 storage format: a single SHA-256 round.
+        val legacy = java.security.MessageDigest.getInstance("SHA-256")
+            .digest((salt + "135790").toByteArray(Charsets.UTF_8))
+            .joinToString("") { b -> "%02x".format(b) }
+        repository.saveHiddenPin(salt, legacy)
+
+        gate.refresh()
+        assertTrue(com.recora.app.utils.PinHasher.needsUpgrade(legacy))
+        assertTrue("legacy PIN must verify", gate.verify("135790"))
+        assertTrue(gate.unlocked.value)
+
+        // The next refresh persists the PBKDF2 re-hash of the verified PIN.
+        gate.refresh()
+        val stored = repository.hiddenPinHashFlow.first()
+        assertTrue(stored!!.startsWith(com.recora.app.utils.PinHasher.PBKDF2_PREFIX))
+        assertTrue("migrated PIN must still verify", gate.verify("135790"))
     }
 }

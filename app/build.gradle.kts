@@ -1,4 +1,5 @@
 
+import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
 import java.util.Properties
@@ -42,6 +43,11 @@ val downloadBundledModels by tasks.registering {
     outputs.files(bundledModels.map { File(bundledModelsDir, it.first) })
 
     doLast {
+        // Never let a stale .part from an interrupted build become an asset.
+        bundledModelsDir.walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".part") }
+            .forEach { it.delete() }
+
         fun sha256(file: File): String {
             val digest = MessageDigest.getInstance("SHA-256")
             file.inputStream().use { input ->
@@ -64,8 +70,24 @@ val downloadBundledModels by tasks.registering {
             target.parentFile.mkdirs()
             val partial = File(target.parentFile, target.name + ".part")
             logger.lifecycle("Bundled model: downloading ${File(assetPath).name}")
-            URI(url).toURL().openStream().use { input ->
-                partial.outputStream().use { output -> input.copyTo(output) }
+            try {
+                val connection = URI(url).toURL().openConnection() as HttpURLConnection
+                connection.instanceFollowRedirects = true
+                if (connection.responseCode !in 200..299) {
+                    throw GradleException(
+                        "Bundled model fetch failed for $assetPath (HTTP ${connection.responseCode})"
+                    )
+                }
+                // Redirects must never downgrade the transport.
+                if (!connection.url.protocol.equals("https", ignoreCase = true)) {
+                    throw GradleException("Bundled model fetch must use HTTPS: $url")
+                }
+                connection.inputStream.use { input ->
+                    partial.outputStream().use { output -> input.copyTo(output) }
+                }
+            } catch (e: Exception) {
+                partial.delete()
+                throw e
             }
             val actual = sha256(partial)
             if (actual != sha256) {
