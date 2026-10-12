@@ -35,12 +35,22 @@ class HiddenGateController @Inject constructor(
     private var salt: String? = null
     private var hash: String? = null
 
+    /** A PBKDF2 re-hash waiting to replace a verified legacy-format hash. */
+    private var pendingHashUpgrade: String? = null
+
     /**
      * Re-reads the PIN state from storage. Called whenever a gate is about to
      * show so a freshly created or cleared PIN is reflected without waiting
-     * for a new ViewModel instance.
+     * for a new ViewModel instance. Also applies a pending legacy-hash
+     * upgrade from a successful verify.
      */
     suspend fun refresh() {
+        pendingHashUpgrade?.let { upgraded ->
+            val activeSalt = settingsRepository.hiddenPinSaltFlow.first() ?: return@let
+            settingsRepository.saveHiddenPin(activeSalt, upgraded)
+            hash = upgraded
+            pendingHashUpgrade = null
+        }
         salt = settingsRepository.hiddenPinSaltFlow.first()
         hash = settingsRepository.hiddenPinHashFlow.first()
         _hasPin.value = !hash.isNullOrBlank()
@@ -51,8 +61,15 @@ class HiddenGateController @Inject constructor(
     fun verify(pin: String): Boolean {
         val activeSalt = salt ?: return false
         val activeHash = hash ?: return false
-        val ok = PinHasher.hash(pin, activeSalt) == activeHash
-        if (ok) _unlocked.value = true
+        val ok = PinHasher.verify(activeHash, pin, activeSalt)
+        if (ok) {
+            _unlocked.value = true
+            // Migrate a legacy single-round hash to PBKDF2 after a successful
+            // verify; the new hash is persisted on the next refresh.
+            if (PinHasher.needsUpgrade(activeHash)) {
+                pendingHashUpgrade = PinHasher.hash(pin, activeSalt)
+            }
+        }
         return ok
     }
 
