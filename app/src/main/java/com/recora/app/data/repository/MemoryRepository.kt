@@ -272,7 +272,8 @@ class MemoryRepository @Inject constructor(
         bookmarkUrl: String? = null,
         bookmarkTitle: String? = null,
         bookmarkDescription: String? = null,
-        bookmarkImageUrl: String? = null
+        bookmarkImageUrl: String? = null,
+        resolvedProvider: com.recora.app.data.remote.ai.AIProvider? = null
     ): Result<com.recora.app.data.remote.dto.AiAnalysisDto> {
         Log.d(TAG, "processMemoryWithAI started for memoryId: $memoryId with ${imageUris.size} images")
         if (!geminiService.isEnabled()) {
@@ -290,14 +291,15 @@ class MemoryRepository @Inject constructor(
         val existingCollections = collectionDao.getAllCollections().first().map { "${it.name}: ${it.description}" }
 
         val analysisResult = geminiService.processMemory(
-            imageUris, 
-            audioUri, 
+            imageUris,
+            audioUri,
             userText,
             bookmarkUrl,
             bookmarkTitle,
             bookmarkDescription,
             bookmarkImageUrl,
-            existingCollections
+            existingCollections,
+            resolvedProvider
         )
 
         analysisResult.onFailure {
@@ -879,12 +881,15 @@ class MemoryRepository @Inject constructor(
             )
             .setExpedited(androidx.work.OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
-        // One pending worker is enough: it drains every PENDING memory. Unique
-        // KEEP stops repeated saves from launching a worker each, which caused
-        // a foreground-service churn and battery spike during bursts.
+        // One pending worker is enough: it drains every PENDING memory.
+        // REPLACE instead of KEEP: repeated saves still collapse into one
+        // worker, but a new save must never inherit the exponential backoff
+        // of a previous run that died to a background process kill, which
+        // otherwise leaves fresh memories sitting unprocessed for up to an
+        // hour after a few kills.
         workManager.enqueueUniqueWork(
             PROCESSING_WORK_NAME,
-            androidx.work.ExistingWorkPolicy.KEEP,
+            androidx.work.ExistingWorkPolicy.REPLACE,
             workRequest
         )
         Log.d(TAG, "Enqueued MemoryProcessingWorker for background execution")

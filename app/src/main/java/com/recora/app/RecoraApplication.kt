@@ -20,6 +20,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import com.recora.app.domain.HiddenGateController
 import dagger.hilt.android.HiltAndroidApp
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -39,6 +43,9 @@ class RecoraApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var memoryRepository: MemoryRepository
 
+    @Inject
+    lateinit var hiddenGate: HiddenGateController
+
     private val applicationScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
 
@@ -48,6 +55,15 @@ class RecoraApplication : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Leaving the app locks the hidden-view gate everywhere, so a deep
+        // link from another app can never ride on an old unlock.
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                hiddenGate.lock()
+            }
+        })
+
         purgeExpiredTrash()
         trashMemoriesWithDeletedSources()
         recoverInterruptedProcessing()

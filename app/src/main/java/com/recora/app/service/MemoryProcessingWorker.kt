@@ -9,6 +9,8 @@ import com.recora.app.data.local.dao.MemoryDao
 import com.recora.app.data.repository.MemoryRepository
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.ai.MediaPipeTextEmbedder
+import com.recora.app.data.remote.ai.AIProviderFactory
+import com.recora.app.data.remote.ai.LocalAIProvider
 import com.recora.app.processing.OcrTextExtractor
 import com.google.gson.Gson
 import dagger.assisted.Assisted
@@ -35,6 +37,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
     private val ocrTextExtractor: OcrTextExtractor,
     private val textEmbedder: MediaPipeTextEmbedder,
     private val settingsRepository: SettingsRepository,
+    private val providerFactory: AIProviderFactory,
     private val gson: Gson,
     private val actionNotificationHandler: ActionNotificationHandler
 ) : CoroutineWorker(appContext, workerParams) {
@@ -116,8 +119,12 @@ class MemoryProcessingWorker @AssistedInject constructor(
                     }
             }
 
+            // Re-read after the OCR writeback: every later writeback must
+            // carry the OCR columns, or Room's full-row update erases them.
+            val latestMemory = memoryDao.getMemoryById(memory.id).first() ?: freshMemory
+
             // Local embeddings make semantic retrieval work offline at query time
-            generateEmbeddingIfNeeded(freshMemory)
+            generateEmbeddingIfNeeded(latestMemory)
 
             // For CHAT memories the conversation lives in chatExport; route it into userText
             // so the AI actually sees text content to summarize/tag.
@@ -125,12 +132,18 @@ class MemoryProcessingWorker @AssistedInject constructor(
 
             // Cloud enrichment is explicit opt-in. A per-item override (null =
             // follow global) wins over the global consent setting.
+            // The on-device provider is exempt: it never sends data off the
+            // phone, so consent to cloud processing does not apply to it.
+            // The provider is resolved once so a mid-run settings flip can
+            // never route a no-consent memory to a cloud provider.
+            val provider = providerFactory.getProvider()
+            val isOnDeviceProvider = provider is LocalAIProvider
             val globalConsent = settingsRepository.cloudEnrichmentEnabledFlow.first()
-            val cloudConsent = freshMemory.allowCloudProcessing ?: globalConsent
-            if (!cloudConsent) {
-                memoryDao.updateMemory(freshMemory.copy(status = "COMPLETED"))
+            val cloudConsent = latestMemory.allowCloudProcessing ?: globalConsent
+            if (!cloudConsent && !isOnDeviceProvider) {
+                memoryDao.updateMemory(latestMemory.copy(status = "COMPLETED"))
                 Log.d(TAG, "Cloud enrichment disabled; memory ${memory.id} completed with local data")
-                notifyCaptureReadyIfCaptured(freshMemory)
+                notifyCaptureReadyIfCaptured(latestMemory)
                 continue
             }
 
@@ -142,7 +155,8 @@ class MemoryProcessingWorker @AssistedInject constructor(
                 bookmarkUrl = memory.bookmarkUrl,
                 bookmarkTitle = memory.bookmarkTitle,
                 bookmarkDescription = memory.bookmarkDescription,
-                bookmarkImageUrl = memory.bookmarkImageUrl
+                bookmarkImageUrl = memory.bookmarkImageUrl,
+                resolvedProvider = provider
             )
 
             if (result.isSuccess) {
@@ -158,15 +172,19 @@ class MemoryProcessingWorker @AssistedInject constructor(
             } else {
                 val e = result.exceptionOrNull()
                 Log.e(TAG, "Failed to process memory ${memory.id}", e)
-                
+
+                // The in-memory `memory` row predates this run's OCR and
+                // embedding writes; re-read the latest row so a failure
+                // writeback cannot revert them (Room updates replace the
+                // whole row).
+                val latest = memoryDao.getMemoryById(memory.id).first() ?: memory
                 if (isNetworkError(e)) {
                     Log.w(TAG, "Network error encountered. Retrying work.")
                     // Revert status to PENDING so it's picked up on retry
-                    memoryDao.updateMemory(memory.copy(status = "PENDING"))
+                    memoryDao.updateMemory(latest.copy(status = "PENDING"))
                     return Result.retry()
                 } else {
-                    val failedMemory = memory.copy(status = "FAILED")
-                    memoryDao.updateMemory(failedMemory)
+                    memoryDao.updateMemory(latest.copy(status = "FAILED"))
                 }
             }
         }

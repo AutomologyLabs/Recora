@@ -57,3 +57,8 @@
 # java.beans is a JVM-only package Jackson optionally references; it does not
 # exist on Android and is never loaded at runtime there.
 -dontwarn java.beans.**
+
+# Vosk speech recognition reaches its native core through JNA reflection
+-keep class org.vosk.** { *; }
+-keep class com.sun.jna.** { *; }
+-dontwarn com.sun.jna.**
