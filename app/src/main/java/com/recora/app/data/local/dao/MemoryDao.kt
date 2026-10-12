@@ -60,7 +60,7 @@ interface MemoryDao {
     @Query("SELECT * FROM memories WHERE id = :id")
     fun getMemoryById(id: Int): Flow<MemoryEntity?>
 
-    @Query("SELECT * FROM memories WHERE id IN (:ids)")
+    @Query("SELECT * FROM memories WHERE id IN (:ids) AND isHidden = 0 AND trashedAt IS NULL")
     fun getMemoriesByIds(ids: List<Int>): Flow<List<MemoryEntity>>
 
     @Query("SELECT * FROM memories WHERE originalMediaUri = :uri")

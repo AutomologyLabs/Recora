@@ -1,139 +1,202 @@
 package com.recora.app.data.remote.ai
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.util.Log
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.gson.Gson
+import com.google.mediapipe.tasks.genai.llminference.LlmInference
+import com.google.mediapipe.tasks.genai.llminference.ProgressListener
+import com.recora.app.ai.ondevice.OnDeviceFallback
+import com.recora.app.ai.ondevice.OnDeviceImageAnalyzer
+import com.recora.app.ai.ondevice.OnDeviceJsonParser
+import com.recora.app.ai.ondevice.OnDeviceModelManager
+import com.recora.app.ai.ondevice.OnDevicePrompts
+import com.recora.app.ai.ondevice.OnDeviceSpeechTranscriber
 import com.recora.app.data.remote.ChatStreamEvent
 import com.recora.app.data.remote.dto.AiAnalysisDto
 import com.recora.app.data.repository.SettingsRepository
-import com.google.gson.Gson
-import com.google.mediapipe.tasks.genai.llminference.LlmInference
+import com.recora.app.processing.OcrTextExtractor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val TAG = "LocalAIProvider"
+private const val TAG = "OnDeviceAIProvider"
 
+/**
+ * Fully offline AI provider. Everything runs on the phone:
+ *  - Qwen 2.5 (curated .task, downloaded on demand) for text generation
+ *  - Vosk for audio transcription
+ *  - ML Kit image labelling + OCR for vision
+ * No network request is made; no byte of user data leaves the device.
+ */
 @Singleton
 class LocalAIProvider @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
-    private val gson: Gson
+    private val gson: Gson,
+    private val modelManager: OnDeviceModelManager,
+    private val transcriber: OnDeviceSpeechTranscriber,
+    private val imageAnalyzer: OnDeviceImageAnalyzer,
+    private val ocrTextExtractor: OcrTextExtractor
 ) : AIProvider {
 
-    override val providerName: String = "Local (Gemma)"
+    companion object {
+        /** Upper bound of images fed to on-device vision per memory. */
+        private const val MAX_IMAGES_PER_MEMORY = 3
+        private const val MAX_CONTEXT_CHARS = 6000
+        private const val CONTEXT_BATCH_CHARS = 2500
+
+        // Must mirror the parser caps: merged fields re-entering the DTO
+        // from deterministic signals keep the same limits as model output.
+        private const val MAX_TRANSCRIPTION_CHARS = 8000
+        private const val MAX_IMAGE_ANALYSIS_CHARS = 2000
+    }
+
+    override val providerName: String = "On-Device AI"
 
     private var llmInference: LlmInference? = null
     private var currentModelPath: String? = null
+    private val loadMutex = Mutex()
 
-    // Initialize with a path, not just a key
+    /** MediaPipe inference is single-session; serialize every generation. */
+    private val inferenceMutex = Mutex()
+
     override fun initialize(apiKey: String) {
-        // For Local provider, 'apiKey' might be the model path or ignored if we fetch from settings
-        // We'll rely on settings to get the path
-        Log.d(TAG, "Initialize called. Waiting for model path from settings...")
+        // Model resolution happens lazily on first use via the model manager.
+        Log.i(TAG, "On-device provider ready; models resolve lazily")
     }
 
-    // Helper to ensure model is loaded
-    private suspend fun ensureModelLoaded(): Boolean {
-        val modelPath = settingsRepository.localModelPathFlow.first()
-        if (modelPath.isNullOrBlank()) {
-            Log.e(TAG, "No local model path set")
-            return false
-        }
+    /**
+     * Resolves the active LLM: curated downloaded model first, then the
+     * legacy user-imported path. Returns null when neither exists.
+     */
+    private suspend fun resolveModelPath(): String? {
+        val legacy = settingsRepository.localModelPathFlow.first()
+        return modelManager.resolveLlmPath(legacy)
+    }
 
-        // Check if model path changed
-        if (llmInference != null && currentModelPath != modelPath) {
-             try {
-                 llmInference?.close()
-             } catch (e: Exception) {
-                 Log.e(TAG, "Error closing previous model", e)
-             }
-             llmInference = null
+    private suspend fun ensureModelLoaded(): LlmInference? = loadMutex.withLock {
+        val modelPath = resolveModelPath()
+
+        if (modelPath.isNullOrBlank()) {
+            Log.w(TAG, "No on-device LLM installed; deterministic-only enrichment in effect")
+            return null
         }
 
         if (llmInference != null && currentModelPath == modelPath) {
-            return true
+            return llmInference
         }
 
-        return try {
-            val file = File(modelPath)
-            if (!file.exists()) {
-                Log.e(TAG, "Model file not found at $modelPath")
-                return false
-            }
-            
-            // Validate file extension
-            val validExtensions = listOf("task", "tflite", "literlm")
-            val extension = file.extension.lowercase()
-            if (extension !in validExtensions) {
-                Log.w(TAG, "Model file has extension '.$extension'. Expected: .task, .tflite, or .literlm. " +
-                        "This may cause loading errors. File size: ${file.length() / 1024 / 1024}MB")
-            } else {
-                Log.i(TAG, "Model file: $modelPath (${file.length() / 1024 / 1024}MB, .$extension format)")
-            }
-
-            Log.i(TAG, "Loading local model from $modelPath...")
-            val options = LlmInference.LlmInferenceOptions.builder()
-                .setModelPath(modelPath)
-                .setMaxTokens(8192) // Increased from 1024 to support larger context + output
-                .build()
-
-            llmInference = LlmInference.createFromOptions(context, options)
-            currentModelPath = modelPath
-            Log.i(TAG, "Local model loaded successfully")
-            true
+        try {
+            llmInference?.close()
         } catch (e: Exception) {
-            val errorCategory = when {
-                e.message?.contains("Flatbuffer") == true -> 
-                    "invalid_model_format"
-                e.message?.contains("RET_CHECK") == true ->
-                    "model_runtime_error"
-                else -> "model_load_failed"
-            }
-            Log.e(TAG, "Local model load failed ($errorCategory, ${e.javaClass.simpleName})")
-            false
+            Log.w(TAG, "Error closing previous model", e)
+        }
+        llmInference = null
+
+        val options = LlmInference.LlmInferenceOptions.builder()
+            .setModelPath(modelPath)
+            .setMaxTokens(2048)
+            .build()
+        return try {
+            val inference = LlmInference.createFromOptions(context, options)
+            currentModelPath = modelPath
+            Log.i(TAG, "On-device LLM loaded (${File(modelPath).length() / 1024 / 1024}MB)")
+            inference
+        } catch (e: Exception) {
+            currentModelPath = null
+            Log.e(TAG, "On-device LLM load failed (${e.javaClass.simpleName}): ${e.message}")
+            null
         }
     }
 
-    override fun isEnabled(): Boolean {
-        // Technically enabled if we can load the model
-        return true 
-    }
+    override fun isEnabled(): Boolean = true
 
     override fun disable() {
         try {
             llmInference?.close()
         } catch (e: Exception) {
-            Log.e(TAG, "Error closing model", e)
+            Log.w(TAG, "Error closing model", e)
         }
         llmInference = null
         currentModelPath = null
+        transcriber.close()
+        imageAnalyzer.close()
+        Log.i(TAG, "On-device provider unloaded; memory returned to the phone")
     }
 
     override suspend fun validateApiKey(apiKey: String): Result<Boolean> {
-        // For local, we validate the file path existence
+        // Curated downloads need no user-supplied path at all.
+        if (modelManager.resolveLlmPath(null) != null) return Result.success(true)
         return try {
-            if (apiKey.isBlank()) return Result.failure(Exception("Path is empty"))
+            if (apiKey.isBlank()) return Result.failure(IllegalStateException("No on-device model installed"))
             val file = File(apiKey)
-            val validExtensions = setOf("bin", "literlm", "tflite", "task")
-            if (file.exists() && file.extension.lowercase() in validExtensions) {
-                Result.success(true)
-            } else {
-                Result.failure(Exception("Invalid model file. Supported: .bin, .literlm, .tflite, .task"))
-            }
+            if (file.exists()) Result.success(true)
+            else Result.failure(IllegalStateException("Model file not found"))
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    // --- Chat Features ---
+    // --- On-device perception helpers ---
+
+    private suspend fun transcribeAudio(bytes: ByteArray): String? {
+        val temp = File.createTempFile("ondevice_stt_", ".audio", context.cacheDir)
+        return try {
+            temp.writeBytes(bytes)
+            transcriber.transcribe(temp).getOrNull()?.takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            Log.w(TAG, "On-device transcription failed: ${e.message}")
+            null
+        } finally {
+            temp.delete()
+        }
+    }
+
+    /** Returns (visual labels, OCR text) for one JPEG payload. */
+    private suspend fun inspectImage(jpegBytes: ByteArray): Pair<List<String>, String?> {
+        return try {
+            val bitmap = BitmapFactory.decodeByteArray(jpegBytes, 0, jpegBytes.size)
+                ?: return emptyList<String>() to null
+            val labels = imageAnalyzer.analyzeBitmap(bitmap).getOrNull()?.labels ?: emptyList()
+            val ocr = ocrTextExtractor.extractTextFromBitmap(bitmap).getOrNull()?.takeIf { it.isNotBlank() }
+            bitmap.recycle()
+            labels to ocr
+        } catch (e: Exception) {
+            Log.w(TAG, "On-device image inspection failed: ${e.message}")
+            emptyList<String>() to null
+        }
+    }
+
+    private suspend fun buildMediaPreamble(audioData: AudioData?, imageData: ImageData?): String? {
+        var transcription: String? = null
+        var labels: List<String> = emptyList()
+        var ocr: String? = null
+
+        audioData?.let { transcription = transcribeAudio(it.bytes) }
+        imageData?.let {
+            val (imageLabels, imageOcr) = inspectImage(it.bytes)
+            labels = imageLabels
+            ocr = imageOcr
+        }
+        return OnDevicePrompts.mediaPreamble(transcription, labels, ocr)
+    }
+
+    // --- Chat ---
 
     override suspend fun sendMessage(
         conversationHistory: String,
@@ -141,50 +204,22 @@ class LocalAIProvider @Inject constructor(
         systemPrompt: String,
         toolExecutor: ToolExecutor?
     ): Result<String> = withContext(Dispatchers.IO) {
-        if (!ensureModelLoaded()) {
-            return@withContext Result.failure(IllegalStateException("Local model not loaded or invalid."))
-        }
+        val inference = ensureModelLoaded()
+            ?: return@withContext Result.failure(IllegalStateException("No on-device AI model installed. Download one in Settings."))
+
+        val prompt = buildChatPrompt(conversationHistory, message)
 
         try {
-            // Construct prompt manually. Gemma style:
-            // <start_of_turn>user\nPROMPT<end_of_turn>\n<start_of_turn>model\n
-            val fullPrompt = buildGemmaPrompt(conversationHistory, message, systemPrompt)
-            
-            val response = llmInference?.generateResponse(fullPrompt)
-            if (response != null) {
-                Result.success(response)
+            val response = inferenceMutex.withLock { inference.generateResponse(prompt) }
+            if (response.isBlank()) {
+                Result.failure(IllegalStateException("Empty response from on-device model"))
             } else {
-                Result.failure(Exception("Empty response from local model"))
+                Result.success(response.trim())
             }
         } catch (e: Exception) {
+            Log.e(TAG, "On-device chat failed", e)
             Result.failure(e)
         }
-    }
-    
-    // Simple prompt builder for Gemma
-    // Adapt based on specific model instruction format
-    // Simple prompt builder for Gemma
-    // Adapt based on specific model instruction format
-    private fun buildGemmaPrompt(history: String, message: String, system: String): String {
-        val sb = StringBuilder()
-        // System instruction is often handled by 'user' turn in simple templates if 'system' role isn't supported
-        // But Gemma usually follows <start_of_turn>user ... <end_of_turn>
-        
-        // Inject system prompt into first user message or as context
-        val actualSystem = if (system.isNotBlank()) "System Instruction:\n$system\n\n" else ""
-        
-        // Add history
-        if (history.isNotBlank()) {
-            sb.append(history).append("\n")
-        }
-        
-        sb.append("<start_of_turn>user\n")
-        sb.append(actualSystem)
-        sb.append(message)
-        sb.append("<end_of_turn>\n")
-        sb.append("<start_of_turn>model\n")
-        
-        return sb.toString()
     }
 
     override fun sendMessageStream(
@@ -193,41 +228,54 @@ class LocalAIProvider @Inject constructor(
         systemPrompt: String,
         toolExecutor: ToolExecutor?
     ): Flow<ChatStreamEvent> = callbackFlow {
-        if (!ensureModelLoaded()) {
-            trySend(ChatStreamEvent.Error(IllegalStateException("Local model not loaded")))
-            close()
-            return@callbackFlow
+        var futureRef: ListenableFuture<String>? = null
+
+        launch(Dispatchers.IO) {
+            val inference = ensureModelLoaded()
+            if (inference == null) {
+                trySend(ChatStreamEvent.Error(IllegalStateException("No on-device AI model installed. Download one in Settings.")))
+                close()
+                return@launch
+            }
+
+            val prompt = buildChatPrompt(conversationHistory, message)
+            val lastResponse = AtomicReference("")
+
+            try {
+                // Hold the inference mutex for the whole generation so worker
+                // enrichment and chat can never interleave inside MediaPipe.
+                inferenceMutex.withLock {
+                    val future = inference.generateResponseAsync(
+                        prompt,
+                        ProgressListener<String> { partial, _ ->
+                            val current = partial ?: ""
+                            val previous = lastResponse.get()
+                            if (current.length > previous.length && current.startsWith(previous)) {
+                                trySend(ChatStreamEvent.Content(current.substring(previous.length)))
+                                lastResponse.set(current)
+                            }
+                        }
+                    )
+                    futureRef = future
+                    val full = future.get()
+                    val previous = lastResponse.get()
+                    if (full.length > previous.length && full.startsWith(previous)) {
+                        trySend(ChatStreamEvent.Content(full.substring(previous.length)))
+                    }
+                    trySend(ChatStreamEvent.Done)
+                }
+            } catch (e: Exception) {
+                trySend(ChatStreamEvent.Error(e))
+            } finally {
+                close()
+            }
         }
 
-        val fullPrompt = buildGemmaPrompt(conversationHistory, message, systemPrompt)
-        
-        try {
-            // Note: True streaming with ProgressListener isn't available in this version.
-            // Fall back to synchronous generation and emit full response.
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val response = llmInference?.generateResponse(fullPrompt)
-                if (response != null) {
-                    trySend(ChatStreamEvent.Content(response))
-                    trySend(ChatStreamEvent.Done)
-                } else {
-                    trySend(ChatStreamEvent.Error(Exception("Empty response from local model")))
-                }
-            }
-            close()
-        } catch (e: Exception) {
-            trySend(ChatStreamEvent.Error(e))
-            close()
+        awaitClose {
+            runCatching { futureRef?.cancel(true) }
         }
-        
-        awaitClose { /* cleanup if needed */ }
     }
 
-    // --- Multimodal (Stubbed / Text-Only fallback) ---
-    // Tasks-GenAI 0.10.14 is primarily Text-to-Text. 
-    // Image support is in `ImageSegmenter` or other tasks, BUT `LlmInference` is strictly text generation from text prompt.
-    // unless using a VLM model which accepts image embeddings? 
-    // For now, we fall back to text-only mode (processing text parts).
-    
     override suspend fun sendMessageWithMedia(
         conversationHistory: String,
         message: String?,
@@ -235,15 +283,13 @@ class LocalAIProvider @Inject constructor(
         imageData: ImageData?,
         systemPrompt: String,
         toolExecutor: ToolExecutor?
-    ): Result<String> {
-        // WARN: Local LlmInference (0.10.14) typically does NOT support direct Image inputs unless using a specialized VLM api.
-        // We will pass text only.
-        return sendMessage(
-            conversationHistory, 
-            message ?: "[Media message - Image/Audio ignored in local execution]", 
-            systemPrompt, 
-            toolExecutor
-        )
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val mediaPreamble = buildMediaPreamble(audioData, imageData)
+        val userMessage = buildString {
+            append(mediaPreamble ?: "")
+            append(message ?: "(see attached media)")
+        }
+        sendMessage(conversationHistory, userMessage, systemPrompt, toolExecutor)
     }
 
     override fun sendMessageWithMediaStream(
@@ -253,16 +299,29 @@ class LocalAIProvider @Inject constructor(
         imageData: ImageData?,
         systemPrompt: String,
         toolExecutor: ToolExecutor?
-    ): Flow<ChatStreamEvent> {
-        return sendMessageStream(
-            conversationHistory, 
-            message ?: "[Media message ignored]", 
-            systemPrompt, 
-            toolExecutor
-        )
-    }
+    ): Flow<ChatStreamEvent> = flow {
+        val mediaPreamble = buildMediaPreamble(audioData, imageData)
+        val userMessage = buildString {
+            append(mediaPreamble ?: "")
+            append(message ?: "(see attached media)")
+        }
+        sendMessageStream(conversationHistory, userMessage, systemPrompt, toolExecutor)
+            .collect { emit(it) }
+    }.flowOn(Dispatchers.IO)
 
-    // --- Analysis ---
+    private fun buildChatPrompt(conversationHistory: String, message: String): String =
+        buildString {
+            append(OnDevicePrompts.chatSystemPrompt())
+            append("\n\n")
+            if (conversationHistory.isNotBlank()) {
+                append(conversationHistory.take(MAX_CONTEXT_CHARS))
+                append("\n\n")
+            }
+            append("User: ").append(message.trim())
+            append("\nAssistant:")
+        }
+
+    // --- Memory enrichment ---
 
     override suspend fun processMemory(
         imageDataList: List<ImageData>,
@@ -276,63 +335,103 @@ class LocalAIProvider @Inject constructor(
         systemPrompt: String,
         responseSchemaJson: String
     ): Result<AiAnalysisDto> = withContext(Dispatchers.IO) {
-        if (!ensureModelLoaded()) {
-            return@withContext Result.failure(IllegalStateException("Local model not loaded"))
+
+        // 1) Deterministic on-device perception — runs even without the LLM.
+        val transcription = audioData?.let { transcribeAudio(it.bytes) }
+        val imageLabels = ArrayList<String>()
+        var ocrText: String? = null
+        imageDataList.take(MAX_IMAGES_PER_MEMORY).forEach { image ->
+            val (labels, ocr) = inspectImage(image.bytes)
+            imageLabels.addAll(labels)
+            ocrText = listOfNotNull(ocrText, ocr).joinToString("\n").take(2000)
         }
 
-        // Build a pure text prompt for analysis
-        val sb = StringBuilder()
-        
-        // IGNORE generic systemPrompt (too large for local model).
-        // Use a Specific Memory Analysis Prompt for Local AI:
-        // Concisely mirrors the full cloud system prompt requirements to ensure JSON parity.
-        sb.append("You are an expert memory assistant. Analyze the content and generate a structured analysis.\n")
-        sb.append("Guidelines:\n")
-        sb.append("- Title: Concise, descriptive, max 6 words.\n")
-        sb.append("- Summary: Capture key details and context.\n")
-        sb.append("- Tags: 3-5 relevant categorical tags.\n")
-        sb.append("- Image Analysis: (Empty for text-only input)\n")
-        sb.append("- Audio Transcription: (Empty for text-only input)\n")
-        sb.append("- Actions: List any actionable tasks (TODO, EVENT, REMINDER) found.\n")
-        sb.append("- Suggested Collections: specific collection names.\n")
-        sb.append("\nRespond ONLY with valid JSON matching this schema:\n$responseSchemaJson\n\n")
-        
-        if (userText != null) sb.append("User Text: $userText\n")
-        if (bookmarkUrl != null) sb.append("Bookmark: $bookmarkUrl ($bookmarkTitle)\n")
-        if (audioData != null) sb.append("[Audio attached - ignored in local mode]\n")
-        if (imageDataList.isNotEmpty()) sb.append("[Images attached - ignored in local mode]\n")
-        
-        // Gemma Prompt Wrapper
-        val fullPrompt = "<start_of_turn>user\n${sb.toString()}<end_of_turn>\n<start_of_turn>model\n"
-        
+        val fallbackInputs = OnDeviceFallback.EnrichmentInputs(
+            userText = userText,
+            ocrText = ocrText,
+            transcription = transcription,
+            imageLabels = imageLabels,
+            bookmarkTitle = bookmarkTitle,
+            bookmarkDescription = bookmarkDescription,
+            isImage = imageDataList.isNotEmpty(),
+            isAudio = audioData != null
+        )
+        val fallback = OnDeviceFallback.enrich(fallbackInputs)
+
+        // 2) LLM refinement when a model is installed.
+        val inference = ensureModelLoaded()
+        if (inference == null) {
+            Log.i(TAG, "Enrichment completed with deterministic on-device signals only")
+            return@withContext Result.success(fallback)
+        }
+
+        val prompt = OnDevicePrompts.enrichmentPrompt(
+            userText = userText,
+            ocrText = ocrText,
+            imageLabels = imageLabels,
+            transcription = transcription,
+            bookmarkTitle = bookmarkTitle,
+            bookmarkDescription = bookmarkDescription,
+            bookmarkUrl = bookmarkUrl,
+            existingCollections = existingCollections
+        )
+
         try {
-            Log.d(TAG, "Applying local prompt")
-            val startTime = System.currentTimeMillis()
-            val response = llmInference?.generateResponse(fullPrompt) ?: ""
-            val duration = System.currentTimeMillis() - startTime
-            
-            Log.d(TAG, "AI Generation took ${duration}ms")
-
-            // Clean markdown
-            val json = response.replace("```json", "").replace("```", "").trim()
-            val dto = gson.fromJson(json, AiAnalysisDto::class.java)
-            Result.success(dto)
+            val response = inferenceMutex.withLock { inference.generateResponse(prompt) }
+            val parsed = OnDeviceJsonParser.parse(response, gson)
+            if (parsed == null) {
+                Log.w(TAG, "On-device LLM output unusable; using deterministic enrichment")
+                return@withContext Result.success(fallback)
+            }
+            val merged = parsed.copy(
+                audioTranscription = (transcription ?: parsed.audioTranscription ?: fallback.audioTranscription)
+                    ?.take(MAX_TRANSCRIPTION_CHARS),
+                imageAnalysis = (parsed.imageAnalysis ?: fallback.imageAnalysis)
+                    ?.take(MAX_IMAGE_ANALYSIS_CHARS)
+            )
+            Result.success(merged)
         } catch (e: Exception) {
-            Result.failure(e)
+            Log.e(TAG, "On-device enrichment failed; using deterministic fallback", e)
+            Result.success(fallback)
         }
     }
 
-    override suspend fun generateUserContext(memoryText: String): Result<String> {
-         if (!ensureModelLoaded()) return Result.failure(IllegalStateException("Local model not loaded"))
-         
-         val prompt = "Summarize these memories into a profile:\n$memoryText"
-         val fullPrompt = "<start_of_turn>user\n$prompt<end_of_turn>\n<start_of_turn>model\n"
-         
-         return try {
-             val response = llmInference?.generateResponse(fullPrompt) ?: ""
-             Result.success(response)
-         } catch (e: Exception) {
-             Result.failure(e)
-         }
+    // --- User context profile ---
+
+    override suspend fun generateUserContext(memoryText: String): Result<String> = withContext(Dispatchers.IO) {
+        if (memoryText.isBlank()) return@withContext Result.success("")
+
+        val inference = ensureModelLoaded()
+            ?: return@withContext Result.success(memoryText.take(600))
+
+        try {
+            if (memoryText.length <= CONTEXT_BATCH_CHARS) {
+                Result.success(summarize(inference, memoryText))
+            } else {
+                // Map-reduce: small models degrade badly past a couple of
+                // thousand tokens, so summarize in batches then merge.
+                val batches = memoryText.chunked(CONTEXT_BATCH_CHARS)
+                val partials = batches.mapNotNull { batch ->
+                    runCatching { summarize(inference, batch) }.getOrNull()
+                        ?.takeIf { it.isNotBlank() }
+                }
+                if (partials.isEmpty()) return@withContext Result.success(memoryText.take(600))
+                val merged = summarize(inference, OnDevicePrompts.userContextMergePrompt(partials))
+                Result.success(merged)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "On-device user context failed", e)
+            Result.success(memoryText.take(600))
+        }
     }
+
+    private suspend fun summarize(inference: LlmInference, text: String): String =
+        inferenceMutex.withLock {
+            val prompt = buildString {
+                append(OnDevicePrompts.userContextPrompt())
+                append('\n')
+                append(text)
+            }
+            inference.generateResponse(prompt).trim()
+        }
 }

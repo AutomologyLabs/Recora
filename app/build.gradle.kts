@@ -1,4 +1,7 @@
 
+import java.net.HttpURLConnection
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -14,6 +17,90 @@ val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localProperties.load(localPropertiesFile.inputStream())
+}
+
+// Bundled on-device AI models. The binaries are fetched at build time from
+// their upstream publishers into an assets source dir, so the APK ships them
+// (offline AI works with zero downloads) while git stays free of 140MB+ blobs
+// that would exceed GitHub's 100MB file limit anyway.
+val bundledModelsDir = layout.buildDirectory.dir("bundled-models").get().asFile
+val bundledModels: List<Triple<String, String, String>> = listOf(
+    // name toTriple: (relative asset path, source URL, sha256)
+    Triple(
+        "models/qwen25-0.5b-instruct-q8.task",
+        "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
+        "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2"
+    ),
+    Triple(
+        "models/vosk-small-en-us-0.15.zip",
+        "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
+        "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
+    )
+)
+
+val downloadBundledModels by tasks.registering {
+    description = "Fetches the APK-bundled on-device AI models, verified by SHA-256."
+    outputs.files(bundledModels.map { File(bundledModelsDir, it.first) })
+
+    doLast {
+        // Never let a stale .part from an interrupted build become an asset.
+        bundledModelsDir.walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".part") }
+            .forEach { it.delete() }
+
+        fun sha256(file: File): String {
+            val digest = MessageDigest.getInstance("SHA-256")
+            file.inputStream().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    digest.update(buffer, 0, n)
+                }
+            }
+            return digest.digest().joinToString("") { b -> "%02x".format(b) }
+        }
+
+        bundledModels.forEach { (assetPath, url, sha256) ->
+            val target = File(bundledModelsDir, assetPath)
+            if (target.exists() && target.length() > 0 && sha256(target) == sha256) {
+                return@forEach
+            }
+            if (target.exists()) target.delete()
+            target.parentFile.mkdirs()
+            val partial = File(target.parentFile, target.name + ".part")
+            logger.lifecycle("Bundled model: downloading ${File(assetPath).name}")
+            try {
+                val connection = URI(url).toURL().openConnection() as HttpURLConnection
+                connection.instanceFollowRedirects = true
+                if (connection.responseCode !in 200..299) {
+                    throw GradleException(
+                        "Bundled model fetch failed for $assetPath (HTTP ${connection.responseCode})"
+                    )
+                }
+                // Redirects must never downgrade the transport.
+                if (!connection.url.protocol.equals("https", ignoreCase = true)) {
+                    throw GradleException("Bundled model fetch must use HTTPS: $url")
+                }
+                connection.inputStream.use { input ->
+                    partial.outputStream().use { output -> input.copyTo(output) }
+                }
+            } catch (e: Exception) {
+                partial.delete()
+                throw e
+            }
+            val actual = sha256(partial)
+            if (actual != sha256) {
+                partial.delete()
+                throw GradleException("Bundled model integrity check failed for $assetPath (got $actual)")
+            }
+            if (target.exists()) target.delete()
+            if (!partial.renameTo(target)) {
+                partial.delete()
+                throw GradleException("Could not finalize bundled model $assetPath")
+            }
+        }
+    }
 }
 
 android {
@@ -66,6 +153,15 @@ android {
             )
             signingConfig = signingConfigs.getByName("release")
         }
+        // Hardware QA: release-signed so it installs over the release build
+        // without wiping data, debuggable and unminified so logcat works.
+        create("qa") {
+            initWith(getByName("release"))
+            isDebuggable = true
+            isMinifyEnabled = false
+            isShrinkResources = false
+            matchingFallbacks += listOf("release")
+        }
         debug {
         }
     }
@@ -86,10 +182,16 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
     sourceSets {
+        getByName("main").assets.srcDir(bundledModelsDir)
+        // qa inherits release-only resources like the network security config
+        getByName("qa").res.srcDir("src/release/res")
         getByName("test").resources.srcDir("$projectDir/schemas")
         getByName("test").resources.srcDir(rootProject.file("docs/benchmark"))
     }
 }
+
+// Asset merging must have the bundled models on disk before it runs.
+tasks.named("preBuild") { dependsOn(downloadBundledModels) }
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
@@ -117,6 +219,7 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
@@ -141,6 +244,8 @@ dependencies {
     implementation(libs.mediapipe.tasks.genai)
     implementation(libs.mediapipe.tasks.text)
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.image.labeling)
+    implementation(libs.vosk.android)
     implementation(libs.kotlinx.coroutines.play.services)
 
     // Hilt
@@ -197,6 +302,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

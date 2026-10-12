@@ -1,6 +1,7 @@
 package com.recora.app.processing
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -28,6 +29,22 @@ class OcrTextExtractor @Inject constructor(
         try {
             val image = InputImage.fromFilePath(context, imageUri)
             val text = recognizer.process(image).await()
+            Result.success(normalize(text.text) ?: "")
+        } catch (e: Exception) {
+            Result.failure(e)
+        } finally {
+            recognizer.close()
+        }
+    }
+
+    /**
+     * OCR over an in-memory bitmap, used by the on-device AI provider which
+     * already holds decoded image bytes.
+     */
+    suspend fun extractTextFromBitmap(bitmap: Bitmap): Result<String> = withContext(Dispatchers.IO) {
+        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        try {
+            val text = recognizer.process(InputImage.fromBitmap(bitmap, 0)).await()
             Result.success(normalize(text.text) ?: "")
         } catch (e: Exception) {
             Result.failure(e)

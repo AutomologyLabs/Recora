@@ -120,12 +120,13 @@ class GeminiService @Inject constructor(
         bookmarkTitle: String?,
         bookmarkDescription: String?,
         bookmarkImageUrl: String?,
-        existingCollections: List<String> = emptyList()
+        existingCollections: List<String> = emptyList(),
+        resolvedProvider: com.recora.app.data.remote.ai.AIProvider? = null
     ): Result<AiAnalysisDto> = withContext(Dispatchers.IO) {
         Log.d(TAG, "processMemory started")
-        
+
         val provider = try {
-            providerFactory.getProvider()
+            resolvedProvider ?: providerFactory.getProvider()
         } catch (e: Exception) {
             return@withContext Result.failure(IllegalStateException("AI provider not initialized: ${e.message}"))
         }
