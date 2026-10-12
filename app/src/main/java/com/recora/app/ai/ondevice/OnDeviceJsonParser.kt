@@ -39,11 +39,13 @@ object OnDeviceJsonParser {
     /**
      * Repairs common small-model JSON mistakes: trailing commas and
      * un-escaped newlines inside strings are removed conservatively.
+     * Braces and brackets must stay escaped: Android 15's stricter ICU
+     * regex rejects bare closing braces inside patterns.
      */
     fun repairJson(json: String): String {
         return json
-            .replace(Regex(""",\s*}"""), "}")
-            .replace(Regex(""",\s*]"""), "]")
+            .replace(Regex(""",\s*\}"""), "}")
+            .replace(Regex(""",\s*\]"""), "]")
     }
 
     fun parse(response: String, gson: Gson): AiAnalysisDto? {

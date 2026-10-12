@@ -34,17 +34,22 @@ Design constraints that drove the choices:
 
 | Model | Purpose | Size | How it arrives |
 |---|---|---|---|
-| SmolLM2 135M Instruct | built-in LLM, zero setup | ~136 MB | bundled in the APK |
+| Qwen 2.5 0.5B Instruct (q8) | built-in LLM, zero setup | ~520 MB | bundled in the APK |
 | Vosk small en-US 0.15 | speech-to-text | ~40 MB | bundled in the APK |
-| Qwen 2.5 0.5B Instruct (q8) | better default LLM | ~520 MB | on-demand download |
 | Qwen 2.5 1.5B Instruct (q8) | best quality tier | ~1.5 GB | on-demand download |
 
-A fresh install works fully offline immediately: the bundled SmolLM2 and
+A fresh install works fully offline immediately: the bundled Qwen 0.5B and
 Vosk models ship inside the APK and are copied into private storage (digest
 verified) on first use. The binaries are fetched at build time by the
-`downloadBundledModels` Gradle task, so git stays free of 140MB+ blobs while
-the APK still carries them. Downloads, when requested, win over the bundled
-LLM (bigger and smarter); the bundled one always remains as the floor.
+`downloadBundledModels` Gradle task, so git stays free of 500MB+ blobs while
+the APK still carries them (around 590 MB per ABI with both models). The
+optional 1.5B download wins over the bundled 0.5B when present; the bundled
+model is the floor that never goes away.
+
+The bundled LLM is the exact `.task` artifact MediaPipe LlmInference
+expects. SmolLM2's `.litertlm` build was tried first (much smaller) but
+ships without the SentencePiece tokenizer this runtime requires, so a
+135M tier remains an open option only for newer LiteRT runtimes.
 
 Resolution order: largest installed download, then the bundled model
 (installing from assets if needed), then the legacy custom-file path.
