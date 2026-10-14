@@ -16,6 +16,18 @@ object OnDeviceJsonParser {
     private val TIME_PATTERN = Regex("""([01]\d|2[0-3]):[0-5]\d""")
     private val VALID_ACTION_TYPES = setOf("EVENT", "TODO", "REMINDER")
 
+    /**
+     * Small models sometimes echo the prompt's own schema words or produce
+     * empty filler as tags. These carry zero search value and look broken
+     * in the UI, so they never survive sanitization.
+     */
+    private val JUNK_TAGS = setOf(
+        "image", "photo", "picture", "screenshot", "text", "file", "document",
+        "memory", "note", "content", "title", "summary", "tags", "json",
+        "schema", "sentence", "answer", "output", "response", "none", "null",
+        "1-2", "3-5", "2-3", "n/a", "unknown"
+    )
+
     private const val MAX_TITLE = 80
     private const val MAX_SUMMARY = 500
     private const val MAX_IMAGE_ANALYSIS = 2000
@@ -69,7 +81,10 @@ object OnDeviceJsonParser {
         summary = dto.summary.trim().take(MAX_SUMMARY),
         tags = dto.tags
             .mapNotNull { it?.trim()?.lowercase()?.replace(Regex("""\s+"""), " ") }
-            .filter { it.isNotEmpty() && it.length <= MAX_TAG_LENGTH }
+            .filter { it.length >= 2 && it.length <= MAX_TAG_LENGTH }
+            .filter { tag ->
+                tag !in JUNK_TAGS && !tag.split(" ").all { it in JUNK_TAGS }
+            }
             .distinct()
             .take(MAX_TAGS),
         imageAnalysis = dto.imageAnalysis?.trim()?.take(MAX_IMAGE_ANALYSIS)?.ifBlank { null },

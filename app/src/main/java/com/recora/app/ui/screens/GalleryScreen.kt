@@ -39,6 +39,7 @@ import androidx.navigation.NavController
 import com.recora.app.R
 import com.recora.app.navigation.Screen
 import com.recora.app.ui.components.MemoryCard
+import com.recora.app.ui.components.memoryPlaceholderGradient
 import com.recora.app.ui.components.HiddenPinSetupDialog
 import com.recora.app.ui.components.HiddenPinVerifyDialog
 import com.recora.app.ui.viewmodels.GalleryViewModel
@@ -1163,19 +1164,6 @@ private fun DeleteMediaDialog(
     )
 }
 
-private fun generateRandomGradientBrush(seed: Int): Brush {
-    val colors = listOf(
-        listOf(Color(0xFF6A11CB), Color(0xFF2575FC)), // Purple to Blue
-        listOf(Color(0xFFFC00FF), Color(0xFF00DBDE)), // Pink to Cyan
-        listOf(Color(0xFFF7971E), Color(0xFFFFD200)), // Orange to Yellow
-        listOf(Color(0xFFEE0979), Color(0xFFFF6A00)), // Red to Orange
-        listOf(Color(0xFF00C6FF), Color(0xFF0072FF))  // Light Blue to Dark Blue
-    )
-    val random = java.util.Random(seed.toLong())
-    val selectedColors = colors[random.nextInt(colors.size)]
-    return Brush.verticalGradient(selectedColors)
-}
-
 @Composable
 fun HighlightMemoryCard(
     memory: MemoryEntity,
@@ -1211,7 +1199,7 @@ fun HighlightMemoryCard(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(generateRandomGradientBrush(memory.id))
+                        .background(memoryPlaceholderGradient(memory.id))
                 )
             }
 

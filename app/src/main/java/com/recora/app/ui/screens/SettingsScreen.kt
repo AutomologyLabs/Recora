@@ -179,33 +179,49 @@ fun SettingsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 4),
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 5),
+                            onClick = { viewModel.setAiProvider("AUTO") },
+                            selected = aiProvider == "AUTO"
+                        ) {
+                            Text(stringResource(R.string.settings_ai_provider_auto))
+                        }
+                        SegmentedButton(
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 5),
                             onClick = { viewModel.setAiProvider("GEMINI") },
                             selected = aiProvider == "GEMINI"
                         ) {
                             Text(stringResource(R.string.settings_ai_provider_gemini))
                         }
                         SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 4),
+                            shape = SegmentedButtonDefaults.itemShape(index = 2, count = 5),
                             onClick = { viewModel.setAiProvider("GROQ") },
                             selected = aiProvider == "GROQ"
                         ) {
                             Text(stringResource(R.string.settings_ai_provider_groq))
                         }
                         SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = 2, count = 4),
+                            shape = SegmentedButtonDefaults.itemShape(index = 3, count = 5),
                             onClick = { viewModel.setAiProvider("LOCAL") },
                             selected = aiProvider == "LOCAL"
                         ) {
                             Text(stringResource(R.string.settings_ai_provider_local))
                         }
                         SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = 3, count = 4),
+                            shape = SegmentedButtonDefaults.itemShape(index = 4, count = 5),
                             onClick = { viewModel.setAiProvider("OPENAI_COMPATIBLE") },
                             selected = aiProvider == "OPENAI_COMPATIBLE"
                         ) {
                             Text(stringResource(R.string.settings_ai_provider_custom))
                         }
+                    }
+
+                    if (aiProvider == "AUTO") {
+                        Text(
+                            stringResource(R.string.settings_ai_provider_auto_description),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
                     }
                     
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))

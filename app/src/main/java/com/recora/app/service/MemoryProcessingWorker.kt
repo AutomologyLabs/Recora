@@ -83,9 +83,11 @@ class MemoryProcessingWorker @AssistedInject constructor(
         }
 
         Log.d(TAG, "Found ${pendingMemories.size} pending memories to process")
-        Log.d(TAG, "Found ${pendingMemories.size} pending memories to process")
-        
 
+        // Resolved once for the whole run: the consent gate and every
+        // provider call below see the same instance, so a settings flip
+        // mid-run can never reroute a memory.
+        val provider = providerFactory.getProvider()
 
         for (memory in pendingMemories) {
             // Atomic check to ensure only one worker processes this memory
@@ -136,7 +138,6 @@ class MemoryProcessingWorker @AssistedInject constructor(
             // phone, so consent to cloud processing does not apply to it.
             // The provider is resolved once so a mid-run settings flip can
             // never route a no-consent memory to a cloud provider.
-            val provider = providerFactory.getProvider()
             val isOnDeviceProvider = provider is LocalAIProvider
             val globalConsent = settingsRepository.cloudEnrichmentEnabledFlow.first()
             val cloudConsent = latestMemory.allowCloudProcessing ?: globalConsent
@@ -188,6 +189,11 @@ class MemoryProcessingWorker @AssistedInject constructor(
                 }
             }
         }
+
+        // The burst is done. Loaded models are hundreds of MB of resident
+        // memory; on 6 GB phones keeping them alive makes Recora the first
+        // target of the low memory killer and drags the whole device.
+        runCatching { provider.releaseMemory() }
 
         return Result.success()
     }

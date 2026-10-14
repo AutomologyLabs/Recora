@@ -30,7 +30,9 @@ object OnDevicePrompts {
         append("You are a memory-archiving assistant. Analyze the memory content and answer with JSON only. No markdown, no commentary.\n")
         append("Output exactly this JSON shape (omit keys you have no content for, but always include title, summary, tags):\n")
         append(JSON_CONTRACT)
-        append("Rules: title is at most 6 words. tags are short lowercase keywords. Only use information present below — never invent facts. Only emit an action when the content clearly states a task, event or reminder with a date. suggested_collections may only reuse names from the existing list.\n")
+        append("Rules: title is at most 6 words. Only use information present below — never invent facts. Only emit an action when the content clearly states a task, event or reminder with a date. suggested_collections may only reuse names from the existing list.\n")
+        append("TAGS: give 5 to 8 tags a person would actually search for. Each tag is one specific lowercase word or two words joined by a space, describing WHAT the content is about (topic, object, activity, place), like: invoice, groceries, car insurance, gym plan, birthday, train ticket, meeting notes.\n")
+        append("NEVER use empty words as tags: image, photo, picture, screenshot, text, file, document, memory, note, content, title, summary, tags, json.\n")
         append("\n=== MEMORY CONTENT ===\n")
         if (!userText.isNullOrBlank()) {
             append("[User note]\n").append(userText.take(4000)).append("\n\n")

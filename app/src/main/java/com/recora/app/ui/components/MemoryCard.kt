@@ -45,7 +45,7 @@ fun MemoryCard(
     val context = LocalContext.current
     val imagePath = safeAppImagePath(context.filesDir, memory.imageUri ?: memory.bookmarkImageUrl)
     val randomGradientBrush = remember(memory.id) {
-        generateRandomGradientBrush(memory.id)
+        memoryPlaceholderGradient(memory.id)
     }
 
     Card(
@@ -195,7 +195,7 @@ fun MemoryCard(
                         Icon(
                             imageVector = Icons.Default.HourglassEmpty,
                             contentDescription = stringResource(R.string.memory_card_cd_pending),
-                            tint = MaterialTheme.colorScheme.primaryContainer,
+                            tint = Color.White.copy(alpha = 0.7f),
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -203,17 +203,4 @@ fun MemoryCard(
             }
         }
     }
-}
-
-private fun generateRandomGradientBrush(seed: Int): Brush {
-    val colors = listOf(
-        listOf(Color(0xFF6A11CB), Color(0xFF2575FC)), // Purple to Blue
-        listOf(Color(0xFFFC00FF), Color(0xFF00DBDE)), // Pink to Cyan
-        listOf(Color(0xFFF7971E), Color(0xFFFFD200)), // Orange to Yellow
-        listOf(Color(0xFFEE0979), Color(0xFFFF6A00)), // Red to Orange
-        listOf(Color(0xFF00C6FF), Color(0xFF0072FF))  // Light Blue to Dark Blue
-    )
-    val random = java.util.Random(seed.toLong())
-    val selectedColors = colors[random.nextInt(colors.size)]
-    return Brush.verticalGradient(selectedColors)
 }

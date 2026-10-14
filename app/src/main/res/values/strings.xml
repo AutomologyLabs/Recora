@@ -149,6 +149,8 @@
     <string name="settings_card_ai_description">Choose your AI provider and configure API keys</string>
     <string name="settings_ai_provider_label">AI Provider</string>
     <string name="settings_ai_provider_gemini">Gemini (memories sent to Google)</string>
+    <string name="settings_ai_provider_auto">Auto (cloud when online)</string>
+    <string name="settings_ai_provider_auto_description">Uses your cloud AI when the internet is available and the on-device model when offline. Pick and configure a cloud provider below to get the best quality.</string>
     <string name="settings_ai_provider_groq">Groq (memories sent to Groq)</string>
     <string name="settings_ai_provider_local">On-Device (stays on this phone)</string>
     <string name="settings_ai_provider_custom">Custom</string>

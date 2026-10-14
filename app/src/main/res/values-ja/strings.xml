@@ -112,6 +112,8 @@
     <string name="settings_card_ai_description">AIプロバイダーを選択し、APIキーを設定します</string>
     <string name="settings_ai_provider_label">AIプロバイダー</string>
     <string name="settings_ai_provider_gemini">Gemini</string>
+    <string name="settings_ai_provider_auto">自動（オンライン時はクラウド）</string>
+    <string name="settings_ai_provider_auto_description">インターネット接続時はクラウドAIを、オフライン時はスマホ内蔵モデルを使用します。最高品質のために下でクラウドプロバイダを選んで設定してください。</string>
     <string name="settings_ai_provider_groq">Groq</string>
     <string name="settings_ai_provider_local">デバイス上（このスマホから出ません）</string>
     <string name="settings_ai_provider_custom">カスタム</string>

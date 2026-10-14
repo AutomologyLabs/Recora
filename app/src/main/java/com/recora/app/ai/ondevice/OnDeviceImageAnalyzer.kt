@@ -49,8 +49,8 @@ class OnDeviceImageAnalyzer @Inject constructor() {
                 labeler = it
             }
             val labels = activeLabeler.process(InputImage.fromBitmap(bitmap, 0)).await()
-                .filter { it.confidence >= 0.5f }
-                .take(8)
+                .filter { it.confidence >= 0.4f }
+                .take(10)
                 .map { "${it.text.replaceFirstChar { c -> c.uppercase() }} (${"%.2f".format(it.confidence)})" }
             Result.success(ImageContext(labels, labels.isNotEmpty()))
         } catch (e: Exception) {
