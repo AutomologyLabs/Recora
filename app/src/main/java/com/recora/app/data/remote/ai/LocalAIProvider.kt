@@ -139,6 +139,33 @@ class LocalAIProvider @Inject constructor(
         Log.i(TAG, "On-device provider unloaded; memory returned to the phone")
     }
 
+    /**
+     * Unload the LLM once a processing burst is done. On 6 GB phones the
+     * ~520 MB resident model makes Recora the first target of the low
+     * memory killer and drags the whole device, so the model must not stay
+     * resident after work. Reloading takes about two seconds when the next
+     * request arrives.
+     */
+    override suspend fun releaseMemory() {
+        // Same lock order as processMemory (inference, then load) so this
+        // can never free a model a live generation is still using.
+        inferenceMutex.withLock {
+            loadMutex.withLock {
+                try {
+                    llmInference?.close()
+                } catch (e: Exception) {
+                    Log.w(TAG, "Error unloading model after burst", e)
+                }
+                if (llmInference != null) {
+                    Log.i(TAG, "LLM unloaded after processing; memory returned")
+                }
+                llmInference = null
+                currentModelPath = null
+            }
+        }
+        transcriber.close()
+    }
+
     override suspend fun validateApiKey(apiKey: String): Result<Boolean> {
         // Curated downloads need no user-supplied path at all.
         if (modelManager.resolveLlmPath(null) != null) return Result.success(true)
@@ -383,12 +410,17 @@ class LocalAIProvider @Inject constructor(
                 Log.w(TAG, "On-device LLM output unusable; using deterministic enrichment")
                 return@withContext Result.success(fallback)
             }
-            val merged = parsed.copy(
+            var merged = parsed.copy(
                 audioTranscription = (transcription ?: parsed.audioTranscription ?: fallback.audioTranscription)
                     ?.take(MAX_TRANSCRIPTION_CHARS),
                 imageAnalysis = (parsed.imageAnalysis ?: fallback.imageAnalysis)
                     ?.take(MAX_IMAGE_ANALYSIS_CHARS)
             )
+            if (merged.tags.isEmpty()) {
+                // A model answer without usable tags must not degrade the
+                // memory below what the deterministic signals can give.
+                merged = merged.copy(tags = fallback.tags)
+            }
             Result.success(merged)
         } catch (e: Exception) {
             Log.e(TAG, "On-device enrichment failed; using deterministic fallback", e)

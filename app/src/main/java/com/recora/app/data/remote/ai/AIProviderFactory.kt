@@ -1,5 +1,8 @@
 package com.recora.app.data.remote.ai
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import com.recora.app.data.repository.SettingsRepository
 import kotlinx.coroutines.flow.first
@@ -14,6 +17,7 @@ private const val TAG = "AIProviderFactory"
  */
 @Singleton
 class AIProviderFactory @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: Context,
     private val geminiProvider: GeminiProvider,
     private val groqProvider: GroqProvider,
     private val localAIProvider: LocalAIProvider,
@@ -22,12 +26,42 @@ class AIProviderFactory @Inject constructor(
 ) {
     
     /**
+     * True when the device currently has a usable internet connection.
+     */
+    private fun isOnline(): Boolean = try {
+        val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    } catch (e: Exception) {
+        false
+    }
+
+    /**
+     * The cloud provider the AUTO mode prefers: the first one the user has
+     * actually configured a key for, in Gemini, Groq, custom order.
+     */
+    private suspend fun configuredCloudProvider(): AIProvider? {
+        if (!settingsRepository.apiKeyFlow.first().isNullOrBlank()) return geminiProvider
+        if (!settingsRepository.groqApiKeyFlow.first().isNullOrBlank()) return groqProvider
+        if (!settingsRepository.customApiKeyFlow.first().isNullOrBlank()) return openAICompatibleProvider
+        return null
+    }
+
+    /**
      * Get the currently selected AI provider.
      * Initializes the provider with the stored API key if not already initialized.
      */
     suspend fun getProvider(): AIProvider {
         val providerType = getProviderType()
         val provider = when (providerType) {
+            AIProviderType.AUTO -> {
+                // Hybrid: the best cloud model when the internet is there,
+                // the bundled on-device model when it is not or no cloud
+                // key is configured.
+                if (isOnline()) configuredCloudProvider() ?: localAIProvider else localAIProvider
+            }
             AIProviderType.GROQ -> groqProvider
             AIProviderType.LOCAL -> localAIProvider
             AIProviderType.OPENAI_COMPATIBLE -> openAICompatibleProvider
@@ -56,6 +90,7 @@ class AIProviderFactory @Inject constructor(
     suspend fun getProviderType(): AIProviderType {
         val providerString = settingsRepository.aiProviderFlow.first()
         return when (providerString.uppercase()) {
+            "AUTO" -> AIProviderType.AUTO
             "GROQ" -> AIProviderType.GROQ
             "LOCAL" -> AIProviderType.LOCAL
             "OPENAI_COMPATIBLE" -> AIProviderType.OPENAI_COMPATIBLE
@@ -75,6 +110,12 @@ class AIProviderFactory @Inject constructor(
      */
     suspend fun getApiKey(providerType: AIProviderType): String? {
         return when (providerType) {
+            AIProviderType.AUTO -> when (configuredCloudProvider()) {
+                geminiProvider -> settingsRepository.apiKeyFlow.first()
+                groqProvider -> settingsRepository.groqApiKeyFlow.first()
+                openAICompatibleProvider -> settingsRepository.customApiKeyFlow.first()
+                else -> null
+            }
             AIProviderType.GROQ -> settingsRepository.groqApiKeyFlow.first()
             AIProviderType.GEMINI -> settingsRepository.apiKeyFlow.first()
             AIProviderType.LOCAL -> settingsRepository.localModelPathFlow.first()
@@ -91,11 +132,16 @@ class AIProviderFactory @Inject constructor(
      * Check if the current provider is properly configured
      */
     suspend fun isProviderConfigured(): Boolean {
-        // Local logic is path-based; OpenAI logic might be URL+Key
         val type = getProviderType()
+        if (type == AIProviderType.AUTO) {
+            // Always usable: cloud when configured and online, otherwise
+            // the model bundled in the APK.
+            return true
+        }
+        if (type == AIProviderType.LOCAL) return true
         if (type == AIProviderType.OPENAI_COMPATIBLE) {
              val url = settingsRepository.customBaseUrlFlow.first()
-             return url.isNotBlank() // Key technically optional for some local endpoints?
+             return url.isNotBlank()
         }
         val apiKey = getApiKey()
         return !apiKey.isNullOrBlank()
@@ -106,6 +152,15 @@ class AIProviderFactory @Inject constructor(
      */
     suspend fun initializeCurrentProvider(): Boolean {
         val providerType = getProviderType()
+
+        if (providerType == AIProviderType.AUTO || providerType == AIProviderType.LOCAL) {
+            // The AUTO hybrid and the bundled on-device provider need no key.
+            val resolved = getProvider()
+            resolved.initialize("")
+            Log.i(TAG, "Initialized ${resolved.providerName} provider")
+            return true
+        }
+
         val apiKey = getApiKey(providerType)
         
         if (apiKey.isNullOrBlank() && providerType != AIProviderType.OPENAI_COMPATIBLE) {
@@ -118,6 +173,7 @@ class AIProviderFactory @Inject constructor(
             AIProviderType.GEMINI -> geminiProvider
             AIProviderType.LOCAL -> localAIProvider
             AIProviderType.OPENAI_COMPATIBLE -> openAICompatibleProvider
+            AIProviderType.AUTO -> localAIProvider
         }
         
         provider.initialize(apiKey ?: "")

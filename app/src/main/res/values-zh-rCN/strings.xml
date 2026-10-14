@@ -112,6 +112,8 @@
     <string name="settings_card_ai_description">选择 AI 提供商并配置 API 密钥</string>
     <string name="settings_ai_provider_label">AI 提供商</string>
     <string name="settings_ai_provider_gemini">Gemini</string>
+    <string name="settings_ai_provider_auto">自动（联网时用云端）</string>
+    <string name="settings_ai_provider_auto_description">有网络时使用你的云端 AI，离线时使用手机内置模型。在下方选择并配置一个云服务商以获得最佳质量。</string>
     <string name="settings_ai_provider_groq">Groq</string>
     <string name="settings_ai_provider_local">本机 AI（数据不离开手机）</string>
     <string name="settings_ai_provider_custom">自定义</string>

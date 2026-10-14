@@ -151,7 +151,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     // AI Provider Selection
     val aiProviderFlow: Flow<String> = context.dataStore.data
         .map { preferences ->
-            preferences[PreferencesKeys.AI_PROVIDER] ?: "GEMINI"
+            preferences[PreferencesKeys.AI_PROVIDER] ?: "AUTO"
         }
 
     suspend fun setAiProvider(provider: String) {
@@ -364,7 +364,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     // Theme Preferences
     val dynamicThemingEnabledFlow: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
-            preferences[PreferencesKeys.DYNAMIC_THEMING_ENABLED] ?: true
+            preferences[PreferencesKeys.DYNAMIC_THEMING_ENABLED] ?: false
         }
 
     suspend fun setDynamicThemingEnabled(enabled: Boolean) {

@@ -29,6 +29,12 @@ interface AIProvider {
      * Disable the provider
      */
     fun disable()
+
+    /**
+     * Free heavyweight native resources (loaded models) once a burst of
+     * work is done. Default no-op for providers that hold nothing big.
+     */
+    suspend fun releaseMemory() {}
     
     /**
      * Validate an API key before saving
@@ -183,6 +189,7 @@ data class ParameterDef(
  * Enum for available AI providers
  */
 enum class AIProviderType {
+    AUTO,
     GEMINI,
     GROQ,
     LOCAL,

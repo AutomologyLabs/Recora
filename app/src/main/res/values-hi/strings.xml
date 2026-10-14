@@ -112,6 +112,8 @@
     <string name="settings_card_ai_description">अपना AI प्रोवाइडर चुनें और API की कॉन्फ़िगर करें</string>
     <string name="settings_ai_provider_label">AI प्रोवाइडर</string>
     <string name="settings_ai_provider_gemini">Gemini</string>
+    <string name="settings_ai_provider_auto">ऑटो (ऑनलाइन होने पर क्लाउड)</string>
+    <string name="settings_ai_provider_auto_description">इंटरनेट उपलब्ध होने पर आपका क्लाउड AI चलता है, वरना फ़ोन का मॉडल। बेहतरीन क्वालिटी के लिए नीचे एक क्लाउड प्रोवाइडर चुनकर कॉन्फ़िगर करें।</string>
     <string name="settings_ai_provider_groq">Groq</string>
     <string name="settings_ai_provider_local">ऑन-डिवाइस (इस फ़ोन पर ही रहता है)</string>
     <string name="settings_ai_provider_custom">कस्टम</string>

@@ -132,4 +132,20 @@ class OnDeviceJsonParserTest {
         assertTrue(sanitized.summary.length <= 500)
         assertTrue(sanitized.imageAnalysis!!.length <= 2000)
     }
+
+    @Test
+    fun sanitize_dropsJunkSchemaEchoTags() {
+        val dto = AiAnalysisDto(
+            title = "T",
+            summary = "S",
+            tags = listOf("1-2 sentence", "Tags", "Summary", "image", "grocery", "car insurance", "x"),
+            imageAnalysis = null,
+            audioTranscription = null,
+            actions = null,
+            suggestedCollections = null
+        )
+        val sanitized = OnDeviceJsonParser.sanitize(dto)
+        assertTrue(sanitized.tags.containsAll(listOf("grocery", "car insurance")))
+        assertTrue(sanitized.tags.none { it in listOf("1-2 sentence", "tags", "summary", "image", "x") })
+    }
 }

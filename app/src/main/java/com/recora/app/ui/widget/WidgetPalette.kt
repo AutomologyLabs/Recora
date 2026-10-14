@@ -6,9 +6,9 @@ import androidx.compose.ui.graphics.Color
 
 // Mirrors com.recora.app.ui.theme.Color so widget reads as
 // the same surface the rest of the app does.
-internal val WidgetDefaultAccent = Color(0xFF8C25F4)        // theme.Primary
-internal val WidgetBackgroundDark = Color(0xFF191022)        // theme.BackgroundDark
-internal val WidgetBackgroundLight = Color(0xFFF7F5F8)       // theme.BackgroundLight
+internal val WidgetDefaultAccent = Color(0xFF216E4B)        // theme.PrimaryLight
+internal val WidgetBackgroundDark = Color(0xFF101511)        // theme.BackgroundDark
+internal val WidgetBackgroundLight = Color(0xFFF6F9F1)       // theme.BackgroundLight
 internal val WidgetAmoledBlack = Color(0xFF000000)
 
 internal data class WidgetPalette(
@@ -58,12 +58,12 @@ internal fun resolvePalette(
         }
         val onSurface: Color = when {
             useDynamic -> Color(context.getColor(android.R.color.system_neutral1_50))
-            else -> Color(0xFFEDEDF2)
+            else -> Color(0xFFDFE4DA)
         }
         val onSurfaceMuted: Color = when {
             useDynamic -> Color(context.getColor(android.R.color.system_neutral2_200))
                 .copy(alpha = 0.70f)
-            else -> Color(0xA8B4B4BE)
+            else -> Color(0x99C1C9BC)
         }
         WidgetPalette(
             background = bg,
@@ -80,12 +80,12 @@ internal fun resolvePalette(
         }
         val onSurface: Color = when {
             useDynamic -> Color(context.getColor(android.R.color.system_neutral1_900))
-            else -> Color(0xFF1C1A1F)
+            else -> Color(0xFF191C19)
         }
         val onSurfaceMuted: Color = when {
             useDynamic -> Color(context.getColor(android.R.color.system_neutral2_700))
                 .copy(alpha = 0.75f)
-            else -> Color(0xB05B5963)
+            else -> Color(0xB0414941)
         }
         WidgetPalette(
             background = bg,

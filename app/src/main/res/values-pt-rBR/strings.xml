@@ -112,6 +112,8 @@
     <string name="settings_card_ai_description">Escolha o provedor de IA e configure as chaves de API</string>
     <string name="settings_ai_provider_label">Provedor de IA</string>
     <string name="settings_ai_provider_gemini">Gemini</string>
+    <string name="settings_ai_provider_auto">Auto (nuvem quando online)</string>
+    <string name="settings_ai_provider_auto_description">Usa sua IA na nuvem quando ha internet e o modelo do telefone quando nao ha. Escolha e configure um provedor de nuvem abaixo para obter a melhor qualidade.</string>
     <string name="settings_ai_provider_groq">Groq</string>
     <string name="settings_ai_provider_local">No dispositivo (fica neste aparelho)</string>
     <string name="settings_ai_provider_custom">Personalizado</string>
