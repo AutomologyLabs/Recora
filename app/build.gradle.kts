@@ -27,9 +27,9 @@ val bundledModelsDir = layout.buildDirectory.dir("bundled-models").get().asFile
 val bundledModels: List<Triple<String, String, String>> = listOf(
     // name toTriple: (relative asset path, source URL, sha256)
     Triple(
-        "models/qwen25-0.5b-instruct-q8.task",
-        "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
-        "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2"
+        "models/qwen3-0.6b-wi4b32.litertlm",
+        "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+        "03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856"
     ),
     Triple(
         "models/vosk-small-en-us-0.15.zip",
@@ -98,6 +98,16 @@ val downloadBundledModels by tasks.registering {
             if (!partial.renameTo(target)) {
                 partial.delete()
                 throw GradleException("Could not finalize bundled model $assetPath")
+            }
+        }
+
+        // Sweep any model left by an older bundle definition so stale
+        // artifacts never ship inside the APK.
+        val expected = bundledModels.map { it.first }.toSet()
+        File(bundledModelsDir, "models").listFiles()?.forEach { file ->
+            if (file.isFile && "models/${file.name}" !in expected) {
+                logger.lifecycle("Bundled model: removing stale ${file.name}")
+                file.delete()
             }
         }
     }
@@ -201,9 +211,6 @@ configurations.all {
     exclude(group = "org.jetbrains", module = "annotations-java5")
     exclude(group = "com.google.protobuf", module = "protobuf-javalite")
     resolutionStrategy.eachDependency {
-        if (requested.group == "org.jetbrains.kotlin" && requested.name.startsWith("kotlin-stdlib")) {
-            useVersion("2.0.21")
-        }
         if (requested.group == "com.squareup.okhttp3") {
             useVersion("4.12.0")
         }
@@ -241,7 +248,7 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
     implementation(libs.okhttp.sse)
-    implementation(libs.mediapipe.tasks.genai)
+    implementation(libs.litertlm.android)
     implementation(libs.mediapipe.tasks.text)
     implementation(libs.mlkit.text.recognition)
     implementation(libs.mlkit.image.labeling)
