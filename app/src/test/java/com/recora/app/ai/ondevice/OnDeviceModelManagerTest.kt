@@ -177,18 +177,17 @@ class OnDeviceModelManagerTest {
     }
 
     @Test
-    fun resolveLlmPathFallsThroughWhenBundledAssetUnavailable() = runBlocking {
-        // On the JVM the 546MB bundled asset cannot be loaded, so the
-        // install fails open and resolution falls to the legacy import.
+    fun resolveLlmPathBundledModelWinsOverLegacyImport() = runBlocking {
+        // The bundled Qwen 3 asset installs from the test classpath; the
+        // bundled model must win over a legacy imported file, and a missing
+        // legacy path must still resolve to the bundled model.
         val legacyFile = context.filesDir.resolve("imported.task").apply { writeText("x") }
 
         val resolved = manager.resolveLlmPath(legacyFile.absolutePath)
+        assertTrue(resolved!!.endsWith("qwen3-0.6b-wi4b32.litertlm"))
 
-        // Missing legacy path with no usable bundled install resolves to nothing.
-        assertEquals(null, manager.resolveLlmPath("/gone/missing.task"))
-        // On a real device the bundled model wins over legacy; on the JVM we
-        // only prove resolution survives the failed install without crashing.
-        assertTrue(resolved == null || resolved.endsWith("qwen25-0.5b-instruct-q8.task") || resolved == legacyFile.absolutePath)
+        val noLegacy = manager.resolveLlmPath("/gone/missing.task")
+        assertTrue(noLegacy!!.endsWith("qwen3-0.6b-wi4b32.litertlm"))
     }
 
     @Test

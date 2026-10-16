@@ -3,10 +3,15 @@ package com.recora.app.data.remote.ai
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.util.Log
-import com.google.common.util.concurrent.ListenableFuture
+import com.google.ai.edge.litertlm.Backend
+import com.google.ai.edge.litertlm.Content
+import com.google.ai.edge.litertlm.Contents
+import com.google.ai.edge.litertlm.ConversationConfig
+import com.google.ai.edge.litertlm.Engine
+import com.google.ai.edge.litertlm.EngineConfig
+import com.google.ai.edge.litertlm.Message
+import com.google.ai.edge.litertlm.ThinkingConfig
 import com.google.gson.Gson
-import com.google.mediapipe.tasks.genai.llminference.LlmInference
-import com.google.mediapipe.tasks.genai.llminference.ProgressListener
 import com.recora.app.ai.ondevice.OnDeviceFallback
 import com.recora.app.ai.ondevice.OnDeviceImageAnalyzer
 import com.recora.app.ai.ondevice.OnDeviceJsonParser
@@ -19,18 +24,18 @@ import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.processing.OcrTextExtractor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,10 +43,16 @@ private const val TAG = "OnDeviceAIProvider"
 
 /**
  * Fully offline AI provider. Everything runs on the phone:
- *  - Qwen 2.5 (curated .task, downloaded on demand) for text generation
+ *  - Qwen 3 (curated LiteRT-LM model, bundled in the APK) for text generation
  *  - Vosk for audio transcription
  *  - ML Kit image labelling + OCR for vision
  * No network request is made; no byte of user data leaves the device.
+ *
+ * The LLM runs on Google's LiteRT-LM engine (com.google.ai.edge.litertlm),
+ * the production runtime Chrome and the AI Edge Gallery use for these
+ * models. The earlier MediaPipe tasks-genai runtime segfaulted during
+ * generation with the litert-community model files; this engine is the one
+ * they are built for.
  */
 @Singleton
 class LocalAIProvider @Inject constructor(
@@ -64,15 +75,31 @@ class LocalAIProvider @Inject constructor(
         // from deterministic signals keep the same limits as model output.
         private const val MAX_TRANSCRIPTION_CHARS = 8000
         private const val MAX_IMAGE_ANALYSIS_CHARS = 2000
+
+        /** Enrichment JSON fits well under this. */
+        private const val ENRICHMENT_MAX_OUTPUT_TOKENS = 1024
+        private const val CHAT_MAX_OUTPUT_TOKENS = 2048
+
+        /** Qwen 3 thinking output adds minutes on a phone; disable it. */
+        private val THINKING_OFF = ThinkingConfig(enableThinking = false, thinkingTokenBudget = 0)
+
+        /** Some models emit think tags regardless of config; strip them. */
+        private val THINK_BLOCK: Regex = run {
+            val lt = Char(60)
+            val gt = Char(62)
+            val openTag = buildString { append(lt); append("think"); append(gt) }
+            val closeTag = buildString { append(lt); append('/'); append("think"); append(gt) }
+            Regex(Regex.escape(openTag) + "[\\s\\S]*?" + Regex.escape(closeTag))
+        }
     }
 
     override val providerName: String = "On-Device AI"
 
-    private var llmInference: LlmInference? = null
-    private var currentModelPath: String? = null
+    private var engine: Engine? = null
+    private var engineModelPath: String? = null
     private val loadMutex = Mutex()
 
-    /** MediaPipe inference is single-session; serialize every generation. */
+    /** LiteRT-LM runs one inference at a time; serialize every generation. */
     private val inferenceMutex = Mutex()
 
     override fun initialize(apiKey: String) {
@@ -81,44 +108,39 @@ class LocalAIProvider @Inject constructor(
     }
 
     /**
-     * Resolves the active LLM: curated downloaded model first, then the
-     * legacy user-imported path. Returns null when neither exists.
+     * Resolves the active LLM: curated downloaded model first (bigger model
+     * wins), then the bundled APK model, then the legacy user-imported path.
      */
     private suspend fun resolveModelPath(): String? {
         val legacy = settingsRepository.localModelPathFlow.first()
         return modelManager.resolveLlmPath(legacy)
     }
 
-    private suspend fun ensureModelLoaded(): LlmInference? = loadMutex.withLock {
+    private suspend fun ensureEngine(): Engine? = loadMutex.withLock {
         val modelPath = resolveModelPath()
-
         if (modelPath.isNullOrBlank()) {
             Log.w(TAG, "No on-device LLM installed; deterministic-only enrichment in effect")
             return null
         }
-
-        if (llmInference != null && currentModelPath == modelPath) {
-            return llmInference
+        if (engine != null && engineModelPath == modelPath) {
+            return engine
         }
-
-        try {
-            llmInference?.close()
-        } catch (e: Exception) {
-            Log.w(TAG, "Error closing previous model", e)
-        }
-        llmInference = null
-
-        val options = LlmInference.LlmInferenceOptions.builder()
-            .setModelPath(modelPath)
-            .setMaxTokens(2048)
-            .build()
+        runCatching { engine?.close() }
+        engine = null
         return try {
-            val inference = LlmInference.createFromOptions(context, options)
-            currentModelPath = modelPath
+            val config = EngineConfig(
+                modelPath = modelPath,
+                backend = Backend.CPU(),
+                cacheDir = context.cacheDir.path
+            )
+            val created = Engine(config)
+            created.initialize()
+            engine = created
+            engineModelPath = modelPath
             Log.i(TAG, "On-device LLM loaded (${File(modelPath).length() / 1024 / 1024}MB)")
-            inference
-        } catch (e: Exception) {
-            currentModelPath = null
+            created
+        } catch (e: Throwable) {
+            engineModelPath = null
             Log.e(TAG, "On-device LLM load failed (${e.javaClass.simpleName}): ${e.message}")
             null
         }
@@ -128,12 +150,12 @@ class LocalAIProvider @Inject constructor(
 
     override fun disable() {
         try {
-            llmInference?.close()
+            engine?.close()
         } catch (e: Exception) {
-            Log.w(TAG, "Error closing model", e)
+            Log.w(TAG, "Error closing engine", e)
         }
-        llmInference = null
-        currentModelPath = null
+        engine = null
+        engineModelPath = null
         transcriber.close()
         imageAnalyzer.close()
         Log.i(TAG, "On-device provider unloaded; memory returned to the phone")
@@ -141,26 +163,25 @@ class LocalAIProvider @Inject constructor(
 
     /**
      * Unload the LLM once a processing burst is done. On 6 GB phones the
-     * ~520 MB resident model makes Recora the first target of the low
-     * memory killer and drags the whole device, so the model must not stay
-     * resident after work. Reloading takes about two seconds when the next
-     * request arrives.
+     * resident model makes Recora the first target of the low memory killer
+     * and drags the whole device, so the model must not stay resident after
+     * work. Reloading takes a few seconds when the next request arrives.
      */
     override suspend fun releaseMemory() {
-        // Same lock order as processMemory (inference, then load) so this
-        // can never free a model a live generation is still using.
+        // Same lock order as generation (inference, then load) so this can
+        // never free an engine a live generation is still using.
         inferenceMutex.withLock {
             loadMutex.withLock {
                 try {
-                    llmInference?.close()
+                    engine?.close()
                 } catch (e: Exception) {
-                    Log.w(TAG, "Error unloading model after burst", e)
+                    Log.w(TAG, "Error unloading engine after burst", e)
                 }
-                if (llmInference != null) {
+                if (engine != null) {
                     Log.i(TAG, "LLM unloaded after processing; memory returned")
                 }
-                llmInference = null
-                currentModelPath = null
+                engine = null
+                engineModelPath = null
             }
         }
         transcriber.close()
@@ -223,6 +244,50 @@ class LocalAIProvider @Inject constructor(
         return OnDevicePrompts.mediaPreamble(transcription, labels, ocr)
     }
 
+    // --- Generation core ---
+
+    /**
+     * One-shot generation on a fresh conversation. The native call runs
+     * non-cancellable: WorkManager cancels a worker on every fresh save, and
+     * tearing into a live inference is what segfaulted the previous runtime.
+     */
+    private suspend fun generateOnce(
+        prompt: String,
+        systemInstruction: String?,
+        maxOutputTokens: Int
+    ): String? {
+        val activeEngine = ensureEngine() ?: return null
+        return inferenceMutex.withLock {
+            withContext(NonCancellable) {
+                try {
+                    val config = ConversationConfig(
+                        systemInstruction = systemInstruction?.let { Contents.of(Content.Text(it)) },
+                        maxOutputToken = maxOutputTokens,
+                        thinkingConfig = THINKING_OFF
+                    )
+                    activeEngine.createConversation(config).use { conversation ->
+                        val response = conversation.sendMessage(prompt)
+                        response.plainText()
+                    }
+                } catch (e: Throwable) {
+                    Log.e(TAG, "On-device generation failed (${e.javaClass.simpleName}): ${e.message}")
+                    null
+                }
+            }
+        }
+    }
+
+    private fun Message.plainText(): String {
+        // In litertlm 0.16.x, Message.contents is a Contents wrapper whose
+        // own contents list holds the Content items.
+        val items = contents.contents
+        val parts = ArrayList<String>(items.size)
+        for (item in items) {
+            if (item is Content.Text) parts.add(item.text)
+        }
+        return THINK_BLOCK.replace(parts.joinToString("\n"), "").trim()
+    }
+
     // --- Chat ---
 
     override suspend fun sendMessage(
@@ -231,21 +296,16 @@ class LocalAIProvider @Inject constructor(
         systemPrompt: String,
         toolExecutor: ToolExecutor?
     ): Result<String> = withContext(Dispatchers.IO) {
-        val inference = ensureModelLoaded()
-            ?: return@withContext Result.failure(IllegalStateException("No on-device AI model installed. Download one in Settings."))
-
         val prompt = buildChatPrompt(conversationHistory, message)
-
-        try {
-            val response = inferenceMutex.withLock { inference.generateResponse(prompt) }
-            if (response.isBlank()) {
-                Result.failure(IllegalStateException("Empty response from on-device model"))
-            } else {
-                Result.success(response.trim())
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "On-device chat failed", e)
-            Result.failure(e)
+        val response = generateOnce(
+            prompt = prompt,
+            systemInstruction = OnDevicePrompts.chatSystemPrompt(),
+            maxOutputTokens = CHAT_MAX_OUTPUT_TOKENS
+        )
+        if (response.isNullOrBlank()) {
+            Result.failure(IllegalStateException(if (response == null) "No on-device AI model installed. Download one in Settings." else "Empty response from on-device model"))
+        } else {
+            Result.success(response)
         }
     }
 
@@ -255,52 +315,46 @@ class LocalAIProvider @Inject constructor(
         systemPrompt: String,
         toolExecutor: ToolExecutor?
     ): Flow<ChatStreamEvent> = callbackFlow {
-        var futureRef: ListenableFuture<String>? = null
-
         launch(Dispatchers.IO) {
-            val inference = ensureModelLoaded()
-            if (inference == null) {
+            val activeEngine = ensureEngine()
+            if (activeEngine == null) {
                 trySend(ChatStreamEvent.Error(IllegalStateException("No on-device AI model installed. Download one in Settings.")))
                 close()
                 return@launch
             }
 
             val prompt = buildChatPrompt(conversationHistory, message)
-            val lastResponse = AtomicReference("")
+            var lastLength = 0
 
-            try {
-                // Hold the inference mutex for the whole generation so worker
-                // enrichment and chat can never interleave inside MediaPipe.
-                inferenceMutex.withLock {
-                    val future = inference.generateResponseAsync(
-                        prompt,
-                        ProgressListener<String> { partial, _ ->
-                            val current = partial ?: ""
-                            val previous = lastResponse.get()
-                            if (current.length > previous.length && current.startsWith(previous)) {
-                                trySend(ChatStreamEvent.Content(current.substring(previous.length)))
-                                lastResponse.set(current)
+            inferenceMutex.withLock {
+                val config = ConversationConfig(
+                    systemInstruction = Contents.of(Content.Text(OnDevicePrompts.chatSystemPrompt())),
+                    maxOutputToken = CHAT_MAX_OUTPUT_TOKENS,
+                    thinkingConfig = THINKING_OFF
+                )
+                activeEngine.createConversation(config).use { conversation ->
+                    try {
+                        // Streaming with the LiteRT-LM callback flow; each
+                        // emission is the message so far, so emit deltas.
+                        withContext(NonCancellable) {
+                            conversation.sendMessageAsync(prompt).collect { partial ->
+                                val text = partial.plainText()
+                                if (text.length > lastLength) {
+                                    trySend(ChatStreamEvent.Content(text.substring(lastLength)))
+                                    lastLength = text.length
+                                }
                             }
                         }
-                    )
-                    futureRef = future
-                    val full = future.get()
-                    val previous = lastResponse.get()
-                    if (full.length > previous.length && full.startsWith(previous)) {
-                        trySend(ChatStreamEvent.Content(full.substring(previous.length)))
+                        trySend(ChatStreamEvent.Done)
+                        close()
+                    } catch (e: Throwable) {
+                        trySend(ChatStreamEvent.Error(e))
+                        close()
                     }
-                    trySend(ChatStreamEvent.Done)
                 }
-            } catch (e: Exception) {
-                trySend(ChatStreamEvent.Error(e))
-            } finally {
-                close()
             }
         }
-
-        awaitClose {
-            runCatching { futureRef?.cancel(true) }
-        }
+        awaitClose { }
     }
 
     override suspend fun sendMessageWithMedia(
@@ -326,26 +380,27 @@ class LocalAIProvider @Inject constructor(
         imageData: ImageData?,
         systemPrompt: String,
         toolExecutor: ToolExecutor?
-    ): Flow<ChatStreamEvent> = flow {
-        val mediaPreamble = buildMediaPreamble(audioData, imageData)
-        val userMessage = buildString {
-            append(mediaPreamble ?: "")
-            append(message ?: "(see attached media)")
+    ): Flow<ChatStreamEvent> = callbackFlow {
+        launch(Dispatchers.IO) {
+            val mediaPreamble = buildMediaPreamble(audioData, imageData)
+            val userMessage = buildString {
+                append(mediaPreamble ?: "")
+                append(message ?: "(see attached media)")
+            }
+            sendMessageStream(conversationHistory, userMessage, systemPrompt, toolExecutor)
+                .collect { trySend(it) }
+            close()
         }
-        sendMessageStream(conversationHistory, userMessage, systemPrompt, toolExecutor)
-            .collect { emit(it) }
-    }.flowOn(Dispatchers.IO)
+        awaitClose { }
+    }
 
     private fun buildChatPrompt(conversationHistory: String, message: String): String =
         buildString {
-            append(OnDevicePrompts.chatSystemPrompt())
-            append("\n\n")
             if (conversationHistory.isNotBlank()) {
                 append(conversationHistory.take(MAX_CONTEXT_CHARS))
                 append("\n\n")
             }
-            append("User: ").append(message.trim())
-            append("\nAssistant:")
+            append(message.trim())
         }
 
     // --- Memory enrichment ---
@@ -386,12 +441,6 @@ class LocalAIProvider @Inject constructor(
         val fallback = OnDeviceFallback.enrich(fallbackInputs)
 
         // 2) LLM refinement when a model is installed.
-        val inference = ensureModelLoaded()
-        if (inference == null) {
-            Log.i(TAG, "Enrichment completed with deterministic on-device signals only")
-            return@withContext Result.success(fallback)
-        }
-
         val prompt = OnDevicePrompts.enrichmentPrompt(
             userText = userText,
             ocrText = ocrText,
@@ -403,29 +452,33 @@ class LocalAIProvider @Inject constructor(
             existingCollections = existingCollections
         )
 
-        try {
-            val response = inferenceMutex.withLock { inference.generateResponse(prompt) }
-            val parsed = OnDeviceJsonParser.parse(response, gson)
-            if (parsed == null) {
-                Log.w(TAG, "On-device LLM output unusable; using deterministic enrichment")
-                return@withContext Result.success(fallback)
-            }
-            var merged = parsed.copy(
-                audioTranscription = (transcription ?: parsed.audioTranscription ?: fallback.audioTranscription)
-                    ?.take(MAX_TRANSCRIPTION_CHARS),
-                imageAnalysis = (parsed.imageAnalysis ?: fallback.imageAnalysis)
-                    ?.take(MAX_IMAGE_ANALYSIS_CHARS)
-            )
-            if (merged.tags.isEmpty()) {
-                // A model answer without usable tags must not degrade the
-                // memory below what the deterministic signals can give.
-                merged = merged.copy(tags = fallback.tags)
-            }
-            Result.success(merged)
-        } catch (e: Exception) {
-            Log.e(TAG, "On-device enrichment failed; using deterministic fallback", e)
-            Result.success(fallback)
+        val response = generateOnce(
+            prompt = prompt,
+            systemInstruction = null,
+            maxOutputTokens = ENRICHMENT_MAX_OUTPUT_TOKENS
+        )
+        if (response == null) {
+            Log.i(TAG, "Enrichment completed with deterministic on-device signals only")
+            return@withContext Result.success(fallback)
         }
+
+        val parsed = OnDeviceJsonParser.parse(response, gson)
+        if (parsed == null) {
+            Log.w(TAG, "On-device LLM output unusable; using deterministic enrichment")
+            return@withContext Result.success(fallback)
+        }
+        var merged = parsed.copy(
+            audioTranscription = (transcription ?: parsed.audioTranscription ?: fallback.audioTranscription)
+                ?.take(MAX_TRANSCRIPTION_CHARS),
+            imageAnalysis = (parsed.imageAnalysis ?: fallback.imageAnalysis)
+                ?.take(MAX_IMAGE_ANALYSIS_CHARS)
+        )
+        if (merged.tags.isEmpty()) {
+            // A model answer without usable tags must not degrade the
+            // memory below what the deterministic signals can give.
+            merged = merged.copy(tags = fallback.tags)
+        }
+        Result.success(merged)
     }
 
     // --- User context profile ---
@@ -433,37 +486,24 @@ class LocalAIProvider @Inject constructor(
     override suspend fun generateUserContext(memoryText: String): Result<String> = withContext(Dispatchers.IO) {
         if (memoryText.isBlank()) return@withContext Result.success("")
 
-        val inference = ensureModelLoaded()
-            ?: return@withContext Result.success(memoryText.take(600))
-
-        try {
-            if (memoryText.length <= CONTEXT_BATCH_CHARS) {
-                Result.success(summarize(inference, memoryText))
-            } else {
-                // Map-reduce: small models degrade badly past a couple of
-                // thousand tokens, so summarize in batches then merge.
-                val batches = memoryText.chunked(CONTEXT_BATCH_CHARS)
-                val partials = batches.mapNotNull { batch ->
-                    runCatching { summarize(inference, batch) }.getOrNull()
-                        ?.takeIf { it.isNotBlank() }
-                }
-                if (partials.isEmpty()) return@withContext Result.success(memoryText.take(600))
-                val merged = summarize(inference, OnDevicePrompts.userContextMergePrompt(partials))
-                Result.success(merged)
+        if (memoryText.length <= CONTEXT_BATCH_CHARS) {
+            val summary = generateOnce(memoryText, OnDevicePrompts.userContextPrompt(), ENRICHMENT_MAX_OUTPUT_TOKENS)
+            Result.success(summary ?: memoryText.take(600))
+        } else {
+            // Map-reduce: small models degrade badly past a couple of
+            // thousand tokens, so summarize in batches then merge.
+            val batches = memoryText.chunked(CONTEXT_BATCH_CHARS)
+            val partials = batches.mapNotNull { batch ->
+                generateOnce(batch, OnDevicePrompts.userContextPrompt(), ENRICHMENT_MAX_OUTPUT_TOKENS)
+                    ?.takeIf { it.isNotBlank() }
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "On-device user context failed", e)
-            Result.success(memoryText.take(600))
+            if (partials.isEmpty()) return@withContext Result.success(memoryText.take(600))
+            val merged = generateOnce(
+                OnDevicePrompts.userContextMergePrompt(partials),
+                OnDevicePrompts.userContextPrompt(),
+                ENRICHMENT_MAX_OUTPUT_TOKENS
+            )
+            Result.success(merged ?: memoryText.take(600))
         }
     }
-
-    private suspend fun summarize(inference: LlmInference, text: String): String =
-        inferenceMutex.withLock {
-            val prompt = buildString {
-                append(OnDevicePrompts.userContextPrompt())
-                append('\n')
-                append(text)
-            }
-            inference.generateResponse(prompt).trim()
-        }
 }
