@@ -34,39 +34,42 @@ object OnDeviceModelRegistry {
     )
 
     /**
-     * Default local LLM, bundled in the APK. Qwen 2.5 0.5B instruct, q8
-     * quantised for MediaPipe LlmInference. A fresh install works offline
-     * immediately: the bytes ship inside the app and install on first use.
+     * Default local LLM, bundled in the APK. Qwen 3 0.6B with dynamic
+     * int4 weights runs on the LiteRT-LM engine. A fresh install works
+     * offline immediately: the bytes ship inside the app and install on
+     * first use. Qwen 3 gives noticeably better tags and titles than the
+     * 2.5 0.5B it replaces, from a smaller file.
      */
-    val QWEN2_5_0_5B = OnDeviceModel(
-        id = "qwen25-0b5-q8",
+    val QWEN3_0_6B = OnDeviceModel(
+        id = "qwen3-0b6",
         kind = Kind.LLM,
-        displayName = "Qwen 2.5 0.5B",
-        description = "Built into the app, works immediately with no download. Download Qwen 2.5 1.5B for the best quality.",
+        displayName = "Qwen 3 0.6B",
+        description = "Built into the app, works immediately with no download. Download Qwen 3 1.7B for the best quality.",
         license = "Apache-2.0",
-        url = "https://huggingface.co/litert-community/Qwen2.5-0.5B-Instruct/resolve/main/Qwen2.5-0.5B-Instruct_multi-prefill-seq_q8_ekv1280.task",
-        fileName = "qwen25-0.5b-instruct-q8.task",
-        sizeBytes = 546_660_344L,
-        sha256 = "e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2",
+        url = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
+        fileName = "qwen3-0.6b-wi4b32.litertlm",
+        sizeBytes = 344_671_744L,
+        sha256 = "03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856",
         bundled = true,
-        assetPath = "models/qwen25-0.5b-instruct-q8.task"
+        assetPath = "models/qwen3-0.6b-wi4b32.litertlm"
     )
 
     /**
-     * Higher-quality tier for phones with RAM to spare (~1.6 GB resident).
-     * Same pipeline, noticeably smarter enrichment and chat. Optional
-     * download; the bundled 0.5B already covers the base experience.
+     * Higher-quality tier for phones with RAM to spare. Qwen 3 1.7B with
+     * dynamic int4 weights, the same engine, noticeably smarter enrichment
+     * and chat. Optional download; the bundled 0.6B covers the base
+     * experience.
      */
-    val QWEN2_5_1_5B = OnDeviceModel(
-        id = "qwen25-1b5-q8",
+    val QWEN3_1_7B = OnDeviceModel(
+        id = "qwen3-1b7",
         kind = Kind.LLM,
-        displayName = "Qwen 2.5 1.5B",
-        description = "Higher quality. ~1.5 GB download, needs more RAM.",
+        displayName = "Qwen 3 1.7B",
+        description = "Higher quality. ~1 GB download, needs more RAM.",
         license = "Apache-2.0",
-        url = "https://huggingface.co/litert-community/Qwen2.5-1.5B-Instruct/resolve/main/Qwen2.5-1.5B-Instruct_seq128_q8_ekv4096.task",
-        fileName = "qwen25-1.5b-instruct-q8.task",
-        sizeBytes = 1_567_364_648L,
-        sha256 = "98c289e1c43cc592ac535594d5de4bdde449e8dc012ac66909064b6880f8b717"
+        url = "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/main/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
+        fileName = "qwen3-1.7b-wi4b32.litertlm",
+        sizeBytes = 977_184_032L,
+        sha256 = "2a72330b504a6596d53a2c00923c57173b10f1b83e6a541213ffec08d1fc5de8"
     )
 
     /**
@@ -90,7 +93,7 @@ object OnDeviceModelRegistry {
         assetPath = "models/vosk-small-en-us-0.15.zip"
     )
 
-    val all: List<OnDeviceModel> = listOf(QWEN2_5_0_5B, QWEN2_5_1_5B, VOSK_SMALL_EN)
+    val all: List<OnDeviceModel> = listOf(QWEN3_0_6B, QWEN3_1_7B, VOSK_SMALL_EN)
 
     val llmModels: List<OnDeviceModel> = all.filter { it.kind == Kind.LLM }
 

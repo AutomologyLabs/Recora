@@ -33,13 +33,13 @@ class OnDeviceModelRegistryTest {
     }
 
     @Test
-    fun bundledLlmIsTheSameArtifactAsTheVerifiedDownloadTier() {
-        val bundled = OnDeviceModelRegistry.QWEN2_5_0_5B
+    fun bundledLlmIsPinnedToTheVerifiedQwen3Artifact() {
+        val bundled = OnDeviceModelRegistry.QWEN3_0_6B
         assertTrue("the default LLM must ship inside the APK", bundled.bundled)
-        assertEquals(546_660_344L, bundled.sizeBytes)
-        // Pinned against a full verified download; MediaPipe requires the
-        // SentencePiece tokenizer that older .litertlm builds lack.
-        assertEquals("e608953f169aeb1bd7b9155fec2559825e08453fc209b84eda3a781ed0452fd2", bundled.sha256)
+        // LiteRT-LM format, pinned against a full verified download; the
+        // older MediaPipe-era task files crashed that retired runtime.
+        assertEquals(344_671_744L, bundled.sizeBytes)
+        assertEquals("03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856", bundled.sha256)
     }
 
     @Test
@@ -69,8 +69,8 @@ class OnDeviceModelRegistryTest {
 
     @Test
     fun byId_resolvesKnownModels() {
-        assertEquals("qwen25-0b5-q8", OnDeviceModelRegistry.byId("qwen25-0b5-q8")?.id)
-        assertEquals("qwen25-1b5-q8", OnDeviceModelRegistry.byId("qwen25-1b5-q8")?.id)
+        assertEquals("qwen3-0b6", OnDeviceModelRegistry.byId("qwen3-0b6")?.id)
+        assertEquals("qwen3-1b7", OnDeviceModelRegistry.byId("qwen3-1b7")?.id)
         assertEquals("vosk-small-en-us", OnDeviceModelRegistry.byId("vosk-small-en-us")?.id)
         assertEquals(null, OnDeviceModelRegistry.byId("nope"))
     }
