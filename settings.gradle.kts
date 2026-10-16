@@ -5,7 +5,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.google.devtools.ksp") version "2.0.21-1.0.27" apply false
+        id("com.google.devtools.ksp") version "2.2.21-2.0.5" apply false
     }
 }
 dependencyResolutionManagement {

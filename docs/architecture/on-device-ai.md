@@ -34,22 +34,31 @@ Design constraints that drove the choices:
 
 | Model | Purpose | Size | How it arrives |
 |---|---|---|---|
-| Qwen 2.5 0.5B Instruct (q8) | built-in LLM, zero setup | ~520 MB | bundled in the APK |
+| Qwen 3 0.6B (dynamic int4) | built-in LLM, zero setup | ~330 MB | bundled in the APK |
 | Vosk small en-US 0.15 | speech-to-text | ~40 MB | bundled in the APK |
-| Qwen 2.5 1.5B Instruct (q8) | best quality tier | ~1.5 GB | on-demand download |
+| Qwen 3 1.7B (dynamic int4) | best quality tier | ~977 MB | on-demand download |
 
-A fresh install works fully offline immediately: the bundled Qwen 0.5B and
+A fresh install works fully offline immediately: the bundled Qwen 3 and
 Vosk models ship inside the APK and are copied into private storage (digest
 verified) on first use. The binaries are fetched at build time by the
-`downloadBundledModels` Gradle task, so git stays free of 500MB+ blobs while
-the APK still carries them (around 590 MB per ABI with both models). The
-optional 1.5B download wins over the bundled 0.5B when present; the bundled
-model is the floor that never goes away.
+`downloadBundledModels` Gradle task (which also sweeps stale artifacts from
+older bundle definitions), so git stays free of 400MB+ blobs while the APK
+still carries them. The optional Qwen 3 1.7B download wins over the bundled
+0.6B when present; the bundled model is the floor that never goes away.
 
-The bundled LLM is the exact `.task` artifact MediaPipe LlmInference
-expects. SmolLM2's `.litertlm` build was tried first (much smaller) but
-ships without the SentencePiece tokenizer this runtime requires, so a
-135M tier remains an open option only for newer LiteRT runtimes.
+The LLM runs on Google's LiteRT-LM engine (com.google.ai.edge.litertlm),
+the production runtime behind Chrome and the AI Edge Gallery. Three
+runtimes were tried against real hardware before this one: MediaPipe
+tasks-genai 0.10.27 and 0.10.35 both segfaulted inside the engine during
+generation (24 identical native crashes recorded), and the legacy
+`.tflite`-era model formats fail to load on it entirely. LiteRT-LM loads
+the litert-community model files natively, completes generation, and
+unloads cleanly.
+
+The engine loads a model only while work exists: after a processing burst
+the worker releases it, returning hundreds of MB to the system, because on
+6 GB phones a permanently resident model made Recora the first target of
+the low memory killer and dragged the whole device.
 
 Resolution order: largest installed download, then the bundled model
 (installing from assets if needed), then the legacy custom-file path.
