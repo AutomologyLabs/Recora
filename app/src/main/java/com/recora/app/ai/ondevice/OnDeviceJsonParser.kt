@@ -77,14 +77,16 @@ object OnDeviceJsonParser {
     }
 
     fun sanitize(dto: AiAnalysisDto): AiAnalysisDto = AiAnalysisDto(
-        title = dto.title.trim().take(MAX_TITLE).ifBlank { "Memory" },
-        summary = dto.summary.trim().take(MAX_SUMMARY),
+        title = stripScriptMixing(dto.title).trim().take(MAX_TITLE).ifBlank { "Memory" },
+        summary = stripScriptMixing(dto.summary).trim().take(MAX_SUMMARY),
         tags = dto.tags
             .mapNotNull { it?.trim()?.lowercase()?.replace(Regex("""\s+"""), " ") }
             .filter { it.length >= 2 && it.length <= MAX_TAG_LENGTH }
             .filter { tag ->
                 tag !in JUNK_TAGS && !tag.split(" ").all { it in JUNK_TAGS }
             }
+            .map { stripScriptMixing(it) }
+            .filter { it.length >= 2 }
             .distinct()
             .take(MAX_TAGS),
         imageAnalysis = dto.imageAnalysis?.trim()?.take(MAX_IMAGE_ANALYSIS)?.ifBlank { null },
@@ -96,6 +98,61 @@ object OnDeviceJsonParser {
             ?.distinct()
             ?.take(MAX_COLLECTIONS)
     )
+
+    /**
+     * Strips characters from a foreign script when the string is almost
+     * entirely Latin. Small models occasionally splice artifacts from
+     * their training languages into English output; those characters
+     * never survive into titles, summaries or tags.
+     */
+    fun stripScriptMixing(text: String): String {
+        if (text.isEmpty()) return text
+        val latin = text.count { it.code in 0x41..0x5A || it.code in 0x61..0x7A }
+        val letters = text.count { it.isLetter() }
+        if (letters == 0 || latin < letters * 4 / 5) return text
+        val cleaned = text.filter { !it.isLetter() || it.code in 0x41..0x5A || it.code in 0x61..0x7A }
+        return cleaned.replace(Regex("""[ ]{2,}"""), " ").trim()
+    }
+
+    /**
+     * Keeps only tags whose words are grounded in the memory's own source
+     * material (user text, OCR, transcript, labels, bookmark fields), so a
+     * small model cannot invent misspelled or hallucinated terms. Prefix
+     * matching in both directions tolerates plurals. Tags whose words all
+     * check out survive; the rest drop.
+     */
+    fun groundedTags(tags: List<String>, vararg sources: String?): List<String> {
+        val sourceWords = HashSet<String>()
+        val sourceBlobs = ArrayList<String>()
+        for (s in sources) {
+            if (s.isNullOrBlank()) continue
+            sourceBlobs.add(s.lowercase())
+            s.lowercase().split(Regex("""[^a-z0-9]+""")).forEach { w ->
+                if (w.length >= 2) sourceWords.add(w)
+            }
+        }
+        if (sourceWords.isEmpty()) return tags
+
+        fun wordGrounded(word: String): Boolean {
+            if (word.isEmpty()) return false
+            if (word in sourceWords) return true
+            for (sw in sourceWords) {
+                if (sw.length >= 3 && word.length >= 3) {
+                    // Plural tolerance only: one letter, or an explicit -es
+                    // plural. Anything longer is an invention, not a plural.
+                    if (word.startsWith(sw) && (word.length - sw.length <= 1 || word == sw + "es")) return true
+                    if (sw.startsWith(word) && (sw.length - word.length <= 1 || sw == word + "es")) return true
+                }
+            }
+            return false
+        }
+
+        return tags.filter { tag ->
+            if (tag.isBlank()) return@filter false
+            if (sourceBlobs.any { it.contains(tag) }) return@filter true
+            tag.lowercase().split(Regex("""[ -]+""")).all { wordGrounded(it) }
+        }
+    }
 
     private fun sanitizeActions(actions: List<ActionDto>?): List<ActionDto> {
         if (actions == null) return emptyList()

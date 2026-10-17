@@ -43,8 +43,8 @@ object OnDeviceModelRegistry {
     val QWEN3_0_6B = OnDeviceModel(
         id = "qwen3-0b6",
         kind = Kind.LLM,
-        displayName = "Qwen 3 0.6B",
-        description = "Built into the app, works immediately with no download. Download Qwen 3 1.7B for the best quality.",
+        displayName = "Recorai Core (Qwen 3 0.6B)",
+        description = "Built into the app, works immediately with no download. Download Recorai Pro for the best quality.",
         license = "Apache-2.0",
         url = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
         fileName = "qwen3-0.6b-wi4b32.litertlm",
@@ -63,7 +63,7 @@ object OnDeviceModelRegistry {
     val QWEN3_1_7B = OnDeviceModel(
         id = "qwen3-1b7",
         kind = Kind.LLM,
-        displayName = "Qwen 3 1.7B",
+        displayName = "Recorai Pro (Qwen 3 1.7B)",
         description = "Higher quality. ~1 GB download, needs more RAM.",
         license = "Apache-2.0",
         url = "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/main/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
@@ -80,8 +80,8 @@ object OnDeviceModelRegistry {
     val VOSK_SMALL_EN = OnDeviceModel(
         id = "vosk-small-en-us",
         kind = Kind.STT,
-        displayName = "Vosk Speech (small, en-US)",
-        description = "Offline audio transcription. English. Built into the app.",
+        displayName = "Recorai Voice (Vosk, en-US)",
+        description = "Offline voice transcription, built into the app. English.",
         license = "Apache-2.0",
         url = "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
         fileName = "vosk-small-en-us-0.15.zip",

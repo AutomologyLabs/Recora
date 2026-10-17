@@ -115,12 +115,12 @@
     <string name="settings_ai_provider_auto">Auto (cloud quand en ligne)</string>
     <string name="settings_ai_provider_auto_description">Utilise votre IA cloud quand internet est disponible et le modele du telephone hors ligne. Choisissez et configurez un fournisseur cloud ci-dessous pour la meilleure qualite.</string>
     <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_local">Sur l\'appareil (reste sur ce téléphone)</string>
+    <string name="settings_ai_provider_local">Recorai (reste sur ce telephone)</string>
     <string name="settings_ai_provider_custom">Personnalisé</string>
     <string name="settings_gemini_api_key_label">Clé API Gemini</string>
     <string name="settings_groq_api_key_label">Clé API Groq</string>
-    <string name="settings_local_model_title">Modèles d\'IA sur l\'appareil</string>
-    <string name="settings_local_model_description">Téléchargez une fois, puis toute l\'IA fonctionne hors ligne sur ce téléphone : transcription, vision et génération de texte. Aucune donnée ne quitte l\'appareil.</string>
+    <string name="settings_local_model_title">Recorai : modeles d\'IA sur l\'appareil</string>
+    <string name="settings_local_model_description">Recorai fonctionne hors ligne sur ce telephone : transcription, vision et generation de texte. Telechargez une fois ; aucune donnee ne quitte l\'appareil.</string>
     <string name="settings_local_model_import">Importer un modèle (.bin, .literlm, .task)</string>
     <string name="settings_ondevice_download">Télécharger (%1$d Mo)</string>
     <string name="settings_ondevice_downloading">Téléchargement… %1$d%%</string>
@@ -293,7 +293,7 @@
     <string name="chat_sheet_mic_title">Accès au microphone</string>
     <string name="chat_sheet_mic_body">Recora a besoin d\'accéder au microphone pour envoyer des messages vocaux à Gemini.</string>
     <string name="chat_cd_attach">Joindre</string>
-    <string name="chat_input_placeholder">Demande à Gemini…</string>
+    <string name="chat_input_placeholder">Demandez a Recorai…</string>
     <string name="chat_cd_stop_recording">Arrêter l\'enregistrement</string>
     <string name="chat_cd_send">Envoyer</string>
     <string name="chat_cd_record_audio">Enregistrer un audio</string>

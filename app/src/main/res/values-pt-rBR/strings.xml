@@ -115,12 +115,12 @@
     <string name="settings_ai_provider_auto">Auto (nuvem quando online)</string>
     <string name="settings_ai_provider_auto_description">Usa sua IA na nuvem quando ha internet e o modelo do telefone quando nao ha. Escolha e configure um provedor de nuvem abaixo para obter a melhor qualidade.</string>
     <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_local">No dispositivo (fica neste aparelho)</string>
+    <string name="settings_ai_provider_local">Recorai (fica neste aparelho)</string>
     <string name="settings_ai_provider_custom">Personalizado</string>
     <string name="settings_gemini_api_key_label">Chave da API Gemini</string>
     <string name="settings_groq_api_key_label">Chave da API Groq</string>
-    <string name="settings_local_model_title">Modelos de IA no dispositivo</string>
-    <string name="settings_local_model_description">Baixe uma vez e toda a IA roda totalmente offline neste aparelho: transcrição, visão e geração de texto. Nenhum dado sai do dispositivo.</string>
+    <string name="settings_local_model_title">Recorai: modelos de IA no dispositivo</string>
+    <string name="settings_local_model_description">Recorai roda totalmente offline neste aparelho: transcricao, visao e geracao de texto. Baixe uma vez; nenhum dado sai do dispositivo.</string>
     <string name="settings_local_model_import">Importar modelo (.bin, .literlm, .task)</string>
     <string name="settings_ondevice_download">Baixar (%1$d MB)</string>
     <string name="settings_ondevice_downloading">Baixando… %1$d%%</string>
@@ -293,7 +293,7 @@
     <string name="chat_sheet_mic_title">Acesso ao microfone</string>
     <string name="chat_sheet_mic_body">O Recora precisa de acesso ao microfone para enviar mensagens de voz para o Gemini.</string>
     <string name="chat_cd_attach">Anexar</string>
-    <string name="chat_input_placeholder">Pergunte ao Gemini…</string>
+    <string name="chat_input_placeholder">Pergunte ao Recorai…</string>
     <string name="chat_cd_stop_recording">Parar gravação</string>
     <string name="chat_cd_send">Enviar</string>
     <string name="chat_cd_record_audio">Gravar áudio</string>

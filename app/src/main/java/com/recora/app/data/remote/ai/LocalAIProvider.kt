@@ -93,7 +93,7 @@ class LocalAIProvider @Inject constructor(
         }
     }
 
-    override val providerName: String = "On-Device AI"
+    override val providerName: String = "Recorai (On-Device)"
 
     private var engine: Engine? = null
     private var engineModelPath: String? = null
@@ -473,9 +473,20 @@ class LocalAIProvider @Inject constructor(
             imageAnalysis = (parsed.imageAnalysis ?: fallback.imageAnalysis)
                 ?.take(MAX_IMAGE_ANALYSIS_CHARS)
         )
+        // Ground the model tags in this memory's own material so invented
+        // or misspelled terms never reach the database; whatever survives
+        // joins the deterministic labels instead of replacing them.
+        val sourceMaterial = listOf(
+            userText, ocrText, transcription, bookmarkTitle, bookmarkDescription
+        ).filterNotNull().joinToString("\n")
+        val grounded = OnDeviceJsonParser.groundedTags(
+            merged.tags,
+            sourceMaterial,
+            imageLabels.joinToString(", ") { it.substringBefore(" (") }
+        )
+        val groundedTags = (grounded + fallback.tags).distinct().take(8)
+        merged = merged.copy(tags = groundedTags)
         if (merged.tags.isEmpty()) {
-            // A model answer without usable tags must not degrade the
-            // memory below what the deterministic signals can give.
             merged = merged.copy(tags = fallback.tags)
         }
         Result.success(merged)

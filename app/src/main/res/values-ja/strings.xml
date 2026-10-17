@@ -115,12 +115,12 @@
     <string name="settings_ai_provider_auto">自動（オンライン時はクラウド）</string>
     <string name="settings_ai_provider_auto_description">インターネット接続時はクラウドAIを、オフライン時はスマホ内蔵モデルを使用します。最高品質のために下でクラウドプロバイダを選んで設定してください。</string>
     <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_local">デバイス上（このスマホから出ません）</string>
+    <string name="settings_ai_provider_local">Recorai（スマホから出ません）</string>
     <string name="settings_ai_provider_custom">カスタム</string>
     <string name="settings_gemini_api_key_label">Gemini APIキー</string>
     <string name="settings_groq_api_key_label">Groq APIキー</string>
-    <string name="settings_local_model_title">デバイス上AIモデル</string>
-    <string name="settings_local_model_description">一度ダウンロードすれば、文字起こし・画像認識・テキスト生成もすべて完全オフラインで動作します。データは端末の外に出ません。</string>
+    <string name="settings_local_model_title">Recorai: デバイス上AIモデル</string>
+    <string name="settings_local_model_description">Recoraiはこのスマホで完全オフラインで動作します。一度ダウンロードすれば、データは端末の外に出ません。</string>
     <string name="settings_local_model_import">モデルをインポート (.bin、.literlm、.task)</string>
     <string name="settings_ondevice_download">ダウンロード（%1$d MB）</string>
     <string name="settings_ondevice_downloading">ダウンロード中… %1$d%%</string>
@@ -293,7 +293,7 @@
     <string name="chat_sheet_mic_title">マイクへのアクセス</string>
     <string name="chat_sheet_mic_body">Geminiに音声メッセージを送信するためにRecoraはマイクへのアクセスが必要です。</string>
     <string name="chat_cd_attach">添付</string>
-    <string name="chat_input_placeholder">Geminiに質問…</string>
+    <string name="chat_input_placeholder">Recoraiに聞く…</string>
     <string name="chat_cd_stop_recording">録音を停止</string>
     <string name="chat_cd_send">送信</string>
     <string name="chat_cd_record_audio">音声を録音</string>
