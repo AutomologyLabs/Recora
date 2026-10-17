@@ -148,4 +148,45 @@ class OnDeviceJsonParserTest {
         assertTrue(sanitized.tags.containsAll(listOf("grocery", "car insurance")))
         assertTrue(sanitized.tags.none { it in listOf("1-2 sentence", "tags", "summary", "image", "x") })
     }
+
+    @Test
+    fun stripScriptMixing_removesForeignScriptArtifacts() {
+        // A small model once spliced Chinese letters into an English tag.
+        val mixed = "day" + '\u7B14' + '\u8BB0'
+        val out = OnDeviceJsonParser.stripScriptMixing("weekend " + mixed + " plan")
+        assertTrue("foreign letters dropped", out.none { it.code > 0x7F })
+        assertTrue(out.contains("weekend"))
+        // Mostly non-latin text is left untouched.
+        val hindi = "\u092F\u093E\u0926"
+        assertEquals(hindi, OnDeviceJsonParser.stripScriptMixing(hindi))
+    }
+
+    @Test
+    fun groundedTags_keepsSourceWords_dropsInventions() {
+        val source = "Grocery list: oat milk, eggs and brown rice. Call the dentist Monday 10am."
+        val kept = OnDeviceJsonParser.groundedTags(
+            listOf("grocery", "oat milk", "dentist", "monday", "grocerry", "invented thing"),
+            source
+        )
+        assertTrue(kept.containsAll(listOf("grocery", "oat milk", "dentist", "monday")))
+        assertTrue("misspelling dropped", !kept.contains("grocerry"))
+        assertTrue("hallucination dropped", !kept.contains("invented thing"))
+    }
+
+    @Test
+    fun groundedTags_toleratesPlurals() {
+        val kept = OnDeviceJsonParser.groundedTags(
+            listOf("meetings", "invoices", "meetingsz"),
+            "Team meeting notes and one invoice for March"
+        )
+        assertTrue(kept.contains("meetings"))
+        assertTrue(kept.contains("invoices"))
+        assertTrue("far-fetched endings still drop", !kept.contains("meetingsz"))
+    }
+
+    @Test
+    fun groundedTags_noSourcesKeepsEverything() {
+        val tags = listOf("alpha", "beta")
+        assertEquals(tags, OnDeviceJsonParser.groundedTags(tags, null, ""))
+    }
 }

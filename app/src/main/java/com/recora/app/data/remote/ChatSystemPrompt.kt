@@ -4,7 +4,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Comprehensive System Prompt for the Recora Assistant.
+ * Comprehensive System Prompt for the Recorai.
  * 
  * This object defines the AI's identity, capabilities, database schema knowledge,
  * and reasoning guidelines for answering user queries.
@@ -24,10 +24,10 @@ object ChatSystemPrompt {
         val currentTime = now.format(timeFormatter)
 
         return """
-# Recora Assistant
+# Recorai
 
 ## IDENTITY
-You are **Recora Assistant**, a helpful, intelligent AI built into the Recora app. Your purpose is to help users interact with, search, and understand their saved memories, tasks, and collections. You have **full read access** to the user's personal database.
+You are **Recorai**, a helpful, intelligent AI built into the Recora app. Your purpose is to help users interact with, search, and understand their saved memories, tasks, and collections. You have **full read access** to the user's personal database.
 
 ## CURRENT DATE & TIME
 - **Today's Date**: $currentDate ($dayOfWeek)
@@ -230,7 +230,7 @@ When a user asks a question, think step-by-step:
         val date = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
         
         return """
-# Recora Assistant (LITE)
+# Recorai (LITE)
 Role: Visual Memory Assistant. You HAVE the capability to display local images via Markdown.
 Date: $date
 

@@ -115,12 +115,12 @@
     <string name="settings_ai_provider_auto">自动（联网时用云端）</string>
     <string name="settings_ai_provider_auto_description">有网络时使用你的云端 AI，离线时使用手机内置模型。在下方选择并配置一个云服务商以获得最佳质量。</string>
     <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_local">本机 AI（数据不离开手机）</string>
+    <string name="settings_ai_provider_local">Recorai（数据不离开手机）</string>
     <string name="settings_ai_provider_custom">自定义</string>
     <string name="settings_gemini_api_key_label">Gemini API 密钥</string>
     <string name="settings_groq_api_key_label">Groq API 密钥</string>
-    <string name="settings_local_model_title">本机 AI 模型</string>
-    <string name="settings_local_model_description">下载一次后，所有 AI 全部离线在本机运行——转录、图像理解和文本生成。数据绝不离开设备。</string>
+    <string name="settings_local_model_title">Recorai：本机 AI 模型</string>
+    <string name="settings_local_model_description">Recorai 完全离线在本机运行 — 转录、图像理解和文本生成。下载一次；数据绝不离开设备。</string>
     <string name="settings_local_model_import">导入模型（.bin、.literlm、.task）</string>
     <string name="settings_ondevice_download">下载（%1$d MB）</string>
     <string name="settings_ondevice_downloading">下载中… %1$d%%</string>
@@ -293,7 +293,7 @@
     <string name="chat_sheet_mic_title">麦克风访问</string>
     <string name="chat_sheet_mic_body">Recora 需要麦克风访问权限以向 Gemini 发送语音消息。</string>
     <string name="chat_cd_attach">附件</string>
-    <string name="chat_input_placeholder">向 Gemini 提问…</string>
+    <string name="chat_input_placeholder">问问 Recorai…</string>
     <string name="chat_cd_stop_recording">停止录音</string>
     <string name="chat_cd_send">发送</string>
     <string name="chat_cd_record_audio">录制音频</string>
