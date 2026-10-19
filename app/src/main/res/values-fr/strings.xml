@@ -652,7 +652,7 @@
     <string name="gallery_trash_empty">La corbeille est vide</string>
     <string name="gallery_hidden_empty">Rien n’est masqué</string>
     <string name="gallery_empty_memories">Rien ici pour le moment. Enregistrez un souvenir avec le bouton +.</string>
-    <string name="gallery_pinch_hint">Pincez pour basculer entre jours, mois et années</string>
+    <string name="gallery_pinch_hint">Pincez pour changer la taille de la grille</string>
     <string name="gallery_cd_pinch_zoom">Changer le zoom de la chronologie</string>
     <string name="timeline_today">Aujourd’hui</string>
     <string name="timeline_yesterday">Hier</string>

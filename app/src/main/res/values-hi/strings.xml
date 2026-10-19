@@ -652,7 +652,7 @@
     <string name="gallery_trash_empty">कचरा खाली है</string>
     <string name="gallery_hidden_empty">कुछ भी छिपा नहीं है</string>
     <string name="gallery_empty_memories">अभी कुछ नहीं है। + बटन से एक मेमोरी सेव करें।</string>
-    <string name="gallery_pinch_hint">दिन, महीने और साल के बीच स्विच करने के लिए पिंच करें</string>
+    <string name="gallery_pinch_hint">ग्रिड का आकार बदलने के लिए पिंच करें</string>
     <string name="gallery_cd_pinch_zoom">टाइमलाइन ज़ूम बदलें</string>
     <string name="timeline_today">आज</string>
     <string name="timeline_yesterday">कल</string>

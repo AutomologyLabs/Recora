@@ -652,7 +652,7 @@
     <string name="gallery_trash_empty">A lixeira está vazia</string>
     <string name="gallery_hidden_empty">Nada está oculto</string>
     <string name="gallery_empty_memories">Nada por aqui ainda. Salve uma lembrança com o botão +.</string>
-    <string name="gallery_pinch_hint">Pinça para alternar entre dias, meses e anos</string>
+    <string name="gallery_pinch_hint">Pince para mudar o tamanho da grade</string>
     <string name="gallery_cd_pinch_zoom">Alternar zoom da linha do tempo</string>
     <string name="timeline_today">Hoje</string>
     <string name="timeline_yesterday">Ontem</string>

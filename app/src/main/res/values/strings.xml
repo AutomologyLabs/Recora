@@ -130,7 +130,7 @@
     <string name="gallery_trash_empty">Trash is empty</string>
     <string name="gallery_hidden_empty">Nothing is hidden</string>
     <string name="gallery_empty_memories">Nothing here yet. Save a memory with the + button.</string>
-    <string name="gallery_pinch_hint">Pinch to switch between days, months, and years</string>
+    <string name="gallery_pinch_hint">Pinch to change grid size</string>
     <string name="gallery_cd_pinch_zoom">Switch timeline zoom</string>
     <string name="post_capture_tags_title">Tags</string>
     <string name="post_capture_tags_placeholder">Add a tag</string>

@@ -652,7 +652,7 @@
     <string name="gallery_trash_empty">La papelera está vacía</string>
     <string name="gallery_hidden_empty">Nada está oculto</string>
     <string name="gallery_empty_memories">Todavía no hay nada. Guarda un recuerdo con el botón +.</string>
-    <string name="gallery_pinch_hint">Pellizca para cambiar entre días, meses y años</string>
+    <string name="gallery_pinch_hint">Pellizca para cambiar el tamano de la cuadricula</string>
     <string name="gallery_cd_pinch_zoom">Cambiar zoom de la línea de tiempo</string>
     <string name="timeline_today">Hoy</string>
     <string name="timeline_yesterday">Ayer</string>
