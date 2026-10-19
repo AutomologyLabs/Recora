@@ -33,7 +33,7 @@ class OnDeviceModelManagerTest {
 
     @Before
     fun setUp() {
-        manager = OnDeviceModelManager(context)
+        manager = OnDeviceModelManager(context, com.recora.app.ai.ondevice.DiagnosticsBuffer(RuntimeEnvironment.getApplication()))
         server = MockWebServer()
         server.start()
         context.filesDir.resolve("ondevice_models").deleteRecursively()

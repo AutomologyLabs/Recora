@@ -49,7 +49,9 @@ class SettingsViewModel @Inject constructor(
     private val memoryRepository: com.recora.app.data.repository.MemoryRepository,
     private val openAICompatibleProvider: com.recora.app.data.remote.ai.OpenAICompatibleProvider,
     private val geminiProvider: com.recora.app.data.remote.ai.GeminiProvider,
-    private val onDeviceModelManager: com.recora.app.ai.ondevice.OnDeviceModelManager
+    private val onDeviceModelManager: com.recora.app.ai.ondevice.OnDeviceModelManager,
+    private val memoryDao: com.recora.app.data.local.dao.MemoryDao,
+    private val diagnostics: com.recora.app.ai.ondevice.DiagnosticsBuffer
 ) : ViewModel() {
 
     // Backup State
@@ -358,6 +360,77 @@ class SettingsViewModel @Inject constructor(
 
     private val _onDeviceStorageBytes = MutableStateFlow(0L)
     val onDeviceStorageBytes: StateFlow<Long> = _onDeviceStorageBytes.asStateFlow()
+
+
+    // ==================== DIAGNOSTIC REPORT ====================
+
+    /**
+     * Builds the full Recorai diagnostic report (device info, model state,
+     * database status, recent in-app errors, own logcat when readable)
+     * and returns a content:// Uri ready to share, or null on failure.
+     */
+    fun sendDiagnostics(onReady: (android.net.Uri?) -> Unit) {
+        viewModelScope.launch {
+            onReady(buildDiagnosticsReport())
+        }
+    }
+
+    suspend fun buildDiagnosticsReport(): android.net.Uri? = try {
+        val version = com.recora.app.BuildConfig.VERSION_NAME + " (" + com.recora.app.BuildConfig.VERSION_CODE + ")"
+        val sb = StringBuilder()
+        sb.appendLine("Recora diagnostic report")
+        sb.appendLine("Generated ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}")
+        sb.appendLine()
+        sb.append(diagnostics.deviceSection(version))
+        sb.appendLine()
+
+        sb.appendLine("== Recorai (on-device AI) ==")
+        sb.append("provider: Recorai (locked, on-device only)").appendLine()
+        com.recora.app.ai.ondevice.OnDeviceModelRegistry.all.forEach { m ->
+            val installed = onDeviceModelManager.isDownloaded(m)
+            val verified = installed && onDeviceModelManager.isUsable(m)
+            sb.append("model ").append(m.displayName).append(": ")
+                .append(if (installed) "installed" else "not installed")
+                .append(if (installed && !verified) " (INTEGRITY CHECK FAILED)" else "")
+                .appendLine()
+        }
+        sb.append("model storage: ").append(onDeviceModelManager.storageUsedBytes() / (1024 * 1024)).appendLine(" MB")
+        sb.appendLine()
+
+        sb.appendLine("== Memories ==")
+        val counts = HashMap<String, Int>()
+        memoryDao.getAllMemories().first().groupBy { it.status }.forEach { (status, list) ->
+            counts[status] = list.size
+        }
+        sb.append("total: ").append(counts.values.sum()).appendLine()
+        counts.forEach { (status, n) -> sb.append("status ").append(status).append(": ").append(n).appendLine() }
+        sb.appendLine()
+
+        sb.appendLine("== Recent in-app errors (persistent, survives release builds) ==")
+        sb.appendLine(diagnostics.snapshot())
+        sb.appendLine()
+
+        sb.appendLine("== App logcat (own process; empty on release builds) ==")
+        sb.appendLine(ownLogcat())
+        sb.appendLine("== End of report ==")
+
+        val outFile = java.io.File(context.cacheDir, "recorai-diagnostics-${System.currentTimeMillis()}.txt")
+        outFile.writeText(sb.toString())
+        androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".provider", outFile)
+    } catch (e: Exception) {
+        android.util.Log.e("SettingsViewModel", "diagnostics report failed", e)
+        null
+    }
+
+    private fun ownLogcat(): String = try {
+        val pid = android.os.Process.myPid()
+        val process = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "--pid=$pid", "-t", "1000"))
+        val text = process.inputStream.bufferedReader().readText()
+        process.waitFor()
+        if (text.isBlank()) "(logcat returned nothing; release builds strip app logs - see the persistent section above)" else text
+    } catch (e: Exception) {
+        "(logcat unavailable: ${e.message})"
+    }
 
     init {
         // Initialize custom settings from repository
