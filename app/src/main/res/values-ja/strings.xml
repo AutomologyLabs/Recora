@@ -652,7 +652,7 @@
     <string name="gallery_trash_empty">ゴミ箱は空です</string>
     <string name="gallery_hidden_empty">非表示の項目はありません</string>
     <string name="gallery_empty_memories">まだ何もありません。+ ボタンでメモリーを保存しましょう。</string>
-    <string name="gallery_pinch_hint">ピンチして日・月・年を切り替え</string>
+    <string name="gallery_pinch_hint">ピンチでグリッドのサイズを変更</string>
     <string name="gallery_cd_pinch_zoom">タイムラインのズームを切り替え</string>
     <string name="timeline_today">今日</string>
     <string name="timeline_yesterday">昨日</string>

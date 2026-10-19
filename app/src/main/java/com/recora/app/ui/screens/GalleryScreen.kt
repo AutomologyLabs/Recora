@@ -2,6 +2,7 @@ package com.recora.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -164,6 +165,10 @@ fun GalleryScreen(
     val coroutineScope = rememberCoroutineScope()
     val gridState = rememberLazyStaggeredGridState()
 
+    // Pinch controls grid density: 2 columns (large photos) to 5 (max
+    // quantity). Persisted so the gallery opens the way the user left it.
+    var gridColumns by rememberSaveable { mutableStateOf(3) }
+
     // Deletion Permission Launcher
     val pendingDeletionIntent by viewModel.pendingDeletionIntent.collectAsState()
     val deleteLauncher = rememberLauncherForActivityResult(
@@ -209,6 +214,12 @@ fun GalleryScreen(
 
     // State to control Search Bar visibility (Drop Down)
     var isSearchBarVisible by remember { mutableStateOf(true) }
+
+    // Filters and the timeline zoom chips only appear while the search
+    // field is being used (or a filter is already active), keeping the
+    // home screen clean: search bar and memories, nothing else.
+    val searchInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val searchFocused by searchInteractionSource.collectIsFocusedAsState()
 
     // Header Height State for Padding
     val localDensity = LocalDensity.current
@@ -302,13 +313,13 @@ fun GalleryScreen(
                 val timelineVisible = !isTrashView && !isHiddenView
                 LazyVerticalStaggeredGrid(
                     state = gridState,
-                    columns = StaggeredGridCells.Adaptive(minSize = 150.dp),
+                    columns = StaggeredGridCells.Fixed(gridColumns.coerceIn(2, 5)),
                     modifier = Modifier
                         .fillMaxSize()
-                        .timelinePinchZoom(
-                            enabled = timelineVisible && !selectionModeActive,
-                            onZoomOut = { timelineZoom = timelineZoom.zoomedOut() },
-                            onZoomIn = { timelineZoom = timelineZoom.zoomedIn() }
+                        .pinchZoomDetector(
+                            enabled = !selectionModeActive,
+                            onZoomOut = { gridColumns = (gridColumns - 1).coerceAtLeast(2) },
+                            onZoomIn = { gridColumns = (gridColumns + 1).coerceAtMost(5) }
                         ),
                     contentPadding = PaddingValues(
                         // Content starts exactly where the header ends
@@ -388,7 +399,11 @@ fun GalleryScreen(
                                 memory = memory,
                                 selectedMemoryIds = selectedMemoryIds,
                                 selectionModeActive = selectionModeActive,
-                                viewModel = viewModel,
+                                onToggleSelection = viewModel::toggleMemorySelection,
+                                onLongPressSelect = { id ->
+                                    viewModel.toggleSelectionMode()
+                                    viewModel.toggleMemorySelection(id)
+                                },
                                 navController = navController,
                                 isTrashView = isTrashView,
                                 isHiddenView = isHiddenView,
@@ -418,7 +433,11 @@ fun GalleryScreen(
                                     memory = memory,
                                     selectedMemoryIds = selectedMemoryIds,
                                     selectionModeActive = selectionModeActive,
-                                    viewModel = viewModel,
+                                    onToggleSelection = viewModel::toggleMemorySelection,
+                                    onLongPressSelect = { id ->
+                                        viewModel.toggleSelectionMode()
+                                        viewModel.toggleMemorySelection(id)
+                                    },
                                     navController = navController,
                                     isTrashView = isTrashView,
                                     isHiddenView = isHiddenView,
@@ -618,6 +637,7 @@ fun GalleryScreen(
                             TextField(
                                 value = searchText,
                                 onValueChange = viewModel::onSearchTextChange,
+                                interactionSource = searchInteractionSource,
                                 modifier = Modifier.fillMaxWidth(),
                                 placeholder = { Text(stringResource(R.string.gallery_search_placeholder), style = MaterialTheme.typography.bodyLarge) },
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.gallery_cd_search)) },
@@ -633,9 +653,12 @@ fun GalleryScreen(
                             )
                         }
 
-                        // Filters: wrapped, not scrolled - every filter
-                        // (especially Trash and Hidden) stays reachable and
-                        // never fights the page pager for horizontal drags.
+                        // Filters appear only while the search bar is in
+                        // use, or when a filter beyond All is active so the
+                        // current view stays indicated and one tap away
+                        // from being cleared.
+                        val filtersRelevant = searchFocused || selectedFilter != "All"
+                        androidx.compose.animation.AnimatedVisibility(visible = filtersRelevant) {
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -673,11 +696,13 @@ fun GalleryScreen(
                                     )
                             }
                         }
+                        }
                     }
                 }
 
-                // Timeline zoom: days / months / years sections
-                if (!selectionModeActive && selectedFilter != "Collections" && selectedFilter != "Trash" && selectedFilter != "Hidden") {
+                // Timeline zoom: days / months / years sections; visible only
+                // while the search flow is active so the home stays clean.
+                if (searchFocused && !selectionModeActive && selectedFilter != "Collections" && selectedFilter != "Trash" && selectedFilter != "Hidden") {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
@@ -1266,7 +1291,8 @@ private fun MemoryGridCard(
     memory: MemoryEntity,
     selectedMemoryIds: Set<Int>,
     selectionModeActive: Boolean,
-    viewModel: GalleryViewModel,
+    onToggleSelection: (Int) -> Unit,
+    onLongPressSelect: (Int) -> Unit,
     navController: NavController,
     isTrashView: Boolean = false,
     isHiddenView: Boolean = false,
@@ -1278,15 +1304,14 @@ private fun MemoryGridCard(
         isSelected = isSelected,
         onClick = { clickedMemory ->
             when {
-                selectionModeActive -> viewModel.toggleMemorySelection(clickedMemory.id)
+                selectionModeActive -> onToggleSelection(clickedMemory.id)
                 isTrashView || isHiddenView -> onOpenOptions(clickedMemory)
                 else -> navController.navigate(Screen.Detail.createRoute(clickedMemory.id))
             }
         },
         onLongClick = { longPressedMemory ->
             if (!selectionModeActive && !isTrashView && !isHiddenView) {
-                viewModel.toggleSelectionMode()
-                viewModel.toggleMemorySelection(longPressedMemory.id)
+                onLongPressSelect(longPressedMemory.id)
             } else if (isTrashView || isHiddenView) {
                 onOpenOptions(longPressedMemory)
             }
@@ -1371,11 +1396,12 @@ private fun GalleryEmptyState(icon: ImageVector, message: String) {
 
 @Composable
 /**
- * Pinch-to-zoom for the timeline: pinching out steps Days to Months to Years,
- * pinching in reverses. Runs on the Initial pointer pass and consumes events
- * only once two pointers are down, so single-finger scrolling is untouched.
+ * Pinch-to-zoom for the grid: pinching out adds columns (more memories
+ * visible), pinching in removes them (bigger previews). Runs on the Initial
+ * pointer pass and consumes events only once two pointers are down, so
+ * single-finger scrolling is untouched.
  */
-private fun Modifier.timelinePinchZoom(
+private fun Modifier.pinchZoomDetector(
     enabled: Boolean,
     onZoomOut: () -> Unit,
     onZoomIn: () -> Unit

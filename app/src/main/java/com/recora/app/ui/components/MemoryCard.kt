@@ -77,20 +77,20 @@ fun MemoryCard(
                     painter = rememberAsyncImagePainter(
                         model = ImageRequest.Builder(context)
                             .data(imagePath)
-                            .crossfade(180)
+                            .crossfade(120)
                             .build()
                     ),
                     contentDescription = memory.aiTitle ?: stringResource(R.string.memory_card_cd_default),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 150.dp, max = 300.dp) // Constrain height for staggered look
+                        .heightIn(min = 120.dp, max = 280.dp) // Constrain height for staggered look
                 )
             } else {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(180.dp)
+                        .height(150.dp)
                         .background(randomGradientBrush)
                 )
             }
@@ -133,16 +133,9 @@ fun MemoryCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 
-                if (!memory.aiSummary.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = memory.aiSummary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.8f),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                // No summary on grid cards: the title and the type icons carry
+                // the memory at a glance, and skipping a second multi-line
+                // text block per card keeps scroll work minimal.
 
                 Spacer(modifier = Modifier.height(8.dp))
                 
