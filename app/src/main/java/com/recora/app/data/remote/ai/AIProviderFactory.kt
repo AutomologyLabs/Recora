@@ -85,18 +85,11 @@ class AIProviderFactory @Inject constructor(
     }
     
     /**
-     * Get the currently selected provider type from settings.
+     * Recorai is the AI. The cloud providers and the Auto hybrid remain in
+     * the code, but the product ships on-device only: no provider chooser
+     * exists in Settings and resolution is locked to the local engine.
      */
-    suspend fun getProviderType(): AIProviderType {
-        val providerString = settingsRepository.aiProviderFlow.first()
-        return when (providerString.uppercase()) {
-            "AUTO" -> AIProviderType.AUTO
-            "GROQ" -> AIProviderType.GROQ
-            "LOCAL" -> AIProviderType.LOCAL
-            "OPENAI_COMPATIBLE" -> AIProviderType.OPENAI_COMPATIBLE
-            else -> AIProviderType.GEMINI
-        }
-    }
+    suspend fun getProviderType(): AIProviderType = AIProviderType.LOCAL
     
     /**
      * Get the API key for the currently selected provider type.

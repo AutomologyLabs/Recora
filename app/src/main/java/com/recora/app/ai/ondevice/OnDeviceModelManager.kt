@@ -44,7 +44,8 @@ data class ModelDownloadState(
  */
 @Singleton
 class OnDeviceModelManager @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val diagnostics: com.recora.app.ai.ondevice.DiagnosticsBuffer
 ) {
     companion object {
         private const val MODELS_DIR = "ondevice_models"
@@ -197,6 +198,7 @@ class OnDeviceModelManager @Inject constructor(
                         },
                         onFailure = { e ->
                             Log.e(TAG, "Model download failed: ${model.id}", e)
+                            diagnostics.log("Recorai.ModelManager", "Download failed: ${model.id}: ${e.message}")
                             _downloadStates.update {
                                 it + (model.id to ModelDownloadState(status = ModelDownloadState.Status.Error, error = e.message))
                             }

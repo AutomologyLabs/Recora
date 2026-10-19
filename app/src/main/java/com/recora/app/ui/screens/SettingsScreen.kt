@@ -40,6 +40,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.recora.app.ui.viewmodels.SettingsViewModel
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -166,179 +167,40 @@ fun SettingsScreen(
                 description = stringResource(R.string.settings_card_ai_description)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    // Provider Selector
-                    val aiProvider by viewModel.aiProvider.collectAsState()
+                    // Recorai is the only AI. No provider selection: the
+                    // bundled on-device models below are what run, and
+                    // nothing leaves the phone.
+                    // On-Device AI: curated downloadable models, fully offline
+                    val onDeviceModels by viewModel.onDeviceModels.collectAsState()
+                    val onDeviceStorageBytes by viewModel.onDeviceStorageBytes.collectAsState()
+                    val localModelPath by viewModel.localModelPath.collectAsState()
+                    val localModelImportState by viewModel.localModelImportState.collectAsState()
 
                     Text(
-                        stringResource(R.string.settings_ai_provider_label),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium
-                    )
-
-                    SingleChoiceSegmentedButtonRow(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 5),
-                            onClick = { viewModel.setAiProvider("AUTO") },
-                            selected = aiProvider == "AUTO"
-                        ) {
-                            Text(stringResource(R.string.settings_ai_provider_auto))
-                        }
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 5),
-                            onClick = { viewModel.setAiProvider("GEMINI") },
-                            selected = aiProvider == "GEMINI"
-                        ) {
-                            Text(stringResource(R.string.settings_ai_provider_gemini))
-                        }
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = 2, count = 5),
-                            onClick = { viewModel.setAiProvider("GROQ") },
-                            selected = aiProvider == "GROQ"
-                        ) {
-                            Text(stringResource(R.string.settings_ai_provider_groq))
-                        }
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = 3, count = 5),
-                            onClick = { viewModel.setAiProvider("LOCAL") },
-                            selected = aiProvider == "LOCAL"
-                        ) {
-                            Text(stringResource(R.string.settings_ai_provider_local))
-                        }
-                        SegmentedButton(
-                            shape = SegmentedButtonDefaults.itemShape(index = 4, count = 5),
-                            onClick = { viewModel.setAiProvider("OPENAI_COMPATIBLE") },
-                            selected = aiProvider == "OPENAI_COMPATIBLE"
-                        ) {
-                            Text(stringResource(R.string.settings_ai_provider_custom))
-                        }
-                    }
-
-                    if (aiProvider == "AUTO") {
-                        Text(
-                            stringResource(R.string.settings_ai_provider_auto_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp)
-                        )
-                    }
-                    
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    
-                    // Show appropriate API key section based on selected provider
-                    if (aiProvider == "GEMINI") {
-                        val geminiModelId by viewModel.geminiModelId.collectAsState()
-                        val availableGeminiModels by viewModel.availableGeminiModels.collectAsState()
-                        val isLoadingGeminiModels by viewModel.isLoadingGeminiModels.collectAsState()
-                        var showGeminiModelSheet by remember { mutableStateOf(false) }
-
-                        Text(
-                            stringResource(R.string.settings_gemini_api_key_label),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        GeminiModelSelection(
-                            selectedModelId = geminiModelId,
-                            onClick = {
-                                showGeminiModelSheet = true
-                                if (availableGeminiModels.isEmpty()) viewModel.fetchGeminiModels()
-                            }
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        ApiKeySection(
-                            apiKey = apiKey,
-                            uiState = apiKeyUiState,
-                            onApiKeyChange = viewModel::onApiKeyChange,
-                            onValidate = viewModel::validateAndSaveKey,
-                            onClear = viewModel::clearKey
-                        )
-
-                        if (showGeminiModelSheet) {
-                            GeminiModelSheet(
-                                currentModelId = geminiModelId,
-                                availableModels = availableGeminiModels,
-                                isLoading = isLoadingGeminiModels,
-                                onModelSelected = {
-                                    viewModel.setGeminiModelId(it)
-                                    showGeminiModelSheet = false
-                                },
-                                onRefresh = viewModel::fetchGeminiModels,
-                                onDismiss = { showGeminiModelSheet = false }
-                            )
-                        }
-                    } else if (aiProvider == "GROQ") {
-                        val groqApiKey by viewModel.groqApiKey.collectAsState()
-                        val groqApiKeyUiState by viewModel.groqApiKeyUiState.collectAsState()
-                        val selectedModelId by viewModel.groqModelId.collectAsState()
-                        var showModelSheet by remember { mutableStateOf(false) }
-                        
-                        Text(
-                            stringResource(R.string.settings_groq_api_key_label),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.tertiary
-                        )
-                        GridModelSelection(
-                             selectedModelId = selectedModelId,
-                             onClick = { showModelSheet = true }
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        GroqApiKeySection(
-                            apiKey = groqApiKey,
-                            uiState = groqApiKeyUiState,
-                            onApiKeyChange = viewModel::onGroqApiKeyChange,
-                            onValidate = viewModel::validateAndSaveGroqKey,
-                            onClear = viewModel::clearGroqKey
-                        )
-                        
-                        if (showModelSheet) {
-                            GroqModelSheet(
-                                currentModelId = selectedModelId,
-                                onModelSelected = { 
-                                    viewModel.setGroqModelId(it)
-                                    showModelSheet = false
-                                },
-                                onDismiss = { showModelSheet = false }
-                            )
-                        }
-                    } else if (aiProvider == "LOCAL") {
-                        // On-Device AI: curated downloadable models, fully offline
-                        val onDeviceModels by viewModel.onDeviceModels.collectAsState()
-                        val onDeviceStorageBytes by viewModel.onDeviceStorageBytes.collectAsState()
-                        val localModelPath by viewModel.localModelPath.collectAsState()
-                        val localModelImportState by viewModel.localModelImportState.collectAsState()
-
-                        Text(
                             stringResource(R.string.settings_local_model_title),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.secondary
-                        )
+                    )
 
-                        Text(
+                    Text(
                             stringResource(R.string.settings_local_model_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    )
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                        onDeviceModels.forEach { model ->
+                    onDeviceModels.forEach { model ->
                             OnDeviceModelCard(
                                 model = model,
                                 onDownload = { viewModel.downloadOnDeviceModel(model.id) },
                                 onDelete = { viewModel.deleteOnDeviceModel(model.id) }
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                        }
+                    }
 
-                        if (onDeviceStorageBytes > 0) {
+                    if (onDeviceStorageBytes > 0) {
                             Text(
                                 stringResource(
                                     R.string.settings_ondevice_storage,
@@ -348,24 +210,24 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-                        }
+                    }
 
-                        // Advanced: custom user-imported model file (legacy path)
-                        Text(
+                    // Advanced: custom user-imported model file (legacy path)
+                    Text(
                             stringResource(R.string.settings_ondevice_custom_section),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                        val modelPickerLauncher = rememberLauncherForActivityResult(
+                    val modelPickerLauncher = rememberLauncherForActivityResult(
                             contract = ActivityResultContracts.OpenDocument()
-                        ) { uri ->
+                    ) { uri ->
                             uri?.let { viewModel.importLocalModel(it) }
-                        }
+                    }
 
-                        if (localModelPath.isNullOrBlank()) {
+                    if (localModelPath.isNullOrBlank()) {
                             TextButton(
                                 onClick = { modelPickerLauncher.launch(arrayOf("*/*")) },
                                 modifier = Modifier.fillMaxWidth()
@@ -374,7 +236,7 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(stringResource(R.string.settings_local_model_import))
                             }
-                        } else {
+                    } else {
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(12.dp),
@@ -401,55 +263,22 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                        }
+                    }
 
-                        // Import Status
-                        if (localModelImportState is ApiKeyUiState.Loading) {
+                    // Import Status
+                    if (localModelImportState is ApiKeyUiState.Loading) {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                             Text(stringResource(R.string.settings_local_model_importing), style = MaterialTheme.typography.bodySmall)
-                        } else if (localModelImportState is ApiKeyUiState.Error) {
+                    } else if (localModelImportState is ApiKeyUiState.Error) {
                              Text(
                                  stringResource(R.string.settings_error_with_message, (localModelImportState as ApiKeyUiState.Error).message),
                                  color = MaterialTheme.colorScheme.error,
                                  style = MaterialTheme.typography.bodySmall
                              )
-                        }
-                    } else if (aiProvider == "OPENAI_COMPATIBLE") {
-                        val customBaseUrl by viewModel.customBaseUrl.collectAsState()
-                        val customModelName by viewModel.customModelName.collectAsState()
-                        val customApiKey by viewModel.customApiKey.collectAsState()
-                        val customUiState by viewModel.customUiState.collectAsState()
-
-                        Text(
-                            stringResource(R.string.settings_custom_provider_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-
-                        Text(
-                             stringResource(R.string.settings_custom_provider_description),
-                             style = MaterialTheme.typography.bodySmall,
-                             color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        CustomProviderSection(
-                            baseUrl = customBaseUrl,
-                            modelName = customModelName,
-                            apiKey = customApiKey,
-                            uiState = customUiState,
-                            onBaseUrlChange = viewModel::setCustomBaseUrl,
-                            onModelNameChange = viewModel::setCustomModelName,
-                            onApiKeyChange = viewModel::onCustomApiKeyChange,
-                            onSave = viewModel::validateAndSaveCustomSettings,
-                            onClearKey = viewModel::clearCustomKey
-                        )
                     }
                 }
             }
-            
+
             // Appearance Card
             SettingsCard(
                 icon = Icons.Default.Palette,
@@ -701,6 +530,65 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        }
+                        
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Full diagnostic report: device + model state + persistent
+                        // in-app error log, shared as a text file for debugging.
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    viewModel.sendDiagnostics { reportUri ->
+                                        if (reportUri != null) {
+                                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(android.content.Intent.EXTRA_STREAM, reportUri)
+                                                putExtra(android.content.Intent.EXTRA_SUBJECT, "Recora diagnostics report")
+                                                putExtra(android.content.Intent.EXTRA_TEXT, "Attached: full Recorai diagnostic report from my phone.")
+                                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            context.startActivity(android.content.Intent.createChooser(send, "Send diagnostics"))
+                                        } else {
+                                            android.widget.Toast.makeText(context, "Could not build report", android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                }
+                                .padding(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(40.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        Icons.Default.BugReport,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(16.dp))
+
+                            Column {
+                                Text(
+                                    stringResource(R.string.settings_section_send_diagnostics_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    stringResource(R.string.settings_section_send_diagnostics_description),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -838,7 +726,6 @@ fun SettingsScreen(
             onBack = { showAboutScreen = false }
         )
         BackHandler { showAboutScreen = false }
-    }
     }
 }
 

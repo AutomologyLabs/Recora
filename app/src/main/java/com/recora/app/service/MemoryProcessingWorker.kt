@@ -39,7 +39,8 @@ class MemoryProcessingWorker @AssistedInject constructor(
     private val settingsRepository: SettingsRepository,
     private val providerFactory: AIProviderFactory,
     private val gson: Gson,
-    private val actionNotificationHandler: ActionNotificationHandler
+    private val actionNotificationHandler: ActionNotificationHandler,
+    private val diagnostics: com.recora.app.ai.ondevice.DiagnosticsBuffer
 ) : CoroutineWorker(appContext, workerParams) {
 
     companion object {
@@ -179,6 +180,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
                 // writeback cannot revert them (Room updates replace the
                 // whole row).
                 val latest = memoryDao.getMemoryById(memory.id).first() ?: memory
+                diagnostics.log("Recorai.Worker", "Enrichment failed for memory ${memory.id}: ${e?.javaClass?.simpleName}: ${e?.message}")
                 if (isNetworkError(e)) {
                     Log.w(TAG, "Network error encountered. Retrying work.")
                     // Revert status to PENDING so it's picked up on retry

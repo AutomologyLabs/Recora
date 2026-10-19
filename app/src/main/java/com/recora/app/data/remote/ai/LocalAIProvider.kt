@@ -62,7 +62,8 @@ class LocalAIProvider @Inject constructor(
     private val modelManager: OnDeviceModelManager,
     private val transcriber: OnDeviceSpeechTranscriber,
     private val imageAnalyzer: OnDeviceImageAnalyzer,
-    private val ocrTextExtractor: OcrTextExtractor
+    private val ocrTextExtractor: OcrTextExtractor,
+    private val diagnostics: com.recora.app.ai.ondevice.DiagnosticsBuffer
 ) : AIProvider {
 
     companion object {
@@ -142,6 +143,7 @@ class LocalAIProvider @Inject constructor(
         } catch (e: Throwable) {
             engineModelPath = null
             Log.e(TAG, "On-device LLM load failed (${e.javaClass.simpleName}): ${e.message}")
+            diagnostics.log("Recorai.LLM", "Engine load failed for $modelPath", e)
             null
         }
     }
@@ -209,6 +211,7 @@ class LocalAIProvider @Inject constructor(
             transcriber.transcribe(temp).getOrNull()?.takeIf { it.isNotBlank() }
         } catch (e: Exception) {
             Log.w(TAG, "On-device transcription failed: ${e.message}")
+            diagnostics.log("Recorai.STT", "Transcription failed", e)
             null
         } finally {
             temp.delete()
@@ -271,6 +274,7 @@ class LocalAIProvider @Inject constructor(
                     }
                 } catch (e: Throwable) {
                     Log.e(TAG, "On-device generation failed (${e.javaClass.simpleName}): ${e.message}")
+                    diagnostics.log("Recorai.LLM", "Generation failed (${e.javaClass.simpleName})", e)
                     null
                 }
             }
@@ -465,6 +469,7 @@ class LocalAIProvider @Inject constructor(
         val parsed = OnDeviceJsonParser.parse(response, gson)
         if (parsed == null) {
             Log.w(TAG, "On-device LLM output unusable; using deterministic enrichment")
+            diagnostics.log("Recorai.Enrich", "Model output unparseable, fell back to deterministic enrichment")
             return@withContext Result.success(fallback)
         }
         var merged = parsed.copy(

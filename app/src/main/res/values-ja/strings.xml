@@ -163,6 +163,8 @@
     <string name="settings_card_support_description">ヘルプとフィードバック</string>
     <string name="settings_section_send_feedback_title">フィードバックを送信</string>
     <string name="settings_section_send_feedback_description">バグの報告や新機能の提案</string>
+    <string name="settings_section_send_diagnostics_title">診断レポートを送信</string>
+    <string name="settings_section_send_diagnostics_description">アプリのログ全体、端末情報、Recoraiの状態をテキストファイルで共有。不具合時にご利用ください。</string>
     <string name="settings_card_advanced_title">詳細設定</string>
     <string name="settings_card_advanced_description">AIペルソナとエッジジェスチャー</string>
     <string name="settings_cd_open_advanced">詳細設定を開く</string>

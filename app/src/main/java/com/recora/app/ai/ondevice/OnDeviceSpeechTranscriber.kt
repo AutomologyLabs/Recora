@@ -36,7 +36,8 @@ data class VoskResult(
 @Singleton
 class OnDeviceSpeechTranscriber @Inject constructor(
     private val modelManager: OnDeviceModelManager,
-    private val gson: Gson
+    private val gson: Gson,
+    private val diagnostics: com.recora.app.ai.ondevice.DiagnosticsBuffer
 ) {
     private var model: Model? = null
     private var modelPath: String? = null
@@ -123,6 +124,7 @@ class OnDeviceSpeechTranscriber @Inject constructor(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "On-device transcription failed", e)
+                diagnostics.log("Recorai.STT", "Transcription run failed", e)
                 Result.failure(e)
             }
         }
