@@ -55,7 +55,8 @@ interface AIProvider {
         bookmarkImageUrl: String?,
         existingCollections: List<String>,
         systemPrompt: String,
-        responseSchemaJson: String
+        responseSchemaJson: String,
+        photoLocation: String? = null
     ): Result<AiAnalysisDto>
     
     /**

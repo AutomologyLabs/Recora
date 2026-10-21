@@ -129,7 +129,8 @@ class OpenAICompatibleProvider @Inject constructor(
         bookmarkImageUrl: String?,
         existingCollections: List<String>,
         systemPrompt: String,
-        responseSchemaJson: String
+        responseSchemaJson: String,
+        photoLocation: String?
     ): Result<AiAnalysisDto> = withContext(Dispatchers.IO) {
         try {
             val (baseUrl, modelName, key) = getConfig()

@@ -149,6 +149,19 @@ class MemoryProcessingWorker @AssistedInject constructor(
                 continue
             }
 
+            // EXIF GPS location: the app's internal image copy is
+            // re-encoded and loses GPS, so the authoritative read goes to
+            // the ORIGINAL source URI recorded on the memory row first,
+            // and the private copy is only the fallback.
+            val copyLocation = imagesToProcess.firstOrNull()
+                ?.let { uri -> runCatching { memoryRepository.readSourceLocationTag(android.net.Uri.parse(uri)) }.getOrNull() }
+            val sourceLocation = freshMemory.originalMediaUri
+                ?.let { orig -> runCatching { memoryRepository.readSourceLocationTag(android.net.Uri.parse(orig)) }.getOrNull() }
+            val resolvedLocation = sourceLocation ?: copyLocation
+            if (resolvedLocation != null) {
+                diagnostics.log("Recorai.Location", "memory ${memory.id}: enriching with location=$resolvedLocation")
+            }
+
             val result = memoryRepository.processMemoryWithAI(
                 memoryId = memory.id,
                 imageUris = imagesToProcess,
@@ -158,7 +171,8 @@ class MemoryProcessingWorker @AssistedInject constructor(
                 bookmarkTitle = memory.bookmarkTitle,
                 bookmarkDescription = memory.bookmarkDescription,
                 bookmarkImageUrl = memory.bookmarkImageUrl,
-                resolvedProvider = provider
+                resolvedProvider = provider,
+                photoLocation = resolvedLocation
             )
 
             if (result.isSuccess) {

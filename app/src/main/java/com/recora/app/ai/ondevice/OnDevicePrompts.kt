@@ -25,7 +25,8 @@ object OnDevicePrompts {
         bookmarkTitle: String?,
         bookmarkDescription: String?,
         bookmarkUrl: String?,
-        existingCollections: List<String>
+        existingCollections: List<String>,
+        photoLocation: String? = null
     ): String = buildString {
         append("You are a memory-archiving assistant. Analyze the memory content and answer with JSON only. No markdown, no commentary.\n")
         append("Output exactly this JSON shape (omit keys you have no content for, but always include title, summary, tags):\n")
@@ -34,12 +35,16 @@ object OnDevicePrompts {
         append("TAGS: give 5 to 8 tags a person would actually search for. Each tag is one specific lowercase word or two words joined by a space, describing WHAT the content is about (topic, object, activity, place), like: invoice, groceries, car insurance, gym plan, birthday, train ticket, meeting notes.\n")
         append("NEVER use empty words as tags: image, photo, picture, screenshot, text, file, document, memory, note, content, title, summary, tags, json.\n")
         append("SPELLING: copy every word, name, number and place EXACTLY as written in the content below. Never invent, translate or guess spellings. The title and summary must reuse the exact words of the content; if a word matters, quote it as written.\n")
+        append("IMAGE ANALYSIS: describe what the image actually shows. If it is a document, textbook page, form or receipt, the image_analysis must NAME the document from its heading text (for a textbook page: the subject, chapter and topic), then summarize its content in detail: headings, topics, questions or fields visible. Use the detected text as the source of truth.\n")
+        photoLocation?.let {
+            append("LOCATION: this photo was taken in $it. Mention the place in the summary and add it as a tag.\n")
+        }
         append("\n=== MEMORY CONTENT ===\n")
         if (!userText.isNullOrBlank()) {
             append("[User note]\n").append(userText.take(4000)).append("\n\n")
         }
         if (!ocrText.isNullOrBlank()) {
-            append("[Text detected in image]\n").append(ocrText.take(2000)).append("\n\n")
+            append("[Text detected in image]\n").append(ocrText.take(4000)).append("\n\n")
         }
         if (imageLabels.isNotEmpty()) {
             append("[Visual labels: ").append(imageLabels.joinToString(", ")).append("]\n\n")

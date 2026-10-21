@@ -121,7 +121,8 @@ class GeminiService @Inject constructor(
         bookmarkDescription: String?,
         bookmarkImageUrl: String?,
         existingCollections: List<String> = emptyList(),
-        resolvedProvider: com.recora.app.data.remote.ai.AIProvider? = null
+        resolvedProvider: com.recora.app.data.remote.ai.AIProvider? = null,
+        photoLocation: String? = null
     ): Result<AiAnalysisDto> = withContext(Dispatchers.IO) {
         Log.d(TAG, "processMemory started")
 
@@ -206,7 +207,8 @@ class GeminiService @Inject constructor(
                 bookmarkImageUrl = bookmarkImageUrl,
                 existingCollections = existingCollections,
                 systemPrompt = finalSystemInstruction,
-                responseSchemaJson = responseSchemaJson
+                responseSchemaJson = responseSchemaJson,
+                photoLocation = photoLocation
             )
 
         } catch (e: Exception) {
