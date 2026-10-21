@@ -46,6 +46,9 @@ class RecoraApplication : Application(), Configuration.Provider {
     @Inject
     lateinit var hiddenGate: HiddenGateController
 
+    @Inject
+    lateinit var crashReporter: com.recora.app.ai.ondevice.CrashReporter
+
     private val applicationScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
 
@@ -63,6 +66,10 @@ class RecoraApplication : Application(), Configuration.Provider {
                 hiddenGate.lock()
             }
         })
+
+        // Captures any uncaught exception to local storage as the process
+        // dies; the Support button shares them with the diagnostic report.
+        crashReporter.install()
 
         purgeExpiredTrash()
         trashMemoriesWithDeletedSources()
