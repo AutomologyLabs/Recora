@@ -273,7 +273,8 @@ class MemoryRepository @Inject constructor(
         bookmarkTitle: String? = null,
         bookmarkDescription: String? = null,
         bookmarkImageUrl: String? = null,
-        resolvedProvider: com.recora.app.data.remote.ai.AIProvider? = null
+        resolvedProvider: com.recora.app.data.remote.ai.AIProvider? = null,
+        photoLocation: String? = null
     ): Result<com.recora.app.data.remote.dto.AiAnalysisDto> {
         Log.d(TAG, "processMemoryWithAI started for memoryId: $memoryId with ${imageUris.size} images")
         if (!geminiService.isEnabled()) {
@@ -299,7 +300,8 @@ class MemoryRepository @Inject constructor(
             bookmarkDescription,
             bookmarkImageUrl,
             existingCollections,
-            resolvedProvider
+            resolvedProvider,
+            photoLocation
         )
 
         analysisResult.onFailure {
@@ -748,12 +750,23 @@ class MemoryRepository @Inject constructor(
         return tags.distinct().ifEmpty { emptyList() }
     }
 
-    private fun readSourceLocationTag(uri: Uri): String? {
-        if (uri.scheme != "content") return null
+    fun readSourceLocationTag(uri: Uri): String? {
+        if (uri.scheme != "content" && uri.scheme != "file") return null
         return try {
-            val stream = context.contentResolver.openInputStream(uri) ?: return null
-            stream.use { input ->
-                val exif = ExifInterface(input)
+            // ExifInterface over a plain content InputStream fails silently on
+            // streams that do not support mark/reset (seen live on MIUI: the
+            // same photo read via FileDescriptor carries GPS, via InputStream
+            // it does not). FileDescriptor is the reliable path for content.
+            val exif = if (uri.scheme == "content") {
+                context.contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                    ExifInterface(java.io.FileInputStream(pfd.fileDescriptor))
+                } ?: return null
+            } else {
+                val path = uri.path ?: return null
+                val file = java.io.File(path).takeIf { it.exists() } ?: return null
+                ExifInterface(file)
+            }
+            run {
                 val latLong = exif.latLong ?: return null
                 val lat = latLong[0]
                 val lon = latLong[1]

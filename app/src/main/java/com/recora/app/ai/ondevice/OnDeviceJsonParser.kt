@@ -30,7 +30,7 @@ object OnDeviceJsonParser {
 
     private const val MAX_TITLE = 80
     private const val MAX_SUMMARY = 500
-    private const val MAX_IMAGE_ANALYSIS = 2000
+    private const val MAX_IMAGE_ANALYSIS = 4000
     private const val MAX_TRANSCRIPTION = 8000
     private const val MAX_TAGS = 6
     private const val MAX_TAG_LENGTH = 24

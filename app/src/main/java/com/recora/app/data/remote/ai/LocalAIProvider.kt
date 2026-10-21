@@ -75,7 +75,7 @@ class LocalAIProvider @Inject constructor(
         // Must mirror the parser caps: merged fields re-entering the DTO
         // from deterministic signals keep the same limits as model output.
         private const val MAX_TRANSCRIPTION_CHARS = 8000
-        private const val MAX_IMAGE_ANALYSIS_CHARS = 2000
+        private const val MAX_IMAGE_ANALYSIS_CHARS = 4000
 
         /** Enrichment JSON fits well under this. */
         private const val ENRICHMENT_MAX_OUTPUT_TOKENS = 1024
@@ -230,6 +230,31 @@ class LocalAIProvider @Inject constructor(
         } catch (e: Exception) {
             Log.w(TAG, "On-device image inspection failed: ${e.message}")
             emptyList<String>() to null
+        }
+    }
+
+    /**
+     * Reads EXIF GPS from the first image that carries it and resolves the
+     * locality, so enrichment can name the place the photo was taken.
+     */
+    private fun photoLocationOf(imageDataList: List<ImageData>): String? {
+        if (imageDataList.isEmpty()) return null
+        return try {
+            for (image in imageDataList.take(MAX_IMAGES_PER_MEMORY)) {
+                val exif = androidx.exifinterface.media.ExifInterface(
+                    java.io.ByteArrayInputStream(image.bytes)
+                )
+                val latLong = exif.latLong ?: continue
+                val geocoder = android.location.Geocoder(context, java.util.Locale.ENGLISH)
+                val addresses = geocoder.getFromLocation(latLong[0], latLong[1], 1)
+                val locality = addresses?.firstOrNull()?.locality
+                    ?: addresses?.firstOrNull()?.subLocality
+                    ?: continue
+                return locality.trim()
+            }
+            null
+        } catch (e: Exception) {
+            null
         }
     }
 
@@ -419,7 +444,8 @@ class LocalAIProvider @Inject constructor(
         bookmarkImageUrl: String?,
         existingCollections: List<String>,
         systemPrompt: String,
-        responseSchemaJson: String
+        responseSchemaJson: String,
+        photoLocation: String?
     ): Result<AiAnalysisDto> = withContext(Dispatchers.IO) {
 
         // 1) Deterministic on-device perception — runs even without the LLM.
@@ -445,6 +471,8 @@ class LocalAIProvider @Inject constructor(
         val fallback = OnDeviceFallback.enrich(fallbackInputs)
 
         // 2) LLM refinement when a model is installed.
+        val resolvedLocation = photoLocation
+            ?: if (imageDataList.isNotEmpty()) photoLocationOf(imageDataList) else null
         val prompt = OnDevicePrompts.enrichmentPrompt(
             userText = userText,
             ocrText = ocrText,
@@ -453,7 +481,8 @@ class LocalAIProvider @Inject constructor(
             bookmarkTitle = bookmarkTitle,
             bookmarkDescription = bookmarkDescription,
             bookmarkUrl = bookmarkUrl,
-            existingCollections = existingCollections
+            existingCollections = existingCollections,
+            photoLocation = resolvedLocation
         )
 
         val response = generateOnce(
@@ -482,7 +511,7 @@ class LocalAIProvider @Inject constructor(
         // or misspelled terms never reach the database; whatever survives
         // joins the deterministic labels instead of replacing them.
         val sourceMaterial = listOf(
-            userText, ocrText, transcription, bookmarkTitle, bookmarkDescription
+            userText, ocrText, transcription, bookmarkTitle, bookmarkDescription, resolvedLocation
         ).filterNotNull().joinToString("\n")
         val grounded = OnDeviceJsonParser.groundedTags(
             merged.tags,

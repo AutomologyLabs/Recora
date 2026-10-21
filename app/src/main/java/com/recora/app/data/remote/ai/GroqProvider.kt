@@ -113,7 +113,8 @@ class GroqProvider @Inject constructor(
         bookmarkImageUrl: String?,
         existingCollections: List<String>,
         systemPrompt: String,
-        responseSchemaJson: String
+        responseSchemaJson: String,
+        photoLocation: String?
     ): Result<AiAnalysisDto> = withContext(Dispatchers.IO) {
         val localClient = client ?: return@withContext Result.failure(
             IllegalStateException("Groq client is not initialized.")
