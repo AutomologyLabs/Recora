@@ -51,7 +51,8 @@ class SettingsViewModel @Inject constructor(
     private val geminiProvider: com.recora.app.data.remote.ai.GeminiProvider,
     private val onDeviceModelManager: com.recora.app.ai.ondevice.OnDeviceModelManager,
     private val memoryDao: com.recora.app.data.local.dao.MemoryDao,
-    private val diagnostics: com.recora.app.ai.ondevice.DiagnosticsBuffer
+    private val diagnostics: com.recora.app.ai.ondevice.DiagnosticsBuffer,
+    private val crashReporter: com.recora.app.ai.ondevice.CrashReporter
 ) : ViewModel() {
 
     // Backup State
@@ -404,6 +405,20 @@ class SettingsViewModel @Inject constructor(
         }
         sb.append("total: ").append(counts.values.sum()).appendLine()
         counts.forEach { (status, n) -> sb.append("status ").append(status).append(": ").append(n).appendLine() }
+        sb.appendLine()
+
+        sb.appendLine("== Crash reports (uncaught exceptions from previous sessions) ==")
+        val crashes = crashReporter.reports()
+        if (crashes.isEmpty()) {
+            sb.appendLine("No crashes recorded.")
+        } else {
+            sb.appendLine("count: " + crashes.size)
+            crashes.take(3).forEach { f ->  // newest 3, full text
+                sb.appendLine("--- ${f.name} ---")
+                sb.appendLine(f.readText())
+            }
+            crashes.drop(3).forEach { f -> sb.appendLine("(older: ${f.name})") }
+        }
         sb.appendLine()
 
         sb.appendLine("== Recent in-app errors (persistent, survives release builds) ==")
