@@ -397,6 +397,14 @@
     <string name="onboarding_provider_openai_title">OpenAI互換</string>
     <string name="onboarding_provider_openai_desc">OpenRouter、OpenAI、Together AI、その他の互換エンドポイント。</string>
     <string name="onboarding_connect_ai_title">AIに接続</string>
+    <string name="onboarding_meet_recorai_title">Recoraiに会う</string>
+    <string name="onboarding_meet_recorai_body">AIはスマホの中にあります。アカウント不要、APIキー不要、データは端末の外に出ません。</string>
+    <string name="onboarding_recorai_point1_title">思い出を理解</string>
+    <string name="onboarding_recorai_point1_body">写真・スクショ・メモ・書類にタイトル、要約、検索可能なタグをつけます。</string>
+    <string name="onboarding_recorai_point2_title">音声を文字起こし</string>
+    <string name="onboarding_recorai_point2_body">ボイスメモがオフラインで検索できるテキストに。</string>
+    <string name="onboarding_recorai_point3_title">プライバシー設計</string>
+    <string name="onboarding_recorai_point3_body">Recoraiのモデルはアプリ内蔵で完全オフライン動作。</string>
     <string name="onboarding_connect_ai_body">今すぐキーを追加するか、スキップして後で設定からセットアップできます。</string>
     <string name="onboarding_provider_groq_cloud">Groq Cloud</string>
     <string name="onboarding_provider_google_ai">Google AI Studio</string>

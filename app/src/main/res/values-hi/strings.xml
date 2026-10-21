@@ -397,6 +397,14 @@
     <string name="onboarding_provider_openai_title">OpenAI-कम्पैटिबल</string>
     <string name="onboarding_provider_openai_desc">OpenRouter, OpenAI, Together AI, या कोई भी कम्पैटिबल एंडपॉइंट।</string>
     <string name="onboarding_connect_ai_title">अपना AI कनेक्ट करें</string>
+    <string name="onboarding_meet_recorai_title">Recorai se milein</string>
+    <string name="onboarding_meet_recorai_body">Aapki AI aapke phone par hai. Na account, na API key, kuch bhi device se bahar nahi jata.</string>
+    <string name="onboarding_recorai_point1_title">Aapki yaadein samajhta hai</string>
+    <string name="onboarding_recorai_point1_body">Photos, screenshots, notes aur documents ke liye title, summary aur searchable tags.</string>
+    <string name="onboarding_recorai_point2_title">Aawaaz transcribe karta hai</string>
+    <string name="onboarding_recorai_point2_body">Voice notes search ho sakte hain, bina internet.</string>
+    <string name="onboarding_recorai_point3_title">Design mein hi private</string>
+    <string name="onboarding_recorai_point3_body">Recorai models app ke andar hain aur poori tarah offline chalte hain.</string>
     <string name="onboarding_connect_ai_body">अभी अपनी की जोड़ें, या स्किप करके इसे कभी भी सेटिंग्स से सेटअप करें।</string>
     <string name="onboarding_provider_groq_cloud">Groq Cloud</string>
     <string name="onboarding_provider_google_ai">Google AI Studio</string>
