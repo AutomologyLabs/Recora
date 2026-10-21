@@ -62,3 +62,10 @@
 -keep class org.vosk.** { *; }
 -keep class com.sun.jna.** { *; }
 -dontwarn com.sun.jna.**
+
+# LiteRT-LM reaches its Java callback classes through JNI by name; R8 must
+# never rename or strip them, or nativeCreateConversation aborts with
+# "mid == null" (27 identical release-build crashes seen on an Android 16
+# device running the minified v0.8.2 build).
+-keep class com.google.ai.edge.litertlm.** { *; }
+-dontwarn com.google.ai.edge.litertlm.**
