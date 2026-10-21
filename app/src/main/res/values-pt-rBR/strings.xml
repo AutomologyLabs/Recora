@@ -397,6 +397,14 @@
     <string name="onboarding_provider_openai_title">Compatível com OpenAI</string>
     <string name="onboarding_provider_openai_desc">OpenRouter, OpenAI, Together AI ou qualquer endpoint compatível.</string>
     <string name="onboarding_connect_ai_title">Conectar sua IA</string>
+    <string name="onboarding_meet_recorai_title">Conheca o Recorai</string>
+    <string name="onboarding_meet_recorai_body">Sua IA mora no seu telefone. Sem conta, sem chave de API, nada sai do seu aparelho.</string>
+    <string name="onboarding_recorai_point1_title">Entende suas memorias</string>
+    <string name="onboarding_recorai_point1_body">Titulos, resumos e tags para fotos, capturas, notas e documentos.</string>
+    <string name="onboarding_recorai_point2_title">Transcreve sua voz</string>
+    <string name="onboarding_recorai_point2_body">Notas de voz viram texto buscavel, offline.</string>
+    <string name="onboarding_recorai_point3_title">Privado por design</string>
+    <string name="onboarding_recorai_point3_body">Os modelos do Recorai vem no app e rodam 100% offline.</string>
     <string name="onboarding_connect_ai_body">Adicione sua chave agora ou pule e configure depois nas Configurações.</string>
     <string name="onboarding_provider_groq_cloud">Groq Cloud</string>
     <string name="onboarding_provider_google_ai">Google AI Studio</string>

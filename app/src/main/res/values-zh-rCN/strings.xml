@@ -397,6 +397,14 @@
     <string name="onboarding_provider_openai_title">OpenAI 兼容</string>
     <string name="onboarding_provider_openai_desc">OpenRouter、OpenAI、Together AI 或任何兼容端点。</string>
     <string name="onboarding_connect_ai_title">连接您的 AI</string>
+    <string name="onboarding_meet_recorai_title">认识 Recorai</string>
+    <string name="onboarding_meet_recorai_body">你的 AI 就在手机里。无需账号、无需 API 密钥，数据绝不离开设备。</string>
+    <string name="onboarding_recorai_point1_title">理解你的回忆</string>
+    <string name="onboarding_recorai_point1_body">为照片、截图、笔记和文档生成标题、摘要和可搜索的标签。</string>
+    <string name="onboarding_recorai_point2_title">语音转文字</string>
+    <string name="onboarding_recorai_point2_body">语音笔记离线转为可搜索文本。</string>
+    <string name="onboarding_recorai_point3_title">天生私密</string>
+    <string name="onboarding_recorai_point3_body">Recorai 模型内置于应用，完全离线运行。</string>
     <string name="onboarding_connect_ai_body">现在添加您的密钥，或跳过并随时在设置中配置。</string>
     <string name="onboarding_provider_groq_cloud">Groq Cloud</string>
     <string name="onboarding_provider_google_ai">Google AI Studio</string>

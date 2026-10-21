@@ -27,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
@@ -67,7 +69,7 @@ fun OnboardingScreen(
     navController: NavController,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val pagerState = rememberPagerState(pageCount = { 5 })
+    val pagerState = rememberPagerState(pageCount = { 4 })
     val coroutineScope = rememberCoroutineScope()
 
     val skipToGallery = {
@@ -89,10 +91,9 @@ fun OnboardingScreen(
         ) { page ->
             when (page) {
                 0 -> WelcomePage()
-                1 -> ChooseAiPage(viewModel = viewModel)
-                2 -> ApiKeySetupPage(viewModel = viewModel)
-                3 -> PermissionsPage()
-                4 -> HowItWorksPage(
+                1 -> MeetRecoraiPage()
+                2 -> PermissionsPage()
+                3 -> HowItWorksPage(
                     onGetStarted = skipToGallery
                 )
             }
@@ -100,7 +101,7 @@ fun OnboardingScreen(
 
         // Skip - visible on every page except the final "Get Started" page
         AnimatedVisibility(
-            visible = pagerState.currentPage < 4,
+            visible = pagerState.currentPage < 3,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
@@ -280,147 +281,24 @@ fun WelcomePage() {
 }
 
 @Composable
-fun ChooseAiPage(viewModel: SettingsViewModel = hiltViewModel()) {
-    val aiProvider by viewModel.aiProvider.collectAsState()
-
+fun MeetRecoraiPage() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
+            .padding(horizontal = 32.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = stringResource(R.string.onboarding_choose_intelligence_title),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = stringResource(R.string.onboarding_choose_intelligence_body),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(32.dp))
-
-        // Google Gemini
-        AiProviderCard(
-            title = stringResource(R.string.onboarding_provider_gemini_title),
-            description = stringResource(R.string.onboarding_provider_gemini_desc),
-            icon = Icons.Default.AutoAwesome,
-            isSelected = aiProvider == "GEMINI",
-            onClick = { viewModel.setAiProvider("GEMINI") }
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Groq
-        AiProviderCard(
-            title = stringResource(R.string.onboarding_provider_groq_title),
-            description = stringResource(R.string.onboarding_provider_groq_desc),
-            icon = Icons.Default.Bolt,
-            isSelected = aiProvider == "GROQ",
-            onClick = { viewModel.setAiProvider("GROQ") }
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // OpenAI-compatible (OpenRouter, Together, self-hosted, etc.)
-        AiProviderCard(
-            title = stringResource(R.string.onboarding_provider_openai_title),
-            description = stringResource(R.string.onboarding_provider_openai_desc),
-            icon = Icons.Default.Hub,
-            isSelected = aiProvider == "OPENAI_COMPATIBLE",
-            onClick = { viewModel.setAiProvider("OPENAI_COMPATIBLE") }
-        )
-    }
-}
-
-@Composable
-fun AiProviderCard(
-    title: String,
-    description: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-    val containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) else MaterialTheme.colorScheme.surface
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        border = androidx.compose.foundation.BorderStroke(2.dp, borderColor),
-        color = containerColor,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(32.dp)
-            )
-            
-            Spacer(modifier = Modifier.width(16.dp))
-            
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            
-            if (isSelected) {
-                Icon(
-                    Icons.Default.Check,
-                    contentDescription = stringResource(R.string.common_selected),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun ApiKeySetupPage(viewModel: SettingsViewModel = hiltViewModel()) {
-    val aiProvider by viewModel.aiProvider.collectAsState()
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 32.dp, vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // Key Icon
         Box(
             modifier = Modifier
-                .size(80.dp)
+                .size(88.dp)
                 .background(MaterialTheme.colorScheme.primaryContainer, shape = CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Default.Key,
+                imageVector = Icons.Default.AutoAwesome,
                 contentDescription = null,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(44.dp),
                 tint = MaterialTheme.colorScheme.onPrimaryContainer
             )
         }
@@ -428,245 +306,59 @@ fun ApiKeySetupPage(viewModel: SettingsViewModel = hiltViewModel()) {
         Spacer(modifier = Modifier.height(28.dp))
 
         Text(
-            text = stringResource(R.string.onboarding_connect_ai_title),
+            text = stringResource(R.string.onboarding_meet_recorai_title),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = stringResource(R.string.onboarding_connect_ai_body),
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = stringResource(R.string.onboarding_meet_recorai_body),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-        when (aiProvider) {
-            "OPENAI_COMPATIBLE" -> OpenAiCompatibleSetupBlock(viewModel)
-            else -> StandardKeySetupBlock(viewModel, isGroq = aiProvider == "GROQ")
-        }
-    }
-}
-
-@Composable
-private fun StandardKeySetupBlock(
-    viewModel: SettingsViewModel,
-    isGroq: Boolean
-) {
-    val apiKey by if (isGroq) viewModel.groqApiKey.collectAsState() else viewModel.apiKey.collectAsState()
-    val apiKeyUiState by if (isGroq) viewModel.groqApiKeyUiState.collectAsState() else viewModel.apiKeyUiState.collectAsState()
-
-    val providerName = if (isGroq) stringResource(R.string.onboarding_provider_groq_cloud) else stringResource(R.string.onboarding_provider_google_ai)
-    val providerUrl = if (isGroq) "console.groq.com" else "aistudio.google.com"
-    val inputLabel = if (isGroq) stringResource(R.string.onboarding_field_groq_key) else stringResource(R.string.onboarding_field_google_key)
-    val placeholder = if (isGroq) stringResource(R.string.settings_groq_placeholder) else stringResource(R.string.settings_gemini_placeholder)
-
-    // Get-the-key instructions
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.onboarding_card_get_key_title, providerName),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.onboarding_card_get_key_body, providerUrl),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-
-    Spacer(modifier = Modifier.height(20.dp))
-
-    OutlinedTextField(
-        value = apiKey,
-        onValueChange = {
-            if (isGroq) viewModel.onGroqApiKeyChange(it)
-            else viewModel.onApiKeyChange(it)
-        },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(inputLabel) },
-        placeholder = { Text(placeholder) },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        isError = apiKeyUiState is com.recora.app.ui.viewmodels.ApiKeyUiState.Error
-    )
-
-    KeyValidationFeedback(apiKeyUiState)
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Button(
-        onClick = {
-            if (isGroq) viewModel.validateAndSaveGroqKey()
-            else viewModel.validateAndSaveKey()
-        },
-        modifier = Modifier.fillMaxWidth(),
-        enabled = apiKey.isNotBlank() && apiKeyUiState !is com.recora.app.ui.viewmodels.ApiKeyUiState.Loading,
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        if (apiKeyUiState is com.recora.app.ui.viewmodels.ApiKeyUiState.Loading) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary)
-        } else {
-            Text(stringResource(R.string.onboarding_validate_save))
-        }
-    }
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    Text(
-        text = stringResource(R.string.onboarding_no_key_caption),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-@Composable
-private fun OpenAiCompatibleSetupBlock(viewModel: SettingsViewModel) {
-    val baseUrl by viewModel.customBaseUrl.collectAsState()
-    val modelName by viewModel.customModelName.collectAsState()
-    val apiKey by viewModel.customApiKey.collectAsState()
-    val uiState by viewModel.customUiState.collectAsState()
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = stringResource(R.string.onboarding_openai_card_title),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = stringResource(R.string.onboarding_openai_card_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-
-    Spacer(modifier = Modifier.height(20.dp))
-
-    OutlinedTextField(
-        value = baseUrl,
-        onValueChange = viewModel::setCustomBaseUrl,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.settings_custom_base_url_label)) },
-        placeholder = { Text(stringResource(R.string.onboarding_openai_base_url_placeholder)) },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp)
-    )
-
-    Text(
-        text = stringResource(R.string.settings_custom_connection_help),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-
-    Spacer(modifier = Modifier.height(12.dp))
-
-    OutlinedTextField(
-        value = modelName,
-        onValueChange = viewModel::setCustomModelName,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.onboarding_openai_model_label)) },
-        placeholder = { Text(stringResource(R.string.onboarding_openai_model_placeholder)) },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp)
-    )
-
-    Spacer(modifier = Modifier.height(12.dp))
-
-    OutlinedTextField(
-        value = apiKey,
-        onValueChange = viewModel::onCustomApiKeyChange,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.onboarding_openai_key_label)) },
-        placeholder = { Text(stringResource(R.string.onboarding_openai_key_placeholder)) },
-        singleLine = true,
-        shape = RoundedCornerShape(12.dp),
-        isError = uiState is com.recora.app.ui.viewmodels.ApiKeyUiState.Error
-    )
-
-    KeyValidationFeedback(uiState)
-
-    Spacer(modifier = Modifier.height(16.dp))
-
-    Button(
-        onClick = { viewModel.validateAndSaveCustomSettings() },
-        modifier = Modifier.fillMaxWidth(),
-        enabled = baseUrl.isNotBlank() && modelName.isNotBlank()
-            && uiState !is com.recora.app.ui.viewmodels.ApiKeyUiState.Loading,
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        if (uiState is com.recora.app.ui.viewmodels.ApiKeyUiState.Loading) {
-            CircularProgressIndicator(modifier = Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary)
-        } else {
-            Text(stringResource(R.string.onboarding_validate_save))
-        }
-    }
-
-    Spacer(modifier = Modifier.height(10.dp))
-
-    Text(
-        text = stringResource(R.string.onboarding_no_key_caption_alt),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth()
-    )
-}
-
-@Composable
-private fun KeyValidationFeedback(state: com.recora.app.ui.viewmodels.ApiKeyUiState) {
-    when (state) {
-        is com.recora.app.ui.viewmodels.ApiKeyUiState.Error -> {
-            Text(
-                text = state.message,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
-        is com.recora.app.ui.viewmodels.ApiKeyUiState.Success -> {
+        // What Recorai does, with theme-consistent colors so text stays
+        // readable in both light and dark themes.
+        listOf(
+            Triple(Icons.Default.Memory, R.string.onboarding_recorai_point1_title, R.string.onboarding_recorai_point1_body),
+            Triple(Icons.Default.Mic, R.string.onboarding_recorai_point2_title, R.string.onboarding_recorai_point2_body),
+            Triple(Icons.Default.Security, R.string.onboarding_recorai_point3_title, R.string.onboarding_recorai_point3_body)
+        ).forEach { (icon, titleRes, bodyRes) ->
             Row(
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
-                    Icons.Default.Check,
+                    imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(28.dp)
                 )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = stringResource(R.string.onboarding_status_connected),
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Column {
+                    Text(
+                        text = stringResource(titleRes),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(bodyRes),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
-        else -> Unit
     }
 }
 

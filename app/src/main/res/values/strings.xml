@@ -438,6 +438,14 @@
     <string name="onboarding_provider_openai_title">OpenAI-Compatible</string>
     <string name="onboarding_provider_openai_desc">OpenRouter, OpenAI, Together AI, or any compatible endpoint.</string>
     <string name="onboarding_connect_ai_title">Connect Your AI</string>
+    <string name="onboarding_meet_recorai_title">Meet Recorai</string>
+    <string name="onboarding_meet_recorai_body">Your AI lives on your phone. No account, no API key, nothing leaves your device.</string>
+    <string name="onboarding_recorai_point1_title">Understands your memories</string>
+    <string name="onboarding_recorai_point1_body">Titles, summaries and searchable tags for photos, screenshots, notes and documents.</string>
+    <string name="onboarding_recorai_point2_title">Transcribes your voice</string>
+    <string name="onboarding_recorai_point2_body">Voice notes become searchable text, offline.</string>
+    <string name="onboarding_recorai_point3_title">Private by design</string>
+    <string name="onboarding_recorai_point3_body">Recorai models are built into the app and run fully offline.</string>
     <string name="onboarding_connect_ai_body">Add your key now, or skip and set this up anytime from Settings.</string>
     <string name="onboarding_provider_groq_cloud">Groq Cloud</string>
     <string name="onboarding_provider_google_ai">Google AI Studio</string>
