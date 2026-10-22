@@ -65,13 +65,10 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
+    // minSdk 35: granular media permissions are always the path.
     val permissionsToRequest = mutableListOf<String>()
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        permissionsToRequest.add(Manifest.permission.READ_MEDIA_IMAGES)
-        permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
-    } else {
-        permissionsToRequest.add(Manifest.permission.READ_EXTERNAL_STORAGE)
-    }
+    permissionsToRequest.add(Manifest.permission.READ_MEDIA_IMAGES)
+    permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()

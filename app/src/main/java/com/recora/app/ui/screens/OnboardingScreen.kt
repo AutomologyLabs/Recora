@@ -370,13 +370,10 @@ fun PermissionsPage() {
     // Permission Launchers. Only core indexing/notification permissions are
     // offered here; camera and microphone are requested when a capture
     // feature is actually used.
+    // minSdk 35: granular media permissions are always the path.
     val permissionsToRequest = mutableListOf<String>()
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
-        permissionsToRequest.add(Manifest.permission.READ_MEDIA_IMAGES)
-    } else {
-        permissionsToRequest.add(Manifest.permission.READ_EXTERNAL_STORAGE)
-    }
+    permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
+    permissionsToRequest.add(Manifest.permission.READ_MEDIA_IMAGES)
 
     var hasNotificationPermission by remember { mutableStateOf(false) }
     var hasCameraPermission by remember { mutableStateOf(false) }
@@ -385,13 +382,8 @@ fun PermissionsPage() {
     var hasOverlayPermission by remember { mutableStateOf(false) }
 
     val checkPermissions = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            hasNotificationPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            hasMediaPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
-        } else {
-            hasNotificationPermission = true
-            hasMediaPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-        }
+        hasNotificationPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        hasMediaPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_IMAGES) == PackageManager.PERMISSION_GRANTED
         hasCameraPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         hasAudioPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         hasOverlayPermission = Settings.canDrawOverlays(context)
