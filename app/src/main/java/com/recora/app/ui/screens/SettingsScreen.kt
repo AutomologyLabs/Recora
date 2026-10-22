@@ -591,7 +591,6 @@ fun SettingsScreen(
                         }
                     }
                 }
-            }
 
             // Advanced Settings
             Card(
@@ -717,6 +716,7 @@ fun SettingsScreen(
 
             // Bottom spacing
             Spacer(modifier = Modifier.height(16.dp))
+        }
         }
     }
 
