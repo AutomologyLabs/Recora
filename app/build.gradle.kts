@@ -119,7 +119,7 @@ android {
 
     defaultConfig {
         applicationId = "com.recora.app"
-        minSdk = 24
+        minSdk = 35
         targetSdk = 36
         versionCode = 15
         versionName = "0.8.5"
@@ -178,7 +178,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-        isCoreLibraryDesugaringEnabled = true
+        // No desugaring: minSdk 35 has every JDK API the app uses natively.
     }
     kotlinOptions {
         jvmTarget = "17"
@@ -222,8 +222,6 @@ configurations.all {
 
 dependencies {
 
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
-
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.process)
@@ -243,8 +241,6 @@ dependencies {
     implementation(libs.androidx.glance.material3)
 
     // Networking
-    implementation(libs.retrofit)
-    implementation(libs.retrofit.gson)
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging)
     implementation(libs.okhttp.sse)
