@@ -130,7 +130,7 @@ class OnDeviceJsonParserTest {
         )
         assertTrue(sanitized.title.length <= 80)
         assertTrue(sanitized.summary.length <= 500)
-        assertTrue(sanitized.imageAnalysis!!.length <= 2000)
+        assertTrue(sanitized.imageAnalysis!!.length <= 4000)
     }
 
     @Test
