@@ -220,7 +220,11 @@
         <service
             android:name=".service.OverlayService"
             android:exported="false"
-            android:foregroundServiceType="microphone|shortService" />
+            android:foregroundServiceType="microphone|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="capture-overlay" />
+        </service>
 
         <!-- Quick Settings Tile Service -->
         <service
@@ -238,7 +242,11 @@
         <service
             android:name=".service.EdgeGestureService"
             android:exported="false"
-            android:foregroundServiceType="shortService" />
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="edge-gesture-overlay" />
+        </service>
 
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
