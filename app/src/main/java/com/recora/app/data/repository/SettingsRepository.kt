@@ -88,6 +88,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val AUDIO_AUTO_START = booleanPreferencesKey("audio_auto_start")
         val POST_CAPTURE_BEHAVIOR = stringPreferencesKey("post_capture_behavior") // "BACKGROUND", "FOREGROUND"
         val AUTO_REMINDERS_ENABLED = booleanPreferencesKey("auto_reminders_enabled")
+        val GRID_COLUMNS = intPreferencesKey("grid_columns")
 
         // AI Provider
         val AI_PROVIDER = stringPreferencesKey("ai_provider") // "GEMINI", "GROQ"
@@ -572,6 +573,18 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setAutoRemindersEnabled(enabled: Boolean) {
         context.dataStore.edit { settings ->
             settings[PreferencesKeys.AUTO_REMINDERS_ENABLED] = enabled
+        }
+    }
+
+    // Gallery grid density (columns), persisted across sessions
+    val gridColumnsFlow: Flow<Int> = context.dataStore.data
+        .map { preferences ->
+            (preferences[PreferencesKeys.GRID_COLUMNS] ?: 3).coerceIn(2, 5)
+        }
+
+    suspend fun setGridColumns(columns: Int) {
+        context.dataStore.edit { settings ->
+            settings[PreferencesKeys.GRID_COLUMNS] = columns.coerceIn(2, 5)
         }
     }
 

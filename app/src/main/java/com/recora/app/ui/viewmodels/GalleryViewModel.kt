@@ -37,6 +37,15 @@ class GalleryViewModel @Inject constructor(
     private val hiddenGate: com.recora.app.domain.HiddenGateController
 ) : ViewModel() {
 
+    // Gallery grid density (pinch), persisted in Settings
+    val gridColumnsFlow = settingsRepository.gridColumnsFlow
+
+    fun setGridColumns(columns: Int) {
+        viewModelScope.launch {
+            settingsRepository.setGridColumns(columns)
+        }
+    }
+
     private val _searchText = MutableStateFlow("")
     val searchText = _searchText.asStateFlow()
 

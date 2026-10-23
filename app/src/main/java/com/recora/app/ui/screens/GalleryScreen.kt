@@ -154,8 +154,12 @@ fun GalleryScreen(
     val gridState = rememberLazyStaggeredGridState()
 
     // Pinch controls grid density: 2 columns (large photos) to 5 (max
-    // quantity). Persisted so the gallery opens the way the user left it.
-    var gridColumns by rememberSaveable { mutableStateOf(3) }
+    // quantity). Persisted in Settings so it survives app restarts, and
+    // scroll position is preserved across the reflow, matching Immich.
+    val gridColumns by viewModel.gridColumnsFlow
+        .collectAsState(initial = 3)
+    val hapticFeedback = androidx.compose.ui.platform.LocalHapticFeedback.current
+    var restoreIndex by remember { mutableStateOf(0) }
 
     // Deletion Permission Launcher
     val pendingDeletionIntent by viewModel.pendingDeletionIntent.collectAsState()
@@ -224,6 +228,15 @@ fun GalleryScreen(
 
     LaunchedEffect(shouldShowSearchBar) {
         isSearchBarVisible = shouldShowSearchBar
+    }
+
+    // Restore scroll position after a pinch column change so the
+    // same content stays in view instead of jumping to the top.
+    LaunchedEffect(gridColumns) {
+        if (restoreIndex > 0) {
+            runCatching { gridState.scrollToItem(restoreIndex, 0) }
+            restoreIndex = 0
+        }
     }
 
     // Handle shortcut to open add sheet
@@ -306,8 +319,16 @@ fun GalleryScreen(
                         .fillMaxSize()
                         .pinchZoomDetector(
                             enabled = !selectionModeActive,
-                            onZoomOut = { gridColumns = (gridColumns - 1).coerceAtLeast(2) },
-                            onZoomIn = { gridColumns = (gridColumns + 1).coerceAtMost(5) }
+                            onZoomOut = {
+                                restoreIndex = gridState.firstVisibleItemIndex
+                                hapticFeedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                viewModel.setGridColumns((gridColumns - 1).coerceAtLeast(2))
+                            },
+                            onZoomIn = {
+                                restoreIndex = gridState.firstVisibleItemIndex
+                                hapticFeedback.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                viewModel.setGridColumns((gridColumns + 1).coerceAtMost(5))
+                            }
                         ),
                     contentPadding = PaddingValues(
                         // Content starts exactly where the header ends
