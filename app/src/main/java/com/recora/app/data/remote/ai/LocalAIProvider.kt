@@ -205,7 +205,7 @@ class LocalAIProvider @Inject constructor(
     // --- On-device perception helpers ---
 
     private suspend fun transcribeAudio(bytes: ByteArray): String? {
-        val temp = File.createTempFile("ondevice_stt_", ".audio", context.cacheDir)
+        val temp = File.createTempFile("ondevice_stt_", ".m4a", context.cacheDir)
         return try {
             temp.writeBytes(bytes)
             transcriber.transcribe(temp).getOrNull()?.takeIf { it.isNotBlank() }
@@ -429,7 +429,9 @@ class LocalAIProvider @Inject constructor(
                 append(conversationHistory.take(MAX_CONTEXT_CHARS))
                 append("\n\n")
             }
-            append(message.trim())
+            val trimmed = message.trim()
+            append("User: ")
+            append(trimmed)
         }
 
     // --- Memory enrichment ---

@@ -69,8 +69,16 @@ class OnDeviceSpeechTranscriber @Inject constructor(
     }
 
     fun isAvailable(): Boolean {
-        val sttPath = modelManager.resolveSttPath() ?: return false
-        return File(sttPath).isDirectory
+        val sttPath = modelManager.resolveSttPath() ?: run {
+            diagnostics.log("Recorai.STT", "No on-device speech model available")
+            return false
+        }
+        return if (File(sttPath).isDirectory) {
+            true
+        } else {
+            diagnostics.log("Recorai.STT", "STT path not a directory: $sttPath")
+            false
+        }
     }
 
     /**
@@ -80,16 +88,27 @@ class OnDeviceSpeechTranscriber @Inject constructor(
     suspend fun transcribe(audioFile: File): Result<String> = withContext(Dispatchers.IO) {
         val result = mutex.withLock {
             try {
-                val sttPath = modelManager.resolveSttPath()
-                    ?: return@withContext Result.failure(IllegalStateException("No on-device speech model installed"))
+                val sttPaths = modelManager.resolveSttPaths()
+                if (sttPaths.isEmpty()) {
+                    diagnostics.log("Recorai.STT", "No on-device speech model installed")
+                    return@withContext Result.failure(IllegalStateException("No on-device speech model installed"))
+                }
 
-                val activeModel = ensureModelLoaded(sttPath)
-                    ?: return@withContext Result.failure(IllegalStateException("Vosk model failed to load"))
+                var activeModel: Model? = null
+                var lastError: Exception? = null
+                for (sttPath in sttPaths) {
+                    activeModel = ensureModelLoaded(sttPath)
+                    if (activeModel != null) break
+                    lastError = IllegalStateException("Vosk model failed to load from $sttPath")
+                }
+
+                val resolvedModel = activeModel
+                    ?: return@withContext Result.failure(lastError ?: IllegalStateException("Vosk model failed to load"))
 
                 val pcm = AudioPcmDecoder.decodeTo16kMono(audioFile).getOrNull()
                     ?: return@withContext Result.failure(IllegalStateException("Could not decode audio"))
 
-                val recognizer = Recognizer(activeModel, 16_000.0f)
+                val recognizer = Recognizer(resolvedModel, 16_000.0f)
                 try {
                     recognizer.setWords(true)
 
@@ -163,6 +182,7 @@ class OnDeviceSpeechTranscriber @Inject constructor(
             loaded
         } catch (e: Exception) {
             Log.e(TAG, "Vosk model load failed", e)
+            diagnostics.log("Recorai.STT", "Vosk model load failed from $sttPath", e)
             null
         }
     }

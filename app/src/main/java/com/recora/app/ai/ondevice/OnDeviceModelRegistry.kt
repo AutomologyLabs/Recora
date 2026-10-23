@@ -30,7 +30,9 @@ object OnDeviceModelRegistry {
         /** True when the model ships inside the APK assets and needs no download. */
         val bundled: Boolean = false,
         /** Path inside APK assets when [bundled] is true. */
-        val assetPath: String? = null
+        val assetPath: String? = null,
+        /** BCP-47/ISO language code for locale-first STT selection (null = default/any). */
+        val languageCode: String? = null
     )
 
     /**
@@ -90,10 +92,28 @@ object OnDeviceModelRegistry {
         isArchive = true,
         extractedDirName = "vosk-model-small-en-us-0.15",
         bundled = true,
-        assetPath = "models/vosk-small-en-us-0.15.zip"
+        assetPath = "models/vosk-small-en-us-0.15.zip",
+        languageCode = "en"
     )
 
-    val all: List<OnDeviceModel> = listOf(QWEN3_0_6B, QWEN3_1_7B, VOSK_SMALL_EN)
+    val VOSK_SMALL_HI = OnDeviceModel(
+        id = "vosk-small-hi",
+        kind = Kind.STT,
+        displayName = "Recorai Voice (Vosk, hi-IN)",
+        description = "Offline voice transcription. Hindi.",
+        license = "Apache-2.0",
+        url = "https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip",
+        fileName = "vosk-small-hi-0.22.zip",
+        sizeBytes = 44_458_845L,
+        sha256 = "7c50a10866889f0ac21d912c20537a055a597ed09fc1d3e5bcd798f9f0017e48",
+        isArchive = true,
+        extractedDirName = "vosk-model-small-hi-0.22",
+        bundled = true,
+        assetPath = "models/vosk-small-hi-0.22.zip",
+        languageCode = "hi"
+    )
+
+    val all: List<OnDeviceModel> = listOf(QWEN3_0_6B, QWEN3_1_7B, VOSK_SMALL_EN, VOSK_SMALL_HI)
 
     val llmModels: List<OnDeviceModel> = all.filter { it.kind == Kind.LLM }
 

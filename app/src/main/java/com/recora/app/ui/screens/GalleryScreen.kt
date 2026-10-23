@@ -40,6 +40,8 @@ import androidx.navigation.NavController
 import com.recora.app.R
 import com.recora.app.navigation.Screen
 import com.recora.app.ui.components.MemoryCard
+import com.recora.app.ui.components.canUseBiometricOrDeviceCredential
+import com.recora.app.ui.components.rememberBiometricPrompt
 import com.recora.app.ui.components.memoryPlaceholderGradient
 import com.recora.app.ui.components.HiddenPinSetupDialog
 import com.recora.app.ui.components.HiddenPinVerifyDialog
@@ -48,12 +50,8 @@ import com.recora.app.data.local.entity.MemoryEntity
 import kotlinx.coroutines.launch
 
 import android.net.Uri
-import android.app.Activity
-import android.app.KeyguardManager
-import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.animation.AnimatedVisibility
@@ -120,23 +118,12 @@ fun GalleryScreen(
     val hiddenUnlocked by viewModel.hiddenUnlocked.collectAsState()
     val hiddenUseDeviceLock by viewModel.hiddenUseDeviceLock.collectAsState()
     val appContext = androidx.compose.ui.platform.LocalContext.current
-    val keyguardManager = remember {
-        appContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-    }
-    val deviceLockAvailable = keyguardManager.isDeviceSecure
-
-    val deviceLockLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            viewModel.unlockHiddenWithDeviceLock()
-        }
-    }
+    val deviceLockAvailable = remember(appContext) { canUseBiometricOrDeviceCredential(appContext) }
+    val promptDeviceLock = rememberBiometricPrompt { viewModel.unlockHiddenWithDeviceLock() }
+    val deviceLockTitle = stringResource(R.string.hidden_pin_use_device_lock)
 
     fun launchDeviceLock() {
-        keyguardManager.createConfirmDeviceCredentialIntent(null, null)?.let { intent ->
-            deviceLockLauncher.launch(intent)
-        }
+        promptDeviceLock(deviceLockTitle)
     }
 
     // Leaving the Hidden view re-locks it; entering refreshes the stored PIN

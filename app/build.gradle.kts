@@ -35,6 +35,11 @@ val bundledModels: List<Triple<String, String, String>> = listOf(
         "models/vosk-small-en-us-0.15.zip",
         "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
         "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
+    ),
+    Triple(
+        "models/vosk-small-hi-0.22.zip",
+        "https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip",
+        "7c50a10866889f0ac21d912c20537a055a597ed09fc1d3e5bcd798f9f0017e48"
     )
 )
 
@@ -227,6 +232,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.biometric)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)

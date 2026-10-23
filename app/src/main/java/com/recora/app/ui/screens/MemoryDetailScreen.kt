@@ -4,8 +4,6 @@ import android.text.method.ScrollingMovementMethod
 import android.util.TypedValue
 import android.widget.TextView
 import android.app.Activity
-import android.app.KeyguardManager
-import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,6 +44,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.recora.app.R
+import com.recora.app.ui.components.canUseBiometricOrDeviceCredential
+import com.recora.app.ui.components.rememberBiometricPrompt
 import com.recora.app.data.local.entity.MemoryEntity
 import com.recora.app.data.remote.dto.ActionDto
 import com.recora.app.ui.components.AudioPlayer
@@ -100,20 +100,12 @@ fun MemoryDetailScreen(
         if (memory?.isHidden == true) viewModel.refreshHiddenGate()
     }
 
-    val keyguardManager = remember {
-        context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-    }
-    val deviceLockAvailable = keyguardManager.isDeviceSecure
-    val deviceLockLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            viewModel.unlockHiddenWithDeviceLock()
-        }
-    }
+    val deviceLockAvailable = remember(context) { canUseBiometricOrDeviceCredential(context) }
+    val promptDeviceLock = rememberBiometricPrompt { viewModel.unlockHiddenWithDeviceLock() }
+    val deviceLockTitle = stringResource(R.string.hidden_pin_use_device_lock)
     LaunchedEffect(needsHiddenGate, hiddenUseDeviceLock) {
         if (needsHiddenGate && hiddenUseDeviceLock && deviceLockAvailable) {
-            keyguardManager.createConfirmDeviceCredentialIntent(null, null)?.let { deviceLockLauncher.launch(it) }
+            promptDeviceLock(deviceLockTitle)
         }
     }
 
@@ -128,7 +120,7 @@ fun MemoryDetailScreen(
             },
             onSetup = { _, _ -> context.getString(R.string.hidden_pin_wrong) },
             onUseDeviceLock = {
-                keyguardManager.createConfirmDeviceCredentialIntent(null, null)?.let { deviceLockLauncher.launch(it) }
+                promptDeviceLock(deviceLockTitle)
             }
         )
         return
