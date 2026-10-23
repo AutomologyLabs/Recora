@@ -119,22 +119,35 @@ class OnDeviceModelManager @Inject constructor(
         return null
     }
 
-    /** Resolves the installed STT model directory, installing the bundled one from assets when needed. */
-    fun resolveSttPath(): String? {
-        OnDeviceModelRegistry.sttModels
-            .filter { !it.bundled && isUsable(it) }
-            .firstOrNull()
-            ?.let { return installedPath(it) }
-
-        OnDeviceModelRegistry.sttModels
-            .filter { it.bundled }
-            .firstOrNull()
-            ?.let { bundled ->
-                if (isUsable(bundled)) return installedPath(bundled)
-                installBundled(bundled)?.let { return it.absolutePath }
+    fun resolveSttPaths(): List<String> {
+        val locale = java.util.Locale.getDefault()
+        val preferred = locale.language
+        val models = OnDeviceModelRegistry.sttModels.sortedByDescending { model ->
+            when (model.languageCode) {
+                preferred -> 2
+                else -> 1
             }
-        return null
+        }
+
+        val paths = mutableListOf<String>()
+        for (model in models) {
+            if (!model.bundled) {
+                if (isUsable(model)) {
+                    installedPath(model)?.let { paths.add(it) }
+                }
+                continue
+            }
+            if (isUsable(model)) {
+                installedPath(model)?.let { paths.add(it) }
+            } else {
+                installBundled(model)?.absolutePath?.let { paths.add(it) }
+            }
+        }
+        return paths.distinct()
     }
+
+    /** Resolves the installed STT model directory, installing the bundled one from assets when needed. */
+    fun resolveSttPath(): String? = resolveSttPaths().firstOrNull()
 
     fun storageUsedBytes(): Long {
         val files = modelsDir.walkTopDown().filter { it.isFile }.toList()

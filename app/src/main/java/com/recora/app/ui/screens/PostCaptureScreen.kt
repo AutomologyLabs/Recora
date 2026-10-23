@@ -1,7 +1,5 @@
 package com.recora.app.ui.screens
 
-import android.app.Activity
-import android.app.KeyguardManager
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -32,6 +30,8 @@ import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.recora.app.R
 import com.recora.app.ui.components.HiddenGateLockedContent
+import com.recora.app.ui.components.canUseBiometricOrDeviceCredential
+import com.recora.app.ui.components.rememberBiometricPrompt
 import com.recora.app.navigation.Screen
 import com.google.accompanist.flowlayout.FlowRow
 import com.recora.app.ui.viewmodels.MemoryCreationViewModel
@@ -73,20 +73,12 @@ fun PostCaptureScreen(
     }
 
     val gateContext = LocalContext.current
-    val gateKeyguardManager = remember {
-        gateContext.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-    }
-    val gateDeviceLockAvailable = gateKeyguardManager.isDeviceSecure
-    val gateDeviceLockLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            updateViewModel.unlockHiddenWithDeviceLock()
-        }
-    }
+    val gateDeviceLockAvailable = remember(gateContext) { canUseBiometricOrDeviceCredential(gateContext) }
+    val promptDeviceLock = rememberBiometricPrompt { updateViewModel.unlockHiddenWithDeviceLock() }
+    val deviceLockTitle = stringResource(R.string.hidden_pin_use_device_lock)
     LaunchedEffect(needsHiddenGate, hiddenUseDeviceLock) {
         if (needsHiddenGate && hiddenUseDeviceLock && gateDeviceLockAvailable) {
-            gateKeyguardManager.createConfirmDeviceCredentialIntent(null, null)?.let { gateDeviceLockLauncher.launch(it) }
+            promptDeviceLock(deviceLockTitle)
         }
     }
 
@@ -102,7 +94,7 @@ fun PostCaptureScreen(
             },
             onSetup = { _, _ -> appContext.getString(R.string.hidden_pin_wrong) },
             onUseDeviceLock = {
-                gateKeyguardManager.createConfirmDeviceCredentialIntent(null, null)?.let { gateDeviceLockLauncher.launch(it) }
+                promptDeviceLock(deviceLockTitle)
             }
         )
         return

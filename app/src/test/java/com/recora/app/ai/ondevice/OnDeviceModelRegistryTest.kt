@@ -29,7 +29,7 @@ class OnDeviceModelRegistryTest {
         assertTrue(OnDeviceModelRegistry.llmModels.isNotEmpty())
         assertTrue(OnDeviceModelRegistry.sttModels.isNotEmpty())
         assertEquals(2, OnDeviceModelRegistry.llmModels.size)
-        assertEquals(1, OnDeviceModelRegistry.sttModels.size)
+        assertEquals(2, OnDeviceModelRegistry.sttModels.size)
     }
 
     @Test

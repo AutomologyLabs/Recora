@@ -65,6 +65,23 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scrollState = rememberScrollState()
 
+    fun shareDiagnosticsReport() {
+        viewModel.sendDiagnostics { reportUri ->
+            if (reportUri != null) {
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_STREAM, reportUri)
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "Recora diagnostics report")
+                    putExtra(android.content.Intent.EXTRA_TEXT, "Attached: full Recorai diagnostic report from my phone.")
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(android.content.Intent.createChooser(send, "Send diagnostics"))
+            } else {
+                android.widget.Toast.makeText(context, "Could not build report", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     // minSdk 35: granular media permissions are always the path.
     val permissionsToRequest = mutableListOf<String>()
     permissionsToRequest.add(Manifest.permission.READ_MEDIA_IMAGES)
@@ -494,7 +511,7 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { navController.navigate("feedback") }
+                            .clickable { shareDiagnosticsReport() }
                             .padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -537,22 +554,7 @@ fun SettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    viewModel.sendDiagnostics { reportUri ->
-                                        if (reportUri != null) {
-                                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                                type = "text/plain"
-                                                putExtra(android.content.Intent.EXTRA_STREAM, reportUri)
-                                                putExtra(android.content.Intent.EXTRA_SUBJECT, "Recora diagnostics report")
-                                                putExtra(android.content.Intent.EXTRA_TEXT, "Attached: full Recorai diagnostic report from my phone.")
-                                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            }
-                                            context.startActivity(android.content.Intent.createChooser(send, "Send diagnostics"))
-                                        } else {
-                                            android.widget.Toast.makeText(context, "Could not build report", android.widget.Toast.LENGTH_SHORT).show()
-                                        }
-                                    }
-                                }
+                                .clickable { shareDiagnosticsReport() }
                                 .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {

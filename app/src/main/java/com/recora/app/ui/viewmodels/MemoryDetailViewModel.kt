@@ -190,7 +190,8 @@ class MemoryDetailViewModel @Inject constructor(
         
         try {
             mediaPlayer = MediaPlayer().apply {
-                setDataSource(path)
+                val uri = android.net.Uri.parse(path)
+                setDataSource(if (uri.scheme == "file") uri.path ?: path else path)
                 prepare()
                 start()
                 setOnCompletionListener {
