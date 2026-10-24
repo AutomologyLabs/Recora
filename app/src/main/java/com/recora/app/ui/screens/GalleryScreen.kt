@@ -1300,6 +1300,7 @@ fun HighlightMemoryCard(
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun MemoryGridCard(
     memory: MemoryEntity,
@@ -1313,7 +1314,7 @@ private fun MemoryGridCard(
     onOpenOptions: (MemoryEntity) -> Unit = { }
 ) {
     val isSelected = selectedMemoryIds.contains(memory.id)
-    MemoryCard(
+    com.recora.app.ui.components.GalleryTile(
         memory = memory,
         isSelected = isSelected,
         onClick = { clickedMemory ->
