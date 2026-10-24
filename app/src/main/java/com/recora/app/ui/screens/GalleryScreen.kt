@@ -909,6 +909,13 @@ fun GalleryScreen(
                     deviceLockAvailable = deviceLockAvailable,
                     onForgot = { showForgotPinConfirm = true }
                 )
+            } else if (deviceLockAvailable) {
+                // Device lock is set up: skip the PIN dialog entirely and
+                // authenticate directly with fingerprint/face/PIN.
+                LaunchedEffect(Unit) {
+                    viewModel.setHiddenUseDeviceLock(true)
+                    launchDeviceLock()
+                }
             } else {
                 HiddenPinSetupDialog(
                     onDismiss = { viewModel.onFilterSelected("All") },
@@ -919,11 +926,7 @@ fun GalleryScreen(
                             else -> null
                         }
                     },
-                    onUseDeviceLock = {
-                        if (deviceLockAvailable) {
-                            viewModel.setHiddenUseDeviceLock(true)
-                        }
-                    },
+                    onUseDeviceLock = { },
                     deviceLockAvailable = deviceLockAvailable
                 )
             }

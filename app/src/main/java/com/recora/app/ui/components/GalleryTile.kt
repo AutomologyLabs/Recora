@@ -178,17 +178,39 @@ fun GalleryTile(
             }
         }
 
-        // Processing badge: subtle hourglass for PENDING items.
-        if (memory.status == "PENDING") {
+        // Audio-attached badge on photo tiles: small mic bottom-left.
+        if (hasPhoto && hasAudio) {
             Icon(
-                imageVector = Icons.Filled.HourglassEmpty,
-                contentDescription = stringResource(R.string.memory_card_cd_pending),
-                tint = Color.White.copy(alpha = 0.8f),
+                imageVector = Icons.Filled.Mic,
+                contentDescription = "Has audio",
+                tint = Color.White.copy(alpha = 0.85f),
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
+                    .align(Alignment.BottomStart)
                     .padding(6.dp)
                     .size(14.dp)
             )
+        }
+
+        // Processing indicator: visible overlay badge with spinner for
+        // memories waiting for or undergoing AI enrichment.
+        if (memory.status == "PENDING" || memory.status == "PROCESSING") {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(18.dp)
+                    .background(
+                        Color.Black.copy(alpha = 0.5f),
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.material3.CircularProgressIndicator(
+                    strokeWidth = 1.5.dp,
+                    color = Color.White,
+                    modifier = Modifier.size(12.dp)
+                )
+            }
         }
     }
 }

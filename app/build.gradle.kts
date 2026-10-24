@@ -253,6 +253,7 @@ dependencies {
     implementation(libs.litertlm.android)
     implementation(libs.mediapipe.tasks.text)
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.text.recognition.devanagari)
     implementation(libs.mlkit.image.labeling)
     implementation(libs.vosk.android)
     implementation(libs.kotlinx.coroutines.play.services)
