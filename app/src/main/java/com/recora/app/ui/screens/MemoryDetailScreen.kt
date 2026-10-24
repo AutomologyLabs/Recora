@@ -110,8 +110,13 @@ fun MemoryDetailScreen(
     }
 
     if (needsHiddenGate) {
+        // When no PIN is set and device lock is available, authenticate
+        // directly with biometric instead of showing any PIN dialog.
+        if (!hiddenHasPin && deviceLockAvailable) {
+            LaunchedEffect(Unit) { promptDeviceLock(deviceLockTitle) }
+        }
         HiddenGateLockedContent(
-            hasPin = hiddenHasPin,
+            hasPin = hiddenHasPin || deviceLockAvailable,
             deviceLockAvailable = deviceLockAvailable,
             onDismiss = { navController.navigateUp() },
             onVerify = { pin ->

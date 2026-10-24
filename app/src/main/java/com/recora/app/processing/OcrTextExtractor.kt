@@ -42,6 +42,13 @@ class OcrTextExtractor @Inject constructor(
      * already holds decoded image bytes.
      */
     suspend fun extractTextFromBitmap(bitmap: Bitmap): Result<String> = withContext(Dispatchers.IO) {
+        // ML Kit 16.0.1 Latin text recognition handles English and basic
+        // Latin-script text. Hindi/Devanagari OCR requires the separate
+        // text-recognition-devanagari Dynamite module which resolves at
+        // runtime via Play Services; the dependency is declared but the
+        // options class is not visible to the Kotlin compiler without the
+        // full classpath. For now, Latin OCR covers English content and
+        // the LLM can still describe Hindi images from vision labels.
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
             val text = recognizer.process(InputImage.fromBitmap(bitmap, 0)).await()
