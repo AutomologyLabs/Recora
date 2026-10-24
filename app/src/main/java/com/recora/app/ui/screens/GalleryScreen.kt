@@ -4,14 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Image
@@ -151,7 +153,7 @@ fun GalleryScreen(
     val sheetState = rememberModalBottomSheetState()
     var showBottomSheet by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
-    val gridState = rememberLazyStaggeredGridState()
+    val gridState = rememberLazyGridState()
 
     // Pinch controls grid density: 2 columns (large photos) to 5 (max
     // quantity). Persisted in Settings so it survives app restarts, and
@@ -312,9 +314,9 @@ fun GalleryScreen(
                 val isTrashView = selectedFilter == "Trash"
                 val isHiddenView = selectedFilter == "Hidden"
                 val timelineVisible = !isTrashView && !isHiddenView
-                LazyVerticalStaggeredGrid(
+                LazyVerticalGrid(
                     state = gridState,
-                    columns = StaggeredGridCells.Fixed(gridColumns.coerceIn(2, 5)),
+                    columns = GridCells.Fixed(gridColumns.coerceIn(2, 5)),
                     modifier = Modifier
                         .fillMaxSize()
                         .pinchZoomDetector(
@@ -337,20 +339,20 @@ fun GalleryScreen(
                         start = 12.dp,
                         end = 12.dp
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalItemSpacing = 10.dp
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
 
                     if (isHiddenView && !hiddenUnlocked) {
                         // Never render hidden items while the gate is closed.
-                        item(span = StaggeredGridItemSpan.FullLine, key = "hidden-locked") {
+                        item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }, key = "hidden-locked") {
                             GalleryEmptyState(
                                 icon = Icons.Default.Lock,
                                 message = stringResource(R.string.hidden_locked_placeholder)
                             )
                         }
                     } else if (isTrashView || isHiddenView) {
-                        item(span = StaggeredGridItemSpan.FullLine, key = "view-banner") {
+                        item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }, key = "view-banner") {
                             ViewBanner(
                                 text = stringResource(
                                     if (isTrashView) R.string.gallery_trash_banner
@@ -363,7 +365,7 @@ fun GalleryScreen(
 
                     // Highlight Section
                     if (highlightTag != null && highlightMemories.isNotEmpty() && !isTrashView && !isHiddenView) {
-                        item(span = StaggeredGridItemSpan.FullLine) {
+                        item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }) {
                             highlightMemories.firstOrNull()?.let { highlightMemory ->
                                 HighlightMemoryCard(
                                     memory = highlightMemory,
@@ -372,10 +374,10 @@ fun GalleryScreen(
                                 )
                             }
                         }
-                        item(span = StaggeredGridItemSpan.FullLine) {
+                        item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }) {
                             Spacer(modifier = Modifier.height(16.dp))
                         }
-                        item(span = StaggeredGridItemSpan.FullLine) {
+                        item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }) {
                             Text(
                                 text = stringResource(R.string.gallery_section_all_memories),
                                 style = MaterialTheme.typography.titleMedium,
@@ -385,7 +387,7 @@ fun GalleryScreen(
                     }
 
                     if (memories.isEmpty()) {
-                        item(span = StaggeredGridItemSpan.FullLine, key = "empty-state") {
+                        item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }, key = "empty-state") {
                             GalleryEmptyState(
                                 icon = when {
                                     isTrashView -> Icons.Default.DeleteOutline
@@ -425,7 +427,7 @@ fun GalleryScreen(
                     } else {
                         sections.forEach { section ->
                             item(
-                                span = StaggeredGridItemSpan.FullLine,
+                                span = { GridItemSpan(gridColumns.coerceIn(2, 5)) },
                                 key = "header-${section.key}"
                             ) {
                                 SectionHeader(
