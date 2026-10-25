@@ -100,7 +100,7 @@ fun GalleryTile(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(1f)
+            .aspectRatio(1f, matchHeightConstraintsFirst = false)
             .padding(inset)
             .clip(RoundedCornerShape(corner))
             .combinedClickable(
@@ -110,9 +110,6 @@ fun GalleryTile(
     ) {
         if (hasPhoto) {
             // Photo tile: the image IS the tile, clean square crop.
-            val placeholderBrush = remember(memory.id) {
-                memoryPlaceholderGradient(memory.id)
-            }
             AsyncImage(
                 model = ImageRequest.Builder(context)
                     .data(imagePath)
