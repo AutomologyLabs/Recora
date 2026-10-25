@@ -314,6 +314,11 @@ fun GalleryScreen(
                 val isTrashView = selectedFilter == "Trash"
                 val isHiddenView = selectedFilter == "Hidden"
                 val timelineVisible = !isTrashView && !isHiddenView
+                // key(gridColumns) forces the grid to fully re-create and
+                // re-measure every tile when the column count changes,
+                // so aspectRatio(1f) computes the correct height for the
+                // new cell width instead of reusing cached measurements.
+                androidx.compose.runtime.key(gridColumns) {
                 LazyVerticalGrid(
                     state = gridState,
                     columns = GridCells.Fixed(gridColumns.coerceIn(2, 5)),
@@ -460,6 +465,7 @@ fun GalleryScreen(
                             }
                         }
                     }
+                }
                 }
             }
 
