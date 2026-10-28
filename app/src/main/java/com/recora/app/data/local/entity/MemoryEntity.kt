@@ -55,7 +55,9 @@ data class MemoryEntity(
     val status: String, // e.g., "PENDING", "PROCESSING", "COMPLETED", "FAILED"
     val isHidden: Boolean = false,
     
-    // Chat Memory Support
-    val type: String = "MEMORY", // "MEMORY" or "CHAT"
-    val chatExport: String? = null // Full chat content if type is "CHAT"
+    // Legacy chat columns kept for schema/backup compatibility (chat feature
+    // removed in DB v27). Not written by current business logic; v27 folds
+    // old chatExport text into userText so it remains searchable.
+    val type: String = "MEMORY",
+    val chatExport: String? = null
 )

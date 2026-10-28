@@ -44,7 +44,6 @@ class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val geminiService: GeminiService,
     private val screenshotObserver: ScreenshotObserver,
-    private val chatGeminiService: com.recora.app.data.remote.ChatGeminiService,
     private val backupRepository: com.recora.app.data.repository.BackupRepository,
     private val memoryRepository: com.recora.app.data.repository.MemoryRepository,
     private val openAICompatibleProvider: com.recora.app.data.remote.ai.OpenAICompatibleProvider,
@@ -140,12 +139,6 @@ class SettingsViewModel @Inject constructor(
     private val _isLoadingGeminiModels = MutableStateFlow(false)
     val isLoadingGeminiModels: StateFlow<Boolean> = _isLoadingGeminiModels.asStateFlow()
 
-    val maxToolCalls: StateFlow<Int> = settingsRepository.maxToolCallsFlow
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = 3
-        )
 
     // Notification Preferences
     val notificationsEnabled: StateFlow<Boolean> = settingsRepository.notificationsEnabledFlow
@@ -178,14 +171,6 @@ class SettingsViewModel @Inject constructor(
             initialValue = false
         )
 
-    // Task Screen State
-    val taskScreenEnabled: StateFlow<Boolean> = settingsRepository.taskScreenEnabledFlow
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = true
-        )
-
     // Highlights State
     val showHighlights: StateFlow<Boolean> = settingsRepository.showHighlightsFlow
         .stateIn(
@@ -197,20 +182,6 @@ class SettingsViewModel @Inject constructor(
     // User System Prompt State
     private val _userSystemPrompt = MutableStateFlow("")
     val userSystemPrompt: StateFlow<String> = _userSystemPrompt.asStateFlow()
-
-    // User Context State
-    private val _userContextSummary = MutableStateFlow("")
-    val userContextSummary: StateFlow<String> = _userContextSummary.asStateFlow()
-
-    val userContextGenerationFrequency: StateFlow<String> = settingsRepository.userContextGenerationFrequencyFlow
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = "DAILY"
-        )
-
-    private val _isGeneratingContext = MutableStateFlow(false)
-    val isGeneratingContext: StateFlow<Boolean> = _isGeneratingContext.asStateFlow()
 
     // Theme Settings
     val dynamicThemingEnabled: StateFlow<Boolean> = settingsRepository.dynamicThemingEnabledFlow
@@ -545,7 +516,6 @@ class SettingsViewModel @Inject constructor(
             result.onSuccess {
                 settingsRepository.saveApiKey(key)
                 geminiService.initialize(key)
-                chatGeminiService.initialize(key)
                 _apiKeyUiState.value = ApiKeyUiState.Success(context.getString(R.string.vm_api_key_valid))
             }.onFailure { error ->
                 _apiKeyUiState.value = ApiKeyUiState.Error(apiConnectionError(error))
@@ -628,12 +598,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setMaxToolCalls(count: Int) {
-        viewModelScope.launch {
-            settingsRepository.setMaxToolCalls(count)
-        }
-    }
-
     // Notification Actions
     fun toggleNotifications(enabled: Boolean) {
         viewModelScope.launch {
@@ -661,13 +625,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    // Task Screen Actions
-    fun setTaskScreenEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setTaskScreenEnabled(enabled)
-        }
-    }
-
     // Highlights Actions
     fun setShowHighlights(enabled: Boolean) {
         viewModelScope.launch {
@@ -687,41 +644,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     // User Context Actions
-    fun onUserContextSummaryChange(summary: String) {
-        _userContextSummary.value = summary
-    }
-
-    fun saveUserContextSummary() {
-        viewModelScope.launch {
-            settingsRepository.saveUserContextSummary(_userContextSummary.value)
-        }
-    }
-
-    fun setUserContextGenerationFrequency(frequency: String) {
-        viewModelScope.launch {
-            settingsRepository.setUserContextGenerationFrequency(frequency)
-        }
-    }
-
-    fun generateUserContext() {
-        viewModelScope.launch {
-            _isGeneratingContext.value = true
-            try {
-                val result = chatGeminiService.generateUserContext()
-                result.onSuccess { summary ->
-                    onUserContextSummaryChange(summary)
-                    // The repo call inside service already saves it, but we can save explicitly to be sure or just rely on flow
-                    // Actually, generateUserContext in service calls settingsRepository.saveUserContextSummary(summary)
-                    // So we just update our local state to reflect it immediately if needed (or rely on the flow collection)
-                }
-            } catch (e: Exception) {
-               // Handle error
-            } finally {
-                _isGeneratingContext.value = false
-            }
-        }
-    }
-
     fun setDynamicThemingEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setDynamicThemingEnabled(enabled)
@@ -908,7 +830,6 @@ class SettingsViewModel @Inject constructor(
             _apiKey.value = settingsRepository.apiKeyFlow.first() ?: ""
             _groqApiKey.value = settingsRepository.groqApiKeyFlow.first() ?: ""
             _userSystemPrompt.value = settingsRepository.userSystemPromptFlow.first()
-            _userContextSummary.value = settingsRepository.userContextSummaryFlow.first()
         }
     }
 

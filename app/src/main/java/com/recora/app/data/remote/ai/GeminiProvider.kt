@@ -2,27 +2,20 @@ package com.recora.app.data.remote.ai
 
 import android.content.Context
 import android.util.Log
-import com.recora.app.data.remote.ChatStreamEvent
 import com.recora.app.data.remote.dto.AiAnalysisDto
 import com.recora.app.data.remote.dto.GeminiModelsListResponse
 import com.recora.app.data.repository.SettingsRepository
 import com.google.genai.Client
-import com.google.genai.types.AutomaticFunctionCallingConfig
 import com.google.genai.types.Content
 import com.google.genai.types.GenerateContentConfig
 import com.google.genai.types.HttpOptions
 import com.google.genai.types.HttpRetryOptions
 import com.google.genai.types.Part
 import com.google.genai.types.Schema
-import com.google.genai.types.ThinkingConfig
-import com.google.genai.types.Tool
 import com.google.gson.Gson
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -50,9 +43,6 @@ class GeminiProvider @Inject constructor(
 
     private suspend fun currentModel(): String =
         settingsRepository.geminiModelIdFlow.first().ifBlank { FALLBACK_MODEL_NAME }
-
-    private suspend fun currentMaxToolCalls(): Int =
-        settingsRepository.maxToolCallsFlow.first()
 
     override fun initialize(apiKey: String) {
         val httpOptions = HttpOptions.builder()
@@ -203,305 +193,6 @@ class GeminiProvider @Inject constructor(
         } catch (e: Exception) {
             Log.e(TAG, "Error processing memory", e)
             Result.failure(e)
-        }
-    }
-    
-    override suspend fun sendMessage(
-        conversationHistory: String,
-        message: String,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Result<String> = withContext(Dispatchers.IO) {
-        val localClient = client ?: return@withContext Result.failure(
-            IllegalStateException("Gemini client not initialized")
-        )
-        
-        try {
-            val tools = buildGeminiTools(toolExecutor)
-            val afcConfig = AutomaticFunctionCallingConfig.builder()
-                .maximumRemoteCalls(currentMaxToolCalls())
-                .build()
-            
-            val configBuilder = GenerateContentConfig.builder()
-                .systemInstruction(Content.fromParts(Part.fromText(systemPrompt)))
-            
-            if (tools != null) {
-                configBuilder.tools(tools).automaticFunctionCalling(afcConfig)
-            }
-            
-            val config = configBuilder.build()
-            
-            val fullPrompt = if (conversationHistory.isNotEmpty()) {
-                "Previous conversation:\n$conversationHistory\n\nUser: $message"
-            } else {
-                message
-            }
-            
-            val response = localClient.models.generateContent(currentModel(), fullPrompt, config)
-            val responseText = response.text() ?: "I'm sorry, I couldn't generate a response."
-
-            Result.success(responseText)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error sending message", e)
-            Result.failure(e)
-        }
-    }
-    
-    override suspend fun sendMessageWithMedia(
-        conversationHistory: String,
-        message: String?,
-        audioData: AudioData?,
-        imageData: ImageData?,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Result<String> = withContext(Dispatchers.IO) {
-        val localClient = client ?: return@withContext Result.failure(
-            IllegalStateException("Gemini client not initialized")
-        )
-        
-        try {
-            val tools = buildGeminiTools(toolExecutor)
-            val afcConfig = AutomaticFunctionCallingConfig.builder()
-                .maximumRemoteCalls(currentMaxToolCalls())
-                .build()
-            
-            val configBuilder = GenerateContentConfig.builder()
-                .systemInstruction(Content.fromParts(Part.fromText(systemPrompt)))
-            
-            if (tools != null) {
-                configBuilder.tools(tools).automaticFunctionCalling(afcConfig)
-            }
-            
-            val config = configBuilder.build()
-            
-            val parts = mutableListOf<Part>()
-            
-            // Add history
-            if (conversationHistory.isNotEmpty()) {
-                parts.add(Part.fromText("Previous conversation:\n$conversationHistory\n\n"))
-            }
-            
-            // Add audio
-            if (audioData != null) {
-                parts.add(Part.fromBytes(audioData.bytes, audioData.mimeType))
-                parts.add(Part.fromText("The user sent an audio message. Please transcribe and respond to it."))
-            }
-            
-            // Add image
-            if (imageData != null) {
-                parts.add(Part.fromBytes(imageData.bytes, imageData.mimeType))
-                parts.add(Part.fromText("The user sent an attachment. Please analyze it."))
-            }
-            
-            // Add message
-            if (!message.isNullOrBlank()) {
-                parts.add(Part.fromText("User: $message"))
-            }
-            
-            val multimodalContent = Content.fromParts(*parts.toTypedArray())
-            val response = localClient.models.generateContent(currentModel(), multimodalContent, config)
-            val responseText = response.text() ?: "I'm sorry, I couldn't generate a response."
-
-            Result.success(responseText)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error sending message with media", e)
-            Result.failure(e)
-        }
-    }
-    
-    override fun sendMessageStream(
-        conversationHistory: String,
-        message: String,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Flow<ChatStreamEvent> = flow {
-        val localClient = client
-        if (localClient == null) {
-            emit(ChatStreamEvent.Error(IllegalStateException("Gemini client not initialized")))
-            return@flow
-        }
-        
-        try {
-            val tools = buildGeminiTools(toolExecutor)
-            val afcConfig = AutomaticFunctionCallingConfig.builder()
-                .maximumRemoteCalls(currentMaxToolCalls())
-                .build()
-            
-            val thinkingConfig = ThinkingConfig.builder()
-                .thinkingBudget(21888)
-                .build()
-            
-            val configBuilder = GenerateContentConfig.builder()
-                .thinkingConfig(thinkingConfig)
-                .maxOutputTokens(65536)
-                .systemInstruction(Content.fromParts(Part.fromText(systemPrompt)))
-            
-            if (tools != null) {
-                configBuilder.tools(tools).automaticFunctionCalling(afcConfig)
-            }
-            
-            val config = configBuilder.build()
-            
-            val fullPrompt = if (conversationHistory.isNotEmpty()) {
-                "Previous conversation:\n$conversationHistory\n\nUser: $message"
-            } else {
-                message
-            }
-            
-            val responseStream = localClient.models.generateContentStream(currentModel(), fullPrompt, config)
-
-            var chunkCount = 0
-            var emittedChars = 0
-            for (res in responseStream) {
-                chunkCount++
-                val candidates = res.candidates().orElse(null)
-                if (candidates.isNullOrEmpty()) continue
-
-                val content = candidates[0].content().orElse(null) ?: continue
-                val parts = content.parts().orElse(null) ?: continue
-
-                for (part in parts) {
-                    val textValue = part.text().orElse(null)
-                    if (textValue != null && textValue.isNotEmpty()) {
-                        emittedChars += textValue.length
-                        emit(ChatStreamEvent.Content(textValue))
-                    }
-                }
-            }
-            Log.i(TAG, "Stream complete: chunks=$chunkCount, chars=$emittedChars")
-
-            emit(ChatStreamEvent.Done)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error in streaming", e)
-            emit(ChatStreamEvent.Error(e))
-        }
-    }.flowOn(Dispatchers.IO)
-
-    override fun sendMessageWithMediaStream(
-        conversationHistory: String,
-        message: String?,
-        audioData: AudioData?,
-        imageData: ImageData?,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Flow<ChatStreamEvent> = flow {
-        val localClient = client
-        if (localClient == null) {
-            emit(ChatStreamEvent.Error(IllegalStateException("Gemini client not initialized")))
-            return@flow
-        }
-        
-        try {
-            val tools = buildGeminiTools(toolExecutor)
-            val afcConfig = AutomaticFunctionCallingConfig.builder()
-                .maximumRemoteCalls(currentMaxToolCalls())
-                .build()
-            
-            val thinkingConfig = ThinkingConfig.builder()
-                .thinkingBudget(21888)
-                .build()
-            
-            val configBuilder = GenerateContentConfig.builder()
-                .thinkingConfig(thinkingConfig)
-                .maxOutputTokens(65536)
-                .systemInstruction(Content.fromParts(Part.fromText(systemPrompt)))
-            
-            if (tools != null) {
-                configBuilder.tools(tools).automaticFunctionCalling(afcConfig)
-            }
-            
-            val config = configBuilder.build()
-            
-            val parts = mutableListOf<Part>()
-            
-            if (conversationHistory.isNotEmpty()) {
-                parts.add(Part.fromText("Previous conversation:\n$conversationHistory\n\n"))
-            }
-            
-            if (audioData != null) {
-                parts.add(Part.fromBytes(audioData.bytes, audioData.mimeType))
-                parts.add(Part.fromText("The user sent an audio message. Please transcribe and respond to it."))
-            }
-            
-            if (imageData != null) {
-                parts.add(Part.fromBytes(imageData.bytes, imageData.mimeType))
-                parts.add(Part.fromText("The user sent an attachment. Please analyze it."))
-            }
-            
-            if (!message.isNullOrBlank()) {
-                parts.add(Part.fromText("User: $message"))
-            }
-            
-            val multimodalContent = Content.fromParts(*parts.toTypedArray())
-            val responseStream = localClient.models.generateContentStream(currentModel(), multimodalContent, config)
-            
-            for (res in responseStream) {
-                val candidates = res.candidates().orElse(null)
-                if (candidates.isNullOrEmpty()) continue
-                
-                val content = candidates[0].content().orElse(null) ?: continue
-                val resParts = content.parts().orElse(null) ?: continue
-                
-                for (part in resParts) {
-                    val textValue = part.text().orElse(null)
-                    if (textValue != null && textValue.isNotEmpty()) {
-                        emit(ChatStreamEvent.Content(textValue))
-                    }
-                }
-            }
-            
-            emit(ChatStreamEvent.Done)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error in streaming with media", e)
-            emit(ChatStreamEvent.Error(e))
-        }
-    }.flowOn(Dispatchers.IO)
-
-    override suspend fun generateUserContext(memoryText: String): Result<String> = withContext(Dispatchers.IO) {
-        val localClient = client ?: return@withContext Result.failure(
-            IllegalStateException("Gemini client not initialized")
-        )
-        
-        try {
-            val prompt = "Analyze the following user memories and create a detailed user context profile. " +
-                    "Summarize their interests, habits, important events, and preferences based on these memories. " +
-                    "This profile will be used to personalize future interactions.\n\nMemories:\n$memoryText"
-            
-            val response = localClient.models.generateContent(currentModel(), prompt, null)
-            val summary = response.text() ?: "Could not generate summary."
-            
-            Result.success(summary)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error generating user context", e)
-            Result.failure(e)
-        }
-    }
-    
-    // Helper: Build Gemini tools from ToolExecutor
-    private fun buildGeminiTools(toolExecutor: ToolExecutor?): Tool? {
-        if (toolExecutor == null) return null
-
-        return try {
-            // Get the tool methods from ChatTools via reflection
-            val queryDatabaseMethod = com.recora.app.data.remote.ChatTools::class.java.getMethod(
-                "queryDatabase", String::class.java, String::class.java, String::class.java
-            )
-            val webSearchMethod = com.recora.app.data.remote.ChatTools::class.java.getMethod(
-                "webSearch", String::class.java
-            )
-            val displayMemoriesMethod = com.recora.app.data.remote.ChatTools::class.java.getMethod(
-                "displayMemoriesById", String::class.java
-            )
-            val getDatabaseSchemaMethod = com.recora.app.data.remote.ChatTools::class.java.getMethod(
-                "getDatabaseSchema"
-            )
-
-            Tool.builder()
-                .functions(queryDatabaseMethod, webSearchMethod, displayMemoriesMethod, getDatabaseSchemaMethod)
-                .build()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error building tools", e)
-            null
         }
     }
     

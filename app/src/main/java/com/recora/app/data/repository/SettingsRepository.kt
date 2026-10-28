@@ -59,16 +59,12 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val NOTIFICATION_FILTER = stringPreferencesKey("notification_filter") // "ALL", "EVENTS", "TODOS"
         val SHOW_IN_SHARE_SHEET = booleanPreferencesKey("show_in_share_sheet")
         val IS_ONBOARDING_COMPLETED = booleanPreferencesKey("is_onboarding_completed")
-        val TASK_SCREEN_ENABLED = booleanPreferencesKey("task_screen_enabled")
         val DYNAMIC_THEMING_ENABLED = booleanPreferencesKey("dynamic_theming_enabled")
         val APP_THEME_MODE = stringPreferencesKey("app_theme_mode") // "LIGHT", "DARK", "SYSTEM"
         val AMOLED_MODE_ENABLED = booleanPreferencesKey("amoled_mode_enabled")
         val SELECTED_COLOR = intPreferencesKey("selected_color")
         val SHOW_HIGHLIGHTS = booleanPreferencesKey("show_highlights")
         val USER_SYSTEM_PROMPT = stringPreferencesKey("user_system_prompt")
-        val USER_CONTEXT_SUMMARY = stringPreferencesKey("user_context_summary")
-        val USER_CONTEXT_GENERATION_FREQUENCY = stringPreferencesKey("user_context_generation_frequency") // "ALWAYS", "DAILY", "WEEKLY", "MANUAL"
-        val LAST_CONTEXT_GENERATION_TIMESTAMP = longPreferencesKey("last_context_generation_timestamp")
 
         // Edge Gesture
         val EDGE_GESTURE_ENABLED = booleanPreferencesKey("edge_gesture_enabled")
@@ -94,7 +90,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val AI_PROVIDER = stringPreferencesKey("ai_provider") // "GEMINI", "GROQ"
         val GEMINI_MODEL_ID = stringPreferencesKey("gemini_model_id")
         val GROQ_MODEL_ID = stringPreferencesKey("groq_model_id")
-        val MAX_TOOL_CALLS = intPreferencesKey("max_tool_calls")
         val EXTERNAL_TASK_MANAGER = stringPreferencesKey("external_task_manager") // "NONE", "TICKTICK", "GOOGLE_TASKS", "TODOIST", "SHARE"
         val LOCAL_MODEL_PATH = stringPreferencesKey("local_model_path")
 
@@ -338,18 +333,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         }
     }
 
-    // Task Screen
-    val taskScreenEnabledFlow: Flow<Boolean> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.TASK_SCREEN_ENABLED] ?: true
-        }
-
-    suspend fun setTaskScreenEnabled(enabled: Boolean) {
-        context.dataStore.edit { settings ->
-            settings[PreferencesKeys.TASK_SCREEN_ENABLED] = enabled
-        }
-    }
-
     // Highlights
     val showHighlightsFlow: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
@@ -420,42 +403,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun saveUserSystemPrompt(prompt: String) {
         context.dataStore.edit { settings ->
             settings[PreferencesKeys.USER_SYSTEM_PROMPT] = prompt
-        }
-    }
-
-    // User Context Summary
-    val userContextSummaryFlow: Flow<String> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.USER_CONTEXT_SUMMARY] ?: ""
-        }
-
-    suspend fun saveUserContextSummary(summary: String) {
-        context.dataStore.edit { settings ->
-            settings[PreferencesKeys.USER_CONTEXT_SUMMARY] = summary
-            settings[PreferencesKeys.LAST_CONTEXT_GENERATION_TIMESTAMP] = System.currentTimeMillis()
-        }
-    }
-
-    // User Context Configuration
-    val userContextGenerationFrequencyFlow: Flow<String> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.USER_CONTEXT_GENERATION_FREQUENCY] ?: "DAILY"
-        }
-
-    suspend fun setUserContextGenerationFrequency(frequency: String) {
-        context.dataStore.edit { settings ->
-            settings[PreferencesKeys.USER_CONTEXT_GENERATION_FREQUENCY] = frequency
-        }
-    }
-
-    val lastContextGenerationTimestampFlow: Flow<Long> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.LAST_CONTEXT_GENERATION_TIMESTAMP] ?: 0L
-        }
-
-    suspend fun setLastContextGenerationTimestamp(timestamp: Long) {
-        context.dataStore.edit { settings ->
-            settings[PreferencesKeys.LAST_CONTEXT_GENERATION_TIMESTAMP] = timestamp
         }
     }
 
@@ -610,18 +557,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     suspend fun setGroqModelId(modelId: String) {
         context.dataStore.edit { settings ->
             settings[PreferencesKeys.GROQ_MODEL_ID] = modelId
-        }
-    }
-
-    // Max Tool Calls
-    val maxToolCallsFlow: Flow<Int> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.MAX_TOOL_CALLS] ?: 3
-        }
-
-    suspend fun setMaxToolCalls(count: Int) {
-        context.dataStore.edit { settings ->
-            settings[PreferencesKeys.MAX_TOOL_CALLS] = count
         }
     }
 

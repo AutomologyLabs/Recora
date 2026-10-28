@@ -6,8 +6,12 @@ import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import com.recora.app.data.local.entity.MemoryEntity
+import com.recora.app.search.LexicalSearchEngine
+import com.recora.app.search.toIndexedContent
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,7 +49,8 @@ class AppDatabaseMigrationTest {
                 AppDatabase.MIGRATION_22_23,
                 AppDatabase.MIGRATION_23_24,
                 AppDatabase.MIGRATION_24_25,
-                AppDatabase.MIGRATION_25_26
+                AppDatabase.MIGRATION_25_26,
+                AppDatabase.MIGRATION_26_27
             ).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
@@ -100,7 +105,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26).build()
+            ).addMigrations(AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -155,7 +160,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26).build()
+            ).addMigrations(AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -198,7 +203,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26).build()
+            ).addMigrations(AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -238,7 +243,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26).build()
+            ).addMigrations(AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -277,7 +282,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26).build()
+            ).addMigrations(AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -314,7 +319,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26).build()
+            ).addMigrations(AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -350,7 +355,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26).build()
+            ).addMigrations(AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -387,7 +392,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_25_26).build()
+            ).addMigrations(AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -403,6 +408,239 @@ class AppDatabaseMigrationTest {
             }
         } finally {
             context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
+    @Test
+    fun migration26To27FoldsChatExportSafelyAndDropsChatTables() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(TEST_DATABASE_NAME)
+        try {
+            createDatabaseFromSchema(
+                context,
+                version = 26,
+                insertSql = """INSERT INTO memories
+                    (id, userText, chatExport, creationTimestamp, status, isHidden, isAutoCapture, type)
+                    VALUES
+                    (100, NULL, 'user: how much did the GPU cost?
+assistant: the RTX 4090 cost 1499 dollars', 123470, 'COMPLETED', 0, 0, 'CHAT'),
+                    (101, '', 'blank userText chat transcript', 123471, 'COMPLETED', 0, 0, 'CHAT'),
+                    (102, '   ', 'whitespace userText chat transcript', 123472, 'COMPLETED', 0, 0, 'CHAT'),
+                    (103, 'user authored note about kittens', 'assistant rambles about GPU prices', 123473, 'COMPLETED', 0, 0, 'CHAT'),
+                    (104, NULL, NULL, 123474, 'COMPLETED', 0, 0, 'CHAT'),
+                    (105, NULL, '   ', 123475, 'COMPLETED', 0, 0, 'CHAT'),
+                    (106, 'plain memory about groceries', NULL, 123476, 'COMPLETED', 0, 0, 'MEMORY')"""
+            )
+
+            // Unrelated data that must survive the migration untouched is
+            // covered by the second v26->27 test below.
+
+            val roomDatabase = Room.databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                TEST_DATABASE_NAME
+            ).addMigrations(AppDatabase.MIGRATION_26_27).build()
+            try {
+                val database = roomDatabase.openHelper.writableDatabase
+
+                // Guarded fold: NULL/empty/whitespace userText takes chatExport
+                database.query(
+                    "SELECT userText, chatExport FROM memories WHERE id = 100"
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals(
+                        "user: how much did the GPU cost?\nassistant: the RTX 4090 cost 1499 dollars",
+                        cursor.getString(0)
+                    )
+                }
+                database.query("SELECT userText FROM memories WHERE id = 101").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("blank userText chat transcript", cursor.getString(0))
+                }
+                database.query("SELECT userText FROM memories WHERE id = 102").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("whitespace userText chat transcript", cursor.getString(0))
+                }
+                // Meaningful userText is never overwritten or duplicated
+                database.query("SELECT userText, chatExport FROM memories WHERE id = 103").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("user authored note about kittens", cursor.getString(0))
+                    assertEquals("assistant rambles about GPU prices", cursor.getString(1))
+                }
+                // NULL/blank chatExport rows untouched
+                database.query("SELECT userText FROM memories WHERE id = 104").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertTrue(cursor.isNull(0))
+                }
+                database.query("SELECT userText FROM memories WHERE id = 105").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertTrue(cursor.isNull(0))
+                }
+                // Unrelated memory type untouched
+                database.query("SELECT userText, type FROM memories WHERE id = 106").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("plain memory about groceries", cursor.getString(0))
+                    assertEquals("MEMORY", cursor.getString(1))
+                }
+
+                // Chat tables are gone
+                database.query(
+                    "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('chats','chat_messages')"
+                ).use { cursor ->
+                    assertFalse(cursor.moveToFirst())
+                }
+            } finally {
+                roomDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
+    @Test
+    fun migration26To27PreservesTasksAndCollectionsAndChatRowsStaySearchable() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(TEST_DATABASE_NAME)
+        try {
+            createDatabaseFromSchema(
+                context,
+                version = 26,
+                insertSql = """INSERT INTO memories
+                    (id, userText, chatExport, aiTitle, creationTimestamp, status, isHidden, isAutoCapture, type)
+                    VALUES
+                    (200, NULL, 'the WernerVGA DAC cost 89 dollars at the electronics fair', NULL, 123480, 'COMPLETED', 0, 0, 'CHAT'),
+                    (201, 'handwritten recipe for lasagna bolognese', 'ignored chat export', NULL, 123481, 'COMPLETED', 0, 0, 'CHAT')"""
+            )
+            createDatabaseWithExtraRows(
+                context,
+                version = 26,
+                extraSql = listOf(
+                    """INSERT INTO tasks
+                        (id, memoryId, title, description, isCompleted, priority, status, isApproved, type, isRecurring, creationTimestamp)
+                        VALUES (7, 200, 'Buy a DAC', 'Order the WernerVGA DAC', 0, 'HIGH', 'PENDING', 1, 'TODO', 0, 123482)""",
+                    """INSERT INTO collections (id, name, description, creationTimestamp)
+                        VALUES (8, 'Electronics', 'Hardware buys', 123483)""",
+                    """INSERT INTO memory_collection_cross_ref (memoryId, collectionId) VALUES (200, 8)""",
+                    """INSERT INTO chats (id, title, summary, timestamp, isSavedAsMemory) VALUES (9, 'Old chat', NULL, 1, 0)""",
+                    """INSERT INTO chat_messages (id, chatId, role, content, timestamp) VALUES (10, 9, 'user', 'hello', 1)"""
+                )
+            )
+
+            val roomDatabase = Room.databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                TEST_DATABASE_NAME
+            ).addMigrations(AppDatabase.MIGRATION_26_27).build()
+            try {
+                val database = roomDatabase.openHelper.writableDatabase
+
+                // Tasks, collections, cross-refs survive
+                database.query("SELECT title, description, priority FROM tasks WHERE id = 7").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("Buy a DAC", cursor.getString(0))
+                    assertEquals("Order the WernerVGA DAC", cursor.getString(1))
+                    assertEquals("HIGH", cursor.getString(2))
+                }
+                database.query("SELECT name, description FROM collections WHERE id = 8").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("Electronics", cursor.getString(0))
+                    assertEquals("Hardware buys", cursor.getString(1))
+                }
+                database.query(
+                    "SELECT memoryId, collectionId FROM memory_collection_cross_ref"
+                ).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals(200, cursor.getInt(0))
+                    assertEquals(8, cursor.getInt(1))
+                }
+
+                // Searchability proof: the migrated rows go through the real
+                // indexing mapping and lexical engine used by the gallery.
+                val memories = mutableListOf<MemoryEntity>()
+                database.query(
+                    "SELECT id, userText, chatExport, type, status, isHidden FROM memories ORDER BY id"
+                ).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        memories.add(
+                            MemoryEntity(
+                                id = cursor.getInt(0),
+                                userText = cursor.getString(1),
+                                imageUri = null,
+                                audioFilePath = null,
+                                aiTitle = null,
+                                aiSummary = null,
+                                aiTags = null,
+                                aiImageAnalysis = null,
+                                aiAudioTranscription = null,
+                                aiActions = null,
+                                creationTimestamp = 0L,
+                                status = cursor.getString(3),
+                                isHidden = cursor.getInt(5) != 0,
+                                type = cursor.getString(4)
+                            )
+                        )
+                    }
+                }
+                assertEquals(2, memories.size)
+
+                val indexed = memories.map { it.toIndexedContent() }
+                // Folded chat transcript is found by the real search pipeline
+                val chatHits = LexicalSearchEngine.search("wernervga dac", indexed)
+                assertTrue(
+                    "folded chatExport must be searchable, got $chatHits",
+                    chatHits.any { it.id == "200" }
+                )
+                // User-authored text kept its own words and stays searchable
+                val recipeHits = LexicalSearchEngine.search("lasagna bolognese", indexed)
+                assertTrue(
+                    "user-authored text must remain searchable, got $recipeHits",
+                    recipeHits.any { it.id == "201" }
+                )
+                // The ignored export never leaked into the preserved row
+                assertEquals(
+                    "handwritten recipe for lasagna bolognese",
+                    memories.first { it.id == 201 }.userText
+                )
+            } finally {
+                roomDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
+    private fun createDatabaseWithExtraRows(
+        context: Context,
+        version: Int,
+        extraSql: List<String>
+    ) {
+        // The schema fixture helper closes its database after the seed
+        // insert, so this opens the existing v26 database again and adds the
+        // remaining rows (tasks/collections/chat fixtures).
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(TEST_DATABASE_NAME)
+                .callback(object : SupportSQLiteOpenHelper.Callback(version) {
+                    override fun onCreate(database: SupportSQLiteDatabase) {
+                        error("Database should already exist at version $version")
+                    }
+
+                    override fun onUpgrade(
+                        database: SupportSQLiteDatabase,
+                        oldVersion: Int,
+                        newVersion: Int
+                    ) {
+                        error("Unexpected fixture migration $oldVersion to $newVersion")
+                    }
+                })
+                .build()
+        )
+        try {
+            helper.writableDatabase.use { database ->
+                extraSql.forEach { database.execSQL(it) }
+            }
+        } finally {
+            helper.close()
         }
     }
 

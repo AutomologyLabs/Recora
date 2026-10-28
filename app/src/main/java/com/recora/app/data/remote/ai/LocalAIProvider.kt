@@ -18,20 +18,13 @@ import com.recora.app.ai.ondevice.OnDeviceJsonParser
 import com.recora.app.ai.ondevice.OnDeviceModelManager
 import com.recora.app.ai.ondevice.OnDevicePrompts
 import com.recora.app.ai.ondevice.OnDeviceSpeechTranscriber
-import com.recora.app.data.remote.ChatStreamEvent
 import com.recora.app.data.remote.dto.AiAnalysisDto
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.processing.OcrTextExtractor
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -79,7 +72,6 @@ class LocalAIProvider @Inject constructor(
 
         /** Enrichment JSON fits well under this. */
         private const val ENRICHMENT_MAX_OUTPUT_TOKENS = 1024
-        private const val CHAT_MAX_OUTPUT_TOKENS = 2048
 
         /** Qwen 3 thinking output adds minutes on a phone; disable it. */
         private val THINKING_OFF = ThinkingConfig(enableThinking = false, thinkingTokenBudget = 0)
@@ -258,20 +250,6 @@ class LocalAIProvider @Inject constructor(
         }
     }
 
-    private suspend fun buildMediaPreamble(audioData: AudioData?, imageData: ImageData?): String? {
-        var transcription: String? = null
-        var labels: List<String> = emptyList()
-        var ocr: String? = null
-
-        audioData?.let { transcription = transcribeAudio(it.bytes) }
-        imageData?.let {
-            val (imageLabels, imageOcr) = inspectImage(it.bytes)
-            labels = imageLabels
-            ocr = imageOcr
-        }
-        return OnDevicePrompts.mediaPreamble(transcription, labels, ocr)
-    }
-
     // --- Generation core ---
 
     /**
@@ -316,123 +294,6 @@ class LocalAIProvider @Inject constructor(
         }
         return THINK_BLOCK.replace(parts.joinToString("\n"), "").trim()
     }
-
-    // --- Chat ---
-
-    override suspend fun sendMessage(
-        conversationHistory: String,
-        message: String,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Result<String> = withContext(Dispatchers.IO) {
-        val prompt = buildChatPrompt(conversationHistory, message)
-        val response = generateOnce(
-            prompt = prompt,
-            systemInstruction = OnDevicePrompts.chatSystemPrompt(),
-            maxOutputTokens = CHAT_MAX_OUTPUT_TOKENS
-        )
-        if (response.isNullOrBlank()) {
-            Result.failure(IllegalStateException(if (response == null) "No on-device AI model installed. Download one in Settings." else "Empty response from on-device model"))
-        } else {
-            Result.success(response)
-        }
-    }
-
-    override fun sendMessageStream(
-        conversationHistory: String,
-        message: String,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Flow<ChatStreamEvent> = callbackFlow {
-        launch(Dispatchers.IO) {
-            val activeEngine = ensureEngine()
-            if (activeEngine == null) {
-                trySend(ChatStreamEvent.Error(IllegalStateException("No on-device AI model installed. Download one in Settings.")))
-                close()
-                return@launch
-            }
-
-            val prompt = buildChatPrompt(conversationHistory, message)
-            var lastLength = 0
-
-            inferenceMutex.withLock {
-                val config = ConversationConfig(
-                    systemInstruction = Contents.of(Content.Text(OnDevicePrompts.chatSystemPrompt())),
-                    maxOutputToken = CHAT_MAX_OUTPUT_TOKENS,
-                    thinkingConfig = THINKING_OFF
-                )
-                activeEngine.createConversation(config).use { conversation ->
-                    try {
-                        // Streaming with the LiteRT-LM callback flow; each
-                        // emission is the message so far, so emit deltas.
-                        withContext(NonCancellable) {
-                            conversation.sendMessageAsync(prompt).collect { partial ->
-                                val text = partial.plainText()
-                                if (text.length > lastLength) {
-                                    trySend(ChatStreamEvent.Content(text.substring(lastLength)))
-                                    lastLength = text.length
-                                }
-                            }
-                        }
-                        trySend(ChatStreamEvent.Done)
-                        close()
-                    } catch (e: Throwable) {
-                        trySend(ChatStreamEvent.Error(e))
-                        close()
-                    }
-                }
-            }
-        }
-        awaitClose { }
-    }
-
-    override suspend fun sendMessageWithMedia(
-        conversationHistory: String,
-        message: String?,
-        audioData: AudioData?,
-        imageData: ImageData?,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Result<String> = withContext(Dispatchers.IO) {
-        val mediaPreamble = buildMediaPreamble(audioData, imageData)
-        val userMessage = buildString {
-            append(mediaPreamble ?: "")
-            append(message ?: "(see attached media)")
-        }
-        sendMessage(conversationHistory, userMessage, systemPrompt, toolExecutor)
-    }
-
-    override fun sendMessageWithMediaStream(
-        conversationHistory: String,
-        message: String?,
-        audioData: AudioData?,
-        imageData: ImageData?,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Flow<ChatStreamEvent> = callbackFlow {
-        launch(Dispatchers.IO) {
-            val mediaPreamble = buildMediaPreamble(audioData, imageData)
-            val userMessage = buildString {
-                append(mediaPreamble ?: "")
-                append(message ?: "(see attached media)")
-            }
-            sendMessageStream(conversationHistory, userMessage, systemPrompt, toolExecutor)
-                .collect { trySend(it) }
-            close()
-        }
-        awaitClose { }
-    }
-
-    private fun buildChatPrompt(conversationHistory: String, message: String): String =
-        buildString {
-            if (conversationHistory.isNotBlank()) {
-                append(conversationHistory.take(MAX_CONTEXT_CHARS))
-                append("\n\n")
-            }
-            val trimmed = message.trim()
-            append("User: ")
-            append(trimmed)
-        }
 
     // --- Memory enrichment ---
 
@@ -526,31 +387,5 @@ class LocalAIProvider @Inject constructor(
             merged = merged.copy(tags = fallback.tags)
         }
         Result.success(merged)
-    }
-
-    // --- User context profile ---
-
-    override suspend fun generateUserContext(memoryText: String): Result<String> = withContext(Dispatchers.IO) {
-        if (memoryText.isBlank()) return@withContext Result.success("")
-
-        if (memoryText.length <= CONTEXT_BATCH_CHARS) {
-            val summary = generateOnce(memoryText, OnDevicePrompts.userContextPrompt(), ENRICHMENT_MAX_OUTPUT_TOKENS)
-            Result.success(summary ?: memoryText.take(600))
-        } else {
-            // Map-reduce: small models degrade badly past a couple of
-            // thousand tokens, so summarize in batches then merge.
-            val batches = memoryText.chunked(CONTEXT_BATCH_CHARS)
-            val partials = batches.mapNotNull { batch ->
-                generateOnce(batch, OnDevicePrompts.userContextPrompt(), ENRICHMENT_MAX_OUTPUT_TOKENS)
-                    ?.takeIf { it.isNotBlank() }
-            }
-            if (partials.isEmpty()) return@withContext Result.success(memoryText.take(600))
-            val merged = generateOnce(
-                OnDevicePrompts.userContextMergePrompt(partials),
-                OnDevicePrompts.userContextPrompt(),
-                ENRICHMENT_MAX_OUTPUT_TOKENS
-            )
-            Result.success(merged ?: memoryText.take(600))
-        }
     }
 }

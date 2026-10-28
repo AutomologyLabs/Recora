@@ -27,8 +27,8 @@ object AppModule {
             "recora_db"
         )
         .addMigrations(
-            AppDatabase.MIGRATION_8_9, 
-            AppDatabase.MIGRATION_9_10, 
+            AppDatabase.MIGRATION_8_9,
+            AppDatabase.MIGRATION_9_10,
             AppDatabase.MIGRATION_10_11,
             AppDatabase.MIGRATION_11_12,
             AppDatabase.MIGRATION_12_13,
@@ -44,7 +44,8 @@ object AppModule {
             AppDatabase.MIGRATION_22_23,
             AppDatabase.MIGRATION_23_24,
             AppDatabase.MIGRATION_24_25,
-            AppDatabase.MIGRATION_25_26
+            AppDatabase.MIGRATION_25_26,
+            AppDatabase.MIGRATION_26_27
         )
         .build()
     }
@@ -72,11 +73,5 @@ object AppModule {
     @Singleton
     fun provideTaskDao(appDatabase: AppDatabase): com.recora.app.data.local.dao.TaskDao {
         return appDatabase.taskDao()
-    }
-
-    @Provides
-    @Singleton
-    fun provideChatDao(appDatabase: AppDatabase): com.recora.app.data.local.dao.ChatDao {
-        return appDatabase.chatDao()
     }
 }

@@ -141,7 +141,7 @@ fun AppNavigation(
             OnboardingScreen(navController = navController)
         }
         composable(Screen.Gallery.route) {
-            HomeScreen(navController = navController, openAddSheet = shortcutAction == "add_memory")
+            GalleryScreen(navController = navController, openAddSheet = shortcutAction == "add_memory")
         }
         composable(
             route = Screen.Settings.route,
@@ -302,7 +302,13 @@ fun AppNavigation(
             arguments = listOf(navArgument("openAddSheet") { type = NavType.BoolType; defaultValue = false })
         ) { backStackEntry ->
              val openAddSheet = backStackEntry.arguments?.getBoolean("openAddSheet") ?: false
-             HomeScreen(navController = navController, openAddTaskSheet = openAddSheet, forceTaskPage = true)
+             TaskScreen(
+                 openAddSheet = openAddSheet,
+                 onNavigateToMemory = { memoryId ->
+                     navController.navigate(Screen.Detail.createRoute(memoryId))
+                 },
+                 onNavigateUp = { navController.navigateUp() }
+             )
         }
     }
 }
