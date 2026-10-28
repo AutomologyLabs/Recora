@@ -73,19 +73,20 @@ class SettingsViewModel @Inject constructor(
             initialValue = false
         )
 
-    data class ProcessingCounts(val pending: Int, val processing: Int, val indexed: Int)
+    data class ProcessingCounts(val queued: Int, val processing: Int, val indexed: Int, val failed: Int)
 
     val processingCounts: StateFlow<ProcessingCounts> =
         memoryRepository.getMemories().map { memories ->
             ProcessingCounts(
-                pending = memories.count { it.status == "PENDING" || it.status == "FAILED" },
+                queued = memories.count { it.status == "PENDING" },
                 processing = memories.count { it.status == "PROCESSING" },
-                indexed = memories.count { it.status == "COMPLETED" }
+                indexed = memories.count { it.status == "COMPLETED" },
+                failed = memories.count { it.status == "FAILED" }
             )
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = ProcessingCounts(0, 0, 0)
+            initialValue = ProcessingCounts(0, 0, 0, 0)
         )
 
     val backgroundProcessingPaused: StateFlow<Boolean> = settingsRepository.backgroundProcessingPausedFlow

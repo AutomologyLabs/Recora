@@ -97,6 +97,25 @@ fun GalleryTile(
     val hasText = !memory.userText.isNullOrBlank() || !memory.aiTitle.isNullOrBlank()
     val hasBookmark = memory.bookmarkUrl != null
 
+    // TalkBack label for the tile: type plus what the memory is about.
+    val typeLabel = when {
+        hasPhoto -> stringResource(R.string.gallery_tile_type_photo)
+        hasAudio -> stringResource(R.string.gallery_tile_type_audio)
+        hasBookmark -> stringResource(R.string.gallery_tile_type_bookmark)
+        else -> stringResource(R.string.gallery_tile_type_note)
+    }
+    val memoryTitle = com.recora.app.domain.displayTitle(
+        userTitle = memory.userTitle,
+        aiTitle = memory.aiTitle,
+        sourceName = memory.sourceName,
+        fallback = ""
+    ).takeIf { it.isNotBlank() }
+    val tileDescription = if (memoryTitle != null) {
+        "$typeLabel: $memoryTitle"
+    } else {
+        typeLabel
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -115,7 +134,7 @@ fun GalleryTile(
                     .data(imagePath)
                     .crossfade(100)
                     .build(),
-                contentDescription = null,
+                contentDescription = tileDescription,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )

@@ -64,6 +64,7 @@ import coil.compose.rememberAsyncImagePainter
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import java.util.Random
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
@@ -100,6 +101,13 @@ fun GalleryScreen(
     val memories by viewModel.memories.collectAsState()
     val searchText by viewModel.searchText.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
+    val isSearching by viewModel.isSearching.collectAsState()
+    val hasActiveSearch by viewModel.hasActiveSearch.collectAsState()
+    val recentQueries by viewModel.recentQueries.collectAsState()
+    val indexingCounts by viewModel.indexingCounts.collectAsState()
+    val failedMemories by viewModel.failedMemories.collectAsState()
+    val backgroundProcessingPaused by viewModel.backgroundProcessingPaused.collectAsState()
+    val localModelReady by viewModel.localModelReady.collectAsState()
     var timelineZoom by rememberSaveable { mutableStateOf(TimelineZoom.DAYS) }
     val sections = remember(memories, timelineZoom, selectedFilter) {
         if (selectedFilter == "Trash" || selectedFilter == "Hidden") emptyList()
@@ -160,6 +168,21 @@ fun GalleryScreen(
     val sheetState = rememberModalBottomSheetState()
     var showBottomSheet by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Reversible actions (trash, hide) offer a one-tap undo.
+    val showUndo: (Int, () -> Unit) -> Unit = { messageRes, action ->
+        coroutineScope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = appContext.getString(messageRes),
+                actionLabel = appContext.getString(R.string.common_undo),
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                action()
+            }
+        }
+    }
     val gridState = rememberLazyGridState()
 
     // Pinch controls grid density: 2 columns (large photos) to 5 (max
@@ -210,6 +233,7 @@ fun GalleryScreen(
     var showCreateCollectionDialog by remember { mutableStateOf(false) }
     var showAddToCollectionSheet by remember { mutableStateOf(false) }
     var showStatsSheet by remember { mutableStateOf(false) }
+    var showIndexingSheet by remember { mutableStateOf(false) }
     
     val heatMapData by viewModel.heatMapData.collectAsState()
 
@@ -256,6 +280,7 @@ fun GalleryScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             if (!selectionModeActive) {
                 if (selectedFilter == "Collections") {
@@ -376,7 +401,7 @@ fun GalleryScreen(
                     }
 
                     // Highlight Section
-                    if (highlightTag != null && highlightMemories.isNotEmpty() && !isTrashView && !isHiddenView) {
+                    if (highlightTag != null && highlightMemories.isNotEmpty() && !isTrashView && !isHiddenView && searchText.isBlank()) {
                         item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }) {
                             highlightMemories.firstOrNull()?.let { highlightMemory ->
                                 HighlightMemoryCard(
@@ -400,20 +425,30 @@ fun GalleryScreen(
 
                     if (memories.isEmpty()) {
                         item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }, key = "empty-state") {
-                            GalleryEmptyState(
-                                icon = when {
-                                    isTrashView -> Icons.Default.DeleteOutline
-                                    isHiddenView -> Icons.Default.VisibilityOff
-                                    else -> Icons.Default.PhotoLibrary
-                                },
-                                message = stringResource(
-                                    when {
-                                        isTrashView -> R.string.gallery_trash_empty
-                                        isHiddenView -> R.string.gallery_hidden_empty
-                                        else -> R.string.gallery_empty_memories
-                                    }
+                            if (!isTrashView && !isHiddenView && hasActiveSearch) {
+                                GallerySearchEmptyState(
+                                    query = searchText.trim(),
+                                    filterLabel = galleryFilterLabel(selectedFilter),
+                                    pendingCount = indexingCounts.outstanding,
+                                    onClearSearch = { viewModel.clearSearchAndFilters() },
+                                    onUseQuery = { viewModel.onSearchTextChange(it) }
                                 )
-                            )
+                            } else {
+                                GalleryEmptyState(
+                                    icon = when {
+                                        isTrashView -> Icons.Default.DeleteOutline
+                                        isHiddenView -> Icons.Default.VisibilityOff
+                                        else -> Icons.Default.PhotoLibrary
+                                    },
+                                    message = stringResource(
+                                        when {
+                                            isTrashView -> R.string.gallery_trash_empty
+                                            isHiddenView -> R.string.gallery_hidden_empty
+                                            else -> R.string.gallery_empty_memories
+                                        }
+                                    )
+                                )
+                            }
                         }
                     } else if (sections.isEmpty()) {
                         // Trash and Hidden have no timeline sections; render flat.
@@ -638,6 +673,27 @@ fun GalleryScreen(
                                         }
                                     )
                                     DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                if (indexingCounts.failed > 0) {
+                                                    stringResource(
+                                                        R.string.indexing_status_menu_failed,
+                                                        indexingCounts.failed
+                                                    )
+                                                } else {
+                                                    stringResource(R.string.indexing_status_title)
+                                                }
+                                            )
+                                        },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.Insights, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            menuOpen = false
+                                            showIndexingSheet = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text(stringResource(R.string.gallery_cd_settings)) },
                                         leadingIcon = {
                                             Icon(Icons.Default.Settings, contentDescription = null)
@@ -677,6 +733,27 @@ fun GalleryScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 placeholder = { Text(stringResource(R.string.gallery_search_placeholder), style = MaterialTheme.typography.bodyLarge) },
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.gallery_cd_search)) },
+                                trailingIcon = {
+                                    if (searchText.isNotEmpty()) {
+                                        IconButton(
+                                            onClick = { viewModel.clearSearchQuery() },
+                                            modifier = Modifier.size(48.dp)
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = stringResource(R.string.gallery_search_clear_query)
+                                            )
+                                        }
+                                    }
+                                },
+                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                                ),
+                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                                    onSearch = {
+                                        viewModel.submitSearch(searchText)
+                                    }
+                                ),
                                 shape = RoundedCornerShape(24.dp),
                                 colors = TextFieldDefaults.colors(
                                     focusedIndicatorColor = Color.Transparent,
@@ -733,12 +810,98 @@ fun GalleryScreen(
                             }
                         }
                         }
+
+                        // Thin, non-blocking hint while a query resolves.
+                        if (isSearching) {
+                            androidx.compose.material3.LinearProgressIndicator(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .height(2.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            )
+                        }
+
+                        // Active query + filter, always visible and resettable.
+                        if (hasActiveSearch) {
+                            Row(
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = if (searchText.isBlank()) {
+                                        stringResource(
+                                            R.string.gallery_search_active_filter,
+                                            galleryFilterLabel(selectedFilter)
+                                        )
+                                    } else {
+                                        stringResource(
+                                            R.string.gallery_search_active_summary,
+                                            searchText.trim(),
+                                            galleryFilterLabel(selectedFilter)
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { viewModel.clearSearchAndFilters() }) {
+                                    Text(stringResource(R.string.gallery_search_reset))
+                                }
+                            }
+                        }
+
+                        // Recent searches: stored on device only, wipeable here.
+                        if (searchFocused && searchText.isBlank() && recentQueries.isNotEmpty()) {
+                            Row(
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.gallery_recent_queries_title),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = { viewModel.clearRecentQueries() }) {
+                                    Text(stringResource(R.string.gallery_recent_queries_clear))
+                                }
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                            ) {
+                                recentQueries.forEach { query ->
+                                    AssistChip(
+                                        onClick = {
+                                            viewModel.onSearchTextChange(query)
+                                        },
+                                        label = { Text(query, maxLines = 1) },
+                                        leadingIcon = {
+                                            Icon(
+                                                Icons.Default.History,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
                 // Timeline zoom: days / months / years sections; visible only
                 // while the search flow is active so the home stays clean.
-                if (searchFocused && !selectionModeActive && selectedFilter != "Collections" && selectedFilter != "Trash" && selectedFilter != "Hidden") {
+                if (searchFocused && !selectionModeActive && memories.isNotEmpty() && selectedFilter != "Collections" && selectedFilter != "Trash" && selectedFilter != "Hidden") {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier
@@ -803,6 +966,26 @@ fun GalleryScreen(
                      
                      Spacer(modifier = Modifier.height(24.dp))
                  }
+            }
+        }
+
+        if (showIndexingSheet) {
+            ModalBottomSheet(
+                onDismissRequest = { showIndexingSheet = false },
+                sheetState = sheetState,
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                com.recora.app.ui.components.sheets.IndexingStatusSheet(
+                    counts = indexingCounts,
+                    failedMemories = failedMemories,
+                    backgroundPaused = backgroundProcessingPaused,
+                    localModelReady = localModelReady,
+                    onRetryFailed = viewModel::retryFailedMemories,
+                    onOpenSettings = {
+                        showIndexingSheet = false
+                        navController.navigate(Screen.Settings.route)
+                    }
+                )
             }
         }
 
@@ -892,7 +1075,8 @@ fun GalleryScreen(
                         viewModel = viewModel,
                         navController = navController,
                         isTrashView = selectedFilter == "Trash",
-                        isHiddenView = selectedFilter == "Hidden"
+                        isHiddenView = selectedFilter == "Hidden",
+                        onShowUndo = showUndo
                     )
                 }
             }
@@ -905,8 +1089,12 @@ fun GalleryScreen(
                 text = { Text(stringResource(R.string.gallery_dialog_confirm_bulk_delete_body, selectedMemoryIds.size)) },
                 confirmButton = {
                     Button(onClick = {
+                        val deletedIds = selectedMemoryIds.toList()
                         viewModel.deleteSelectedMemories()
                         showDeleteMultipleMemoriesDialog = false
+                        showUndo(R.string.gallery_moved_to_trash) {
+                            deletedIds.forEach { id -> viewModel.restoreFromTrash(id) }
+                        }
                     }) {
                         Text(stringResource(R.string.gallery_button_delete_all))
                     }
@@ -997,7 +1185,8 @@ private fun MemoryOptionsSheet(
     viewModel: GalleryViewModel,
     navController: NavController,
     isTrashView: Boolean = false,
-    isHiddenView: Boolean = false
+    isHiddenView: Boolean = false,
+    onShowUndo: (Int, () -> Unit) -> Unit = { _, _ -> }
 ) {
     var showDeleteMediaDialog by remember { mutableStateOf(false) }
     var showDeleteFullMemoryDialog by remember { mutableStateOf(false) }
@@ -1065,6 +1254,9 @@ private fun MemoryOptionsSheet(
                     onClick = {
                         viewModel.deleteFullMemory(memory.id)
                         onDismiss()
+                        onShowUndo(R.string.gallery_moved_to_trash) {
+                            viewModel.restoreFromTrash(memory.id)
+                        }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1101,6 +1293,9 @@ private fun MemoryOptionsSheet(
                 // stale "1 selected" bar over the gallery.
                 viewModel.clearSelection()
                 onDismiss()
+                onShowUndo(R.string.gallery_memory_hidden) {
+                    viewModel.unhideMemory(memory.id)
+                }
             },
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -1147,6 +1342,9 @@ private fun MemoryOptionsSheet(
                     viewModel.clearSelection()
                     showDeleteFullMemoryDialog = false
                     onDismiss()
+                    onShowUndo(R.string.gallery_moved_to_trash) {
+                        viewModel.restoreFromTrash(memory.id)
+                    }
                 }) {
                     Text(stringResource(R.string.common_delete))
                 }
@@ -1169,6 +1367,9 @@ private fun MemoryOptionsSheet(
                     viewModel.hideMemory(memory.id)
                     showHideMemoryPrompt = false
                     onDismiss()
+                    onShowUndo(R.string.gallery_memory_hidden) {
+                        viewModel.unhideMemory(memory.id)
+                    }
                 }) {
                     Text(stringResource(R.string.gallery_button_hide))
                 }
@@ -1393,6 +1594,95 @@ private fun ViewBanner(text: String, icon: ImageVector) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun galleryFilterLabel(filter: String): String = when (filter) {
+    "All" -> stringResource(R.string.gallery_filter_all)
+    "Images" -> stringResource(R.string.gallery_filter_images)
+    "Notes" -> stringResource(R.string.gallery_filter_notes)
+    "Audio" -> stringResource(R.string.gallery_filter_audio)
+    "Bookmarks" -> stringResource(R.string.gallery_filter_bookmarks)
+    "Collections" -> stringResource(R.string.gallery_filter_collections)
+    "Trash" -> stringResource(R.string.gallery_filter_trash)
+    "Hidden" -> stringResource(R.string.gallery_filter_hidden)
+    else -> filter
+}
+
+/**
+ * Empty result state for an active search: explains what is searched, offers
+ * natural-language examples and reports how many items are still indexing.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun GallerySearchEmptyState(
+    query: String,
+    filterLabel: String,
+    pendingCount: Int,
+    onClearSearch: () -> Unit,
+    onUseQuery: (String) -> Unit
+) {
+    val examples = listOf(
+        stringResource(R.string.gallery_search_example_1),
+        stringResource(R.string.gallery_search_example_2),
+        stringResource(R.string.gallery_search_example_3)
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = Icons.Default.SearchOff,
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = if (query.isNotBlank()) {
+                stringResource(R.string.gallery_search_empty_query, query)
+            } else {
+                stringResource(R.string.gallery_search_empty_filter, filterLabel)
+            },
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.gallery_search_supported_types),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        if (pendingCount > 0) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.gallery_search_indexing_pending, pendingCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.gallery_search_examples_title),
+            style = MaterialTheme.typography.labelLarge
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        examples.forEach { example ->
+            SuggestionChip(
+                onClick = { onUseQuery(example) },
+                label = { Text(example) },
+                modifier = Modifier.padding(vertical = 2.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(onClick = onClearSearch) {
+            Text(stringResource(R.string.gallery_search_show_all))
+        }
     }
 }
 

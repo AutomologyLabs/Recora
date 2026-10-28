@@ -34,6 +34,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -302,6 +307,9 @@ fun MemoryDetailContent(
     var showAddTaskSheet by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var renameText by remember { mutableStateOf("") }
+    val clipboardManager = LocalClipboardManager.current
+    var copyConfirmation by remember { mutableStateOf(false) }
+    val showDetailsLabel = stringResource(R.string.memory_detail_show_details)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val density = LocalDensity.current
@@ -382,7 +390,12 @@ fun MemoryDetailContent(
                 ) { page ->
                     Image(
                         painter = rememberAsyncImagePainter(model = imageUris[page]),
-                        contentDescription = memory.aiTitle,
+                        contentDescription = com.recora.app.domain.displayTitle(
+                            userTitle = memory.userTitle,
+                            aiTitle = memory.aiTitle,
+                            sourceName = memory.sourceName,
+                            fallback = stringResource(R.string.gallery_untitled_memory)
+                        ),
                         // Show the photo as it is; cropping would hide content.
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
@@ -453,8 +466,13 @@ fun MemoryDetailContent(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(32.dp)
+                        .height(48.dp)
                         .background(MaterialTheme.colorScheme.surface)
+                        .clickable { sheetOffset = expandedOffset }
+                        .semantics {
+                            contentDescription = showDetailsLabel
+                            role = Role.Button
+                        }
                         .draggable(
                             orientation = Orientation.Vertical,
                             state = rememberDraggableState { delta ->
@@ -481,7 +499,8 @@ fun MemoryDetailContent(
                         .fillMaxSize()
                         .padding(bottom = 0.dp) 
                 ) {
-                    item { Spacer(modifier = Modifier.height(16.dp)) }
+                    // Clears the overlaid back/edit buttons at the top.
+                    item { Spacer(modifier = Modifier.height(88.dp)) }
 
                     // Title & Date
                     item {
@@ -505,12 +524,132 @@ fun MemoryDetailContent(
                             modifier = Modifier.clickable { showRenameDialog = true }
                         )
                         Spacer(modifier = Modifier.height(8.dp))
+                        // Original date only when the source metadata is reliable.
+                        val originalDate = memory.sourceModifiedAt?.takeIf { it > 0L }
+                        if (originalDate != null) {
+                            Text(
+                                text = stringResource(
+                                    R.string.memory_detail_original_date,
+                                    SimpleDateFormat("MMMM dd, yyyy", Locale.getDefault())
+                                        .format(Date(originalDate))
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
-                            text = SimpleDateFormat("MMMM dd, yyyy • hh:mm a", Locale.US).format(Date(memory.creationTimestamp)),
+                            text = stringResource(
+                                R.string.memory_detail_saved_date,
+                                SimpleDateFormat("MMMM dd, yyyy • hh:mm a", Locale.getDefault())
+                                    .format(Date(memory.creationTimestamp))
+                            ),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        if (!memory.sourceName.isNullOrBlank()) {
+                            Text(
+                                text = stringResource(R.string.memory_detail_source, memory.sourceName),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(16.dp))
+                        // Share and Edit inside the details panel, so they are
+                        // reachable without leaving the sheet.
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            OutlinedButton(
+                                onClick = onShare,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Share,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.common_share))
+                            }
+                            OutlinedButton(
+                                onClick = onEdit,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.Edit,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.common_edit))
+                            }
+                        }
                         Spacer(modifier = Modifier.height(24.dp))
+                    }
+
+                    // Text read from the image, copyable in one tap.
+                    if (!memory.ocrText.isNullOrBlank()) {
+                        item {
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ),
+                                shape = RoundedCornerShape(16.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(
+                                            Icons.Default.TextFields,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            stringResource(R.string.memory_detail_section_ocr),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = memory.ocrText,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 5,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    TextButton(
+                                        onClick = {
+                                            clipboardManager.setText(
+                                                androidx.compose.ui.text.AnnotatedString(memory.ocrText)
+                                            )
+                                            copyConfirmation = true
+                                        },
+                                        modifier = Modifier.height(48.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.ContentCopy,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            stringResource(
+                                                if (copyConfirmation) R.string.memory_detail_ocr_copied
+                                                else R.string.memory_detail_copy_ocr
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(24.dp))
+                        }
                     }
 
                     // Bookmark Details

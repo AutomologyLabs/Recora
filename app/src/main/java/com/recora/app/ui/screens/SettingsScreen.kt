@@ -385,9 +385,10 @@ fun SettingsScreen(
                     Text(
                         text = stringResource(
                             R.string.settings_processing_status,
-                            processingCounts.pending,
+                            processingCounts.queued,
                             processingCounts.processing,
-                            processingCounts.indexed
+                            processingCounts.indexed,
+                            processingCounts.failed
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
