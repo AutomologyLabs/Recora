@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,9 +78,18 @@ import kotlin.math.roundToInt
 fun MemoryDetailScreen(
     navController: NavController,
     memoryId: Int,
+    siblingIds: List<Int> = emptyList(),
     viewModel: MemoryDetailViewModel = hiltViewModel()
 ) {
-    viewModel.loadMemory(memoryId)
+    // Viewer session state is persisted so a process death or task switch
+    // returns to the same memory and attachment instead of the top.
+    var viewerOpen by rememberSaveable { mutableStateOf(false) }
+    var viewerMemoryId by rememberSaveable { mutableStateOf(memoryId) }
+    var viewerAttachmentIndex by rememberSaveable { mutableStateOf(0) }
+
+    LaunchedEffect(viewerMemoryId) {
+        viewModel.loadMemory(viewerMemoryId)
+    }
     val memory by viewModel.memory.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
     val audioProgress by viewModel.audioProgress.collectAsState()
@@ -205,6 +215,8 @@ fun MemoryDetailScreen(
         }
     ) { padding ->
         memory?.let {
+            val (previousSiblingId, nextSiblingId) =
+                com.recora.app.domain.siblingIdsAround(siblingIds, viewerMemoryId)
             MemoryDetailContent(
                 memory = it,
                 onNavigateUp = { navController.navigateUp() },
@@ -226,7 +238,23 @@ fun MemoryDetailScreen(
                 onOpenRelated = { relatedId ->
                     navController.navigate(com.recora.app.navigation.Screen.Detail.createRoute(relatedId))
                 },
-                relatedMemories = viewModel.relatedMemories.collectAsState().value
+                relatedMemories = viewModel.relatedMemories.collectAsState().value,
+                viewerOpen = viewerOpen,
+                viewerMemoryId = viewerMemoryId,
+                viewerAttachmentIndex = viewerAttachmentIndex,
+                onOpenViewer = { attachmentIndex ->
+                    viewerAttachmentIndex = attachmentIndex
+                    viewerMemoryId = it.id
+                    viewerOpen = true
+                },
+                onCloseViewer = { viewerOpen = false },
+                onViewerAttachmentChanged = { viewerAttachmentIndex = it },
+                onViewerMemoryChanged = { newMemoryId ->
+                    viewerMemoryId = newMemoryId
+                    viewerAttachmentIndex = 0
+                },
+                previousSiblingId = previousSiblingId,
+                nextSiblingId = nextSiblingId
             )
         } ?: run {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -257,10 +285,17 @@ fun MemoryDetailContent(
     onRename: (String) -> Unit = {},
     onOpenRelated: (Int) -> Unit = {},
     relatedMemories: List<MemoryEntity> = emptyList(),
+    viewerOpen: Boolean = false,
+    viewerMemoryId: Int = 0,
+    viewerAttachmentIndex: Int = 0,
+    onOpenViewer: (Int) -> Unit = {},
+    onCloseViewer: () -> Unit = {},
+    onViewerAttachmentChanged: (Int) -> Unit = {},
+    onViewerMemoryChanged: (Int) -> Unit = {},
+    previousSiblingId: Int? = null,
+    nextSiblingId: Int? = null,
     modifier: Modifier = Modifier
 ) {
-    var showFullscreenImage by remember { mutableStateOf(false) }
-    var fullscreenInitialIndex by remember { mutableStateOf(0) }
     val context = LocalContext.current
     val safeImageUris = (memory.imageUris ?: listOfNotNull(memory.imageUri))
         .mapNotNull { safeAppImagePath(context.filesDir, it) }
@@ -278,15 +313,23 @@ fun MemoryDetailContent(
         
         // Anchors:
         // Top (Expanded): 0f (Sheet covers everything)
-        // Initial: If image exists, start at 25% from top (covering 75%). If no image, start at 0.
-        // Collapsed (Bottom): If image exists, allow drag to bottom (minus lip). If no image, lock at 0.
-        
+        // Collapsed (Bottom): the image stays the hero; only a lip of the sheet
+        // peeks above the bottom edge and is dragged up for details.
+        // Without an image there is nothing to show behind the sheet, so it
+        // starts expanded.
+
         val expandedOffset = 0f
         val collapsedOffset = if (hasImage) screenHeightPx - with(density) { 80.dp.toPx() } else 0f
-        val initialOffset = if (hasImage) screenHeightPx * 0.25f else 0f
+        val initialOffset = collapsedOffset
         
         // State for sheet offset
         var sheetOffset by remember { mutableStateOf(initialOffset) }
+
+        // Switching between an image memory and a text memory changes what the
+        // sheet should cover, so reset it.
+        LaunchedEffect(hasImage) {
+            sheetOffset = initialOffset
+        }
 
         // Nested Scroll Connection
         val nestedScrollConnection = remember {
@@ -321,8 +364,18 @@ fun MemoryDetailContent(
         // 1. Background Image (Fixed) - Carousel if multiple
         val imageUris = safeImageUris
         if (imageUris.isNotEmpty()) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black)
+            ) {
                 val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { imageUris.size })
+                // Keep the hero image on the attachment the viewer is showing.
+                LaunchedEffect(viewerAttachmentIndex, imageUris.size) {
+                    if (viewerAttachmentIndex in imageUris.indices && pagerState.currentPage != viewerAttachmentIndex) {
+                        pagerState.scrollToPage(viewerAttachmentIndex)
+                    }
+                }
                 androidx.compose.foundation.pager.HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize()
@@ -330,13 +383,11 @@ fun MemoryDetailContent(
                     Image(
                         painter = rememberAsyncImagePainter(model = imageUris[page]),
                         contentDescription = memory.aiTitle,
-                        contentScale = ContentScale.Crop,
+                        // Show the photo as it is; cropping would hide content.
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
-                            .clickable { 
-                                fullscreenInitialIndex = page
-                                showFullscreenImage = true 
-                            }
+                            .clickable { onOpenViewer(page) }
                     )
                 }
                 
@@ -729,23 +780,37 @@ fun MemoryDetailContent(
             }
         }
 
-        if (showFullscreenImage) {
+        // Stepping to a memory without images leaves nothing to view.
+        LaunchedEffect(memory.id, safeImageUris.isEmpty()) {
+            if (viewerOpen && safeImageUris.isEmpty()) onCloseViewer()
+        }
+
+        if (viewerOpen) {
             val uris = safeImageUris
             if (uris.isNotEmpty()) {
-                FullscreenImageViewer(
-                    imageUris = uris,
-                    initialIndex = fullscreenInitialIndex,
-                    onDismissRequest = { showFullscreenImage = false },
-                    onShare = onShare,
-                    onEdit = onEdit,
-                    memoryTitle = com.recora.app.domain.displayTitle(
-                        userTitle = memory.userTitle,
-                        aiTitle = memory.aiTitle,
-                        sourceName = memory.sourceName,
-                        fallback = stringResource(R.string.memory_detail_fallback)
-                    ),
-                    creationTimestamp = memory.creationTimestamp
-                )
+                key(memory.id) {
+                    val shownMemoryId = memory.id
+                    FullscreenImageViewer(
+                        imageUris = uris,
+                        initialIndex = viewerAttachmentIndex,
+                        onDismissRequest = onCloseViewer,
+                        onShare = onShare,
+                        onEdit = onEdit,
+                        memoryTitle = com.recora.app.domain.displayTitle(
+                            userTitle = memory.userTitle,
+                            aiTitle = memory.aiTitle,
+                            sourceName = memory.sourceName,
+                            fallback = stringResource(R.string.memory_detail_fallback)
+                        ),
+                        creationTimestamp = memory.creationTimestamp,
+                        onAttachmentChanged = { index ->
+                            // Ignore reports from a viewer that is being replaced.
+                            if (shownMemoryId == viewerMemoryId) onViewerAttachmentChanged(index)
+                        },
+                        onPreviousMemory = previousSiblingId?.let { { onViewerMemoryChanged(it) } },
+                        onNextMemory = nextSiblingId?.let { { onViewerMemoryChanged(it) } }
+                    )
+                }
             }
         }
 

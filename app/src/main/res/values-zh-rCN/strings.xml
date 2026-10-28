@@ -443,6 +443,8 @@
     <string name="calendar_dow_sat">六</string>
     <string name="fullscreen_cd_image_index">%1$s %2$d</string>
     <string name="fullscreen_image_caption">第 %1$d 张图片，共 %2$d 张</string>
+    <string name="viewer_previous_memory">上一条记忆</string>
+    <string name="viewer_next_memory">下一条记忆</string>
     <string name="memory_card_cd_default">记忆</string>
     <string name="memory_card_untitled">无标题记忆</string>
     <string name="memory_card_cd_image">图片</string>

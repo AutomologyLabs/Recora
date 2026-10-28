@@ -443,6 +443,8 @@
     <string name="calendar_dow_sat">शनि</string>
     <string name="fullscreen_cd_image_index">%1$s %2$d</string>
     <string name="fullscreen_image_caption">%2$d में से %1$d इमेज</string>
+    <string name="viewer_previous_memory">पिछली याद</string>
+    <string name="viewer_next_memory">अगली याद</string>
     <string name="memory_card_cd_default">याद</string>
     <string name="memory_card_untitled">शीर्षक रहित याद</string>
     <string name="memory_card_cd_image">इमेज</string>

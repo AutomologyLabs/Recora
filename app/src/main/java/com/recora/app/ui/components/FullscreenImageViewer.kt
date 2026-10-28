@@ -16,6 +16,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
@@ -48,7 +50,10 @@ fun FullscreenImageViewer(
     onShare: () -> Unit,
     onEdit: () -> Unit,
     memoryTitle: String,
-    creationTimestamp: Long
+    creationTimestamp: Long,
+    onAttachmentChanged: (Int) -> Unit = {},
+    onPreviousMemory: (() -> Unit)? = null,
+    onNextMemory: (() -> Unit)? = null
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -56,7 +61,7 @@ fun FullscreenImageViewer(
     ) {
         var showUiOverlay by remember { mutableStateOf(true) }
         val pagerState = rememberPagerState(
-            initialPage = initialIndex,
+            initialPage = initialIndex.coerceIn(0, (imageUris.size - 1).coerceAtLeast(0)),
             pageCount = { imageUris.size }
         )
         var scale by remember { mutableStateOf(1f) }
@@ -85,6 +90,10 @@ fun FullscreenImageViewer(
                 delay(4000L) // Hide after 4 seconds (bit longer for better UX)
                 showUiOverlay = false
             }
+        }
+
+        LaunchedEffect(pagerState.currentPage) {
+            onAttachmentChanged(pagerState.currentPage)
         }
 
         Surface(
@@ -119,6 +128,42 @@ fun FullscreenImageViewer(
                                     translationY = offset.y
                                 ),
                             contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+
+                // Gallery-wide browsing: jump to the previous/next memory in the list.
+                if (onPreviousMemory != null) {
+                    IconButton(
+                        onClick = onPreviousMemory,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 12.dp)
+                            .size(44.dp)
+                            .background(Color.White.copy(alpha = 0.15f), CircleShape)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = stringResource(R.string.viewer_previous_memory),
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                }
+                if (onNextMemory != null) {
+                    IconButton(
+                        onClick = onNextMemory,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .padding(end = 12.dp)
+                            .size(44.dp)
+                            .background(Color.White.copy(alpha = 0.15f), CircleShape)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.viewer_next_memory),
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
                         )
                     }
                 }

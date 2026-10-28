@@ -116,6 +116,13 @@ fun GalleryScreen(
     val selectionModeActive by viewModel.selectionModeActive.collectAsState()
     val selectedMemoryIds by viewModel.selectedMemoryIds.collectAsState()
 
+    // Visible order, handed to the detail screen so the immersive viewer can
+    // step through the same list the user is looking at.
+    val visibleMemoryIds = remember(sections, memories) {
+        if (sections.isEmpty()) memories.map { it.id }
+        else sections.flatMap { it.memories }.map { it.id }
+    }
+
     // ==================== HIDDEN VIEW GATE ====================
     val hiddenHasPin by viewModel.hiddenHasPin.collectAsState()
     val hiddenUnlocked by viewModel.hiddenUnlocked.collectAsState()
@@ -421,6 +428,7 @@ fun GalleryScreen(
                                     viewModel.toggleMemorySelection(id)
                                 },
                                 navController = navController,
+                                siblingIds = visibleMemoryIds,
                                 isTrashView = isTrashView,
                                 isHiddenView = isHiddenView,
                                 onOpenOptions = { memoryForOptions ->
@@ -455,6 +463,7 @@ fun GalleryScreen(
                                         viewModel.toggleMemorySelection(id)
                                     },
                                     navController = navController,
+                                    siblingIds = visibleMemoryIds,
                                     isTrashView = isTrashView,
                                     isHiddenView = isHiddenView,
                                     onOpenOptions = { memoryForOptions ->
@@ -1325,6 +1334,7 @@ private fun MemoryGridCard(
     onToggleSelection: (Int) -> Unit,
     onLongPressSelect: (Int) -> Unit,
     navController: NavController,
+    siblingIds: List<Int> = emptyList(),
     isTrashView: Boolean = false,
     isHiddenView: Boolean = false,
     onOpenOptions: (MemoryEntity) -> Unit = { }
@@ -1337,7 +1347,7 @@ private fun MemoryGridCard(
             when {
                 selectionModeActive -> onToggleSelection(clickedMemory.id)
                 isTrashView || isHiddenView -> onOpenOptions(clickedMemory)
-                else -> navController.navigate(Screen.Detail.createRoute(clickedMemory.id))
+                else -> navController.navigate(Screen.Detail.createRoute(clickedMemory.id, siblingIds))
             }
         },
         onLongClick = { longPressedMemory ->
