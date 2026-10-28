@@ -15,14 +15,12 @@ import com.recora.app.data.local.entity.MemoryCollectionCrossRef
 
 @Database(
     entities = [
-        MemoryEntity::class, 
-        TaskEntity::class, 
-        CollectionEntity::class, 
-        MemoryCollectionCrossRef::class,
-        com.recora.app.data.local.entity.ChatEntity::class,
-        com.recora.app.data.local.entity.ChatMessageEntity::class
-    ], 
-    version = 26,
+        MemoryEntity::class,
+        TaskEntity::class,
+        CollectionEntity::class,
+        MemoryCollectionCrossRef::class
+    ],
+    version = 27,
     exportSchema = true
 )
 @TypeConverters(TagListConverter::class, com.recora.app.data.local.converters.ActionListConverter::class, com.recora.app.data.local.converters.IntListConverter::class)
@@ -30,7 +28,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun memoryDao(): MemoryDao
     abstract fun taskDao(): TaskDao
     abstract fun collectionDao(): CollectionDao
-    abstract fun chatDao(): com.recora.app.data.local.dao.ChatDao
 
     companion object {
         val MIGRATION_17_18 = object : androidx.room.migration.Migration(17, 18) {
@@ -100,6 +97,29 @@ abstract class AppDatabase : RoomDatabase() {
                 // Marks memories created by the capture observer so only they
                 // trigger the tag-this-capture notification
                 database.execSQL("ALTER TABLE memories ADD COLUMN isAutoCapture INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        // Chat was removed from the product in v27. The chat tables are
+        // dropped, and any chat session the user had saved as a memory keeps
+        // its text: chatExport is folded into the (empty) userText column so
+        // the transcript stays searchable through the normal indexing
+        // pipeline. Rows whose userText already carries user-authored text
+        // are left untouched, and the legacy `type`/`chatExport` columns stay
+        // in the schema for backup compatibility.
+        val MIGRATION_26_27 = object : androidx.room.migration.Migration(26, 27) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    UPDATE memories SET userText = chatExport
+                    WHERE type = 'CHAT'
+                      AND chatExport IS NOT NULL AND TRIM(chatExport) != ''
+                      AND (userText IS NULL OR TRIM(userText) = '')
+                    """.trimIndent()
+                )
+                // Child table first: it holds the FK to chats
+                database.execSQL("DROP TABLE IF EXISTS chat_messages")
+                database.execSQL("DROP TABLE IF EXISTS chats")
             }
         }
 

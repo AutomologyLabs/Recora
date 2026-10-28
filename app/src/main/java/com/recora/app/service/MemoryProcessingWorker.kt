@@ -129,9 +129,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
             // Local embeddings make semantic retrieval work offline at query time
             generateEmbeddingIfNeeded(latestMemory)
 
-            // For CHAT memories the conversation lives in chatExport; route it into userText
-            // so the AI actually sees text content to summarize/tag.
-            val textForAi = if (memory.type == "CHAT") memory.chatExport else memory.userText
+            val textForAi = latestMemory.userText
 
             // Cloud enrichment is explicit opt-in. A per-item override (null =
             // follow global) wins over the global consent setting.

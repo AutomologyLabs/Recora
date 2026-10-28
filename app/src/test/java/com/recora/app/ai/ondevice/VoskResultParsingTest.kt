@@ -62,12 +62,4 @@ class VoskResultParsingTest {
         assertTrue(prompt.contains("https://kotlinlang.org"))
         assertTrue(prompt.contains("Work"))
     }
-
-    @Test
-    fun mediaPreambleOmitsSectionsForMissingInputs() {
-        assertTrue(OnDevicePrompts.mediaPreamble(null, emptyList(), null) == null)
-        val withAudio = OnDevicePrompts.mediaPreamble("hello", emptyList(), null)
-        assertTrue(withAudio!!.contains("voice message transcript"))
-        assertFalse(withAudio.contains("Attached photo"))
-    }
 }

@@ -64,17 +64,10 @@ fun AdvancedSettingsScreen(
     val postCaptureBehavior by viewModel.postCaptureBehavior.collectAsState()
     val autoRemindersEnabled by viewModel.autoRemindersEnabled.collectAsState()
     val syncDeletionEnabled by viewModel.syncDeletionEnabled.collectAsState()
-    val maxToolCalls by viewModel.maxToolCalls.collectAsState()
     val externalTaskManager by viewModel.externalTaskManager.collectAsState()
 
-    // User Context State
-    val userContextSummary by viewModel.userContextSummary.collectAsState()
-    val userContextFrequency by viewModel.userContextGenerationFrequency.collectAsState()
-    val isGeneratingContext by viewModel.isGeneratingContext.collectAsState()
-    
     // Editor States
     var showSystemPromptEditor by remember { mutableStateOf(false) }
-    var showUserContextEditor by remember { mutableStateOf(false) }
 
     // Permission Handling
     var hasOverlayPermission by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
@@ -173,133 +166,6 @@ fun AdvancedSettingsScreen(
 
 
 
-            // 1.5 User Context & Memory Section
-            SettingsCard(
-                icon = Icons.Default.Memory,
-                title = stringResource(R.string.advanced_card_user_context_title),
-                description = stringResource(R.string.advanced_card_user_context_description)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    // Context Summary Field
-                    Text(
-                        stringResource(R.string.advanced_section_user_context),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    
-                    // Preview Card
-                    Surface(
-                        onClick = { showUserContextEditor = true },
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
-                            if (userContextSummary.isBlank()) {
-                                Text(
-                                    stringResource(R.string.advanced_user_context_empty),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    fontStyle = FontStyle.Italic
-                                )
-                            } else {
-                                Text(
-                                    userContextSummary,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    maxLines = 5,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(stringResource(R.string.advanced_button_open_full_editor), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                            }
-                        }
-                    }
-                    
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            onClick = viewModel::generateUserContext,
-                            enabled = !isGeneratingContext
-                        ) {
-                            if (isGeneratingContext) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.advanced_button_generating))
-                            } else {
-                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(stringResource(R.string.advanced_button_regenerate_context))
-                            }
-                        }
-                    }
-
-                    HorizontalDivider()
-
-                    // Frequency Settings
-                    Text(
-                        stringResource(R.string.advanced_section_auto_gen_frequency),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        stringResource(R.string.advanced_auto_gen_explainer),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        val options = listOf(
-                            stringResource(R.string.advanced_freq_always),
-                            stringResource(R.string.advanced_freq_daily),
-                            stringResource(R.string.advanced_freq_weekly),
-                            stringResource(R.string.advanced_freq_manual)
-                        )
-                        val values = listOf("ALWAYS", "DAILY", "WEEKLY", "MANUAL")
-                        values.forEachIndexed { index, value ->
-                            SegmentedButton(
-                                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                                onClick = { viewModel.setUserContextGenerationFrequency(value) },
-                                selected = userContextFrequency == value
-                            ) {
-                                Text(
-                                    options[index],
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-            
-            if (showUserContextEditor) {
-                val userContextSavedMessage = stringResource(R.string.advanced_toast_user_context_saved)
-                FullScreenTextEditor(
-                    title = stringResource(R.string.advanced_editor_user_context_title),
-                    initialText = userContextSummary,
-                    placeholder = stringResource(R.string.advanced_editor_user_context_placeholder),
-                    onDismiss = { showUserContextEditor = false },
-                    onSave = {
-                        viewModel.onUserContextSummaryChange(it)
-                        viewModel.saveUserContextSummary()
-                        showUserContextEditor = false
-                        android.widget.Toast.makeText(context, userContextSavedMessage, android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                )
-            }
-
             // 2. Behavior Configuration Section
             SettingsCard(
                 icon = Icons.Default.Tune,
@@ -307,26 +173,6 @@ fun AdvancedSettingsScreen(
                 description = stringResource(R.string.advanced_card_behavior_description)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-
-                    // 1.8 Max Tool Calls Section
-                    Text(
-                        stringResource(R.string.advanced_max_tool_calls, maxToolCalls),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        stringResource(R.string.advanced_max_tool_calls_explainer),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Slider(
-                        value = maxToolCalls.toFloat(),
-                        onValueChange = { viewModel.setMaxToolCalls(it.toInt()) },
-                        valueRange = 1f..10f,
-                        steps = 8
-                    )
-
-                    HorizontalDivider()
 
                     SettingToggleItem(
                         icon = Icons.Default.Event,

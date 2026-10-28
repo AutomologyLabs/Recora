@@ -1,30 +1,28 @@
 package com.recora.app.data.remote.ai
 
 import com.recora.app.data.remote.dto.AiAnalysisDto
-import com.recora.app.data.remote.ChatStreamEvent
-import kotlinx.coroutines.flow.Flow
 
 /**
  * Common interface for all AI providers (Gemini, Groq, etc.)
  * This abstraction allows switching between providers seamlessly.
  */
 interface AIProvider {
-    
+
     /**
      * Provider identifier for logging and debugging
      */
     val providerName: String
-    
+
     /**
      * Initialize the provider with an API key
      */
     fun initialize(apiKey: String)
-    
+
     /**
      * Check if the provider is initialized and ready
      */
     fun isEnabled(): Boolean
-    
+
     /**
      * Disable the provider
      */
@@ -35,12 +33,12 @@ interface AIProvider {
      * work is done. Default no-op for providers that hold nothing big.
      */
     suspend fun releaseMemory() {}
-    
+
     /**
      * Validate an API key before saving
      */
     suspend fun validateApiKey(apiKey: String): Result<Boolean>
-    
+
     /**
      * Process a memory with multimodal content (images, audio, text)
      * Returns structured AI analysis
@@ -58,55 +56,6 @@ interface AIProvider {
         responseSchemaJson: String,
         photoLocation: String? = null
     ): Result<AiAnalysisDto>
-    
-    /**
-     * Send a text-only chat message
-     */
-    suspend fun sendMessage(
-        conversationHistory: String,
-        message: String,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Result<String>
-    
-    /**
-     * Send a message with media attachments
-     */
-    suspend fun sendMessageWithMedia(
-        conversationHistory: String,
-        message: String?,
-        audioData: AudioData?,
-        imageData: ImageData?,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Result<String>
-    
-    /**
-     * Stream a chat response
-     */
-    fun sendMessageStream(
-        conversationHistory: String,
-        message: String,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Flow<ChatStreamEvent>
-    
-    /**
-     * Stream a chat response with media
-     */
-    fun sendMessageWithMediaStream(
-        conversationHistory: String,
-        message: String?,
-        audioData: AudioData?,
-        imageData: ImageData?,
-        systemPrompt: String,
-        toolExecutor: ToolExecutor?
-    ): Flow<ChatStreamEvent>
-    
-    /**
-     * Generate a summary of user memories for context
-     */
-    suspend fun generateUserContext(memoryText: String): Result<String>
 }
 
 /**
@@ -150,41 +99,6 @@ data class AudioData(
         return result
     }
 }
-
-/**
- * Interface for tool execution in chat
- * Allows provider-agnostic tool calling
- */
-interface ToolExecutor {
-    /**
-     * Get the list of available tool definitions
-     */
-    fun getToolDefinitions(): List<ToolDefinition>
-    
-    /**
-     * Execute a tool by name with given arguments
-     */
-    suspend fun executeTool(toolName: String, arguments: Map<String, Any?>): String
-}
-
-/**
- * Definition of a tool for AI function calling
- */
-data class ToolDefinition(
-    val name: String,
-    val description: String,
-    val parameters: Map<String, ParameterDef>
-)
-
-/**
- * Parameter definition for tools
- */
-data class ParameterDef(
-    val type: String,
-    val description: String,
-    val required: Boolean = false,
-    val enum: List<String>? = null
-)
 
 /**
  * Enum for available AI providers

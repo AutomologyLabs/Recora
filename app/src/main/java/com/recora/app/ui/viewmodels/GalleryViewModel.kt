@@ -6,8 +6,8 @@ import com.recora.app.data.repository.MemoryRepository
 import com.recora.app.data.local.entity.MemoryEntity
 import com.recora.app.search.EmbeddedContent
 import com.recora.app.search.HybridSearchEngine
-import com.recora.app.search.IndexedContent
 import com.recora.app.search.LexicalSearchEngine
+import com.recora.app.search.toIndexedContent
 import com.recora.app.ai.MediaPipeTextEmbedder
 import com.recora.app.utils.PinHasher
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -122,24 +122,7 @@ class GalleryViewModel @Inject constructor(
         val filteredBySearch = if (text.isBlank()) {
             allMemories
         } else {
-            val items = allMemories.map { memory ->
-                IndexedContent(
-                    id = memory.id.toString(),
-                    title = com.recora.app.domain.displayTitle(
-                        userTitle = memory.userTitle,
-                        aiTitle = memory.aiTitle,
-                        sourceName = memory.sourceName
-                    ).takeIf { it != "Untitled" },
-                    body = listOfNotNull(
-                        memory.userText,
-                        memory.aiSummary,
-                        memory.ocrText,
-                        memory.sourceName,
-                        memory.aiTags?.joinToString(" ")
-                    ).joinToString(" ").takeIf { it.isNotBlank() },
-                    kind = memory.type
-                )
-            }
+            val items = allMemories.map { memory -> memory.toIndexedContent() }
             val embeddedItems = allMemories.mapNotNull { memory ->
                 val vector = memory.embedding?.let { decodeEmbedding(it) } ?: return@mapNotNull null
                 EmbeddedContent(memory.id.toString(), vector)

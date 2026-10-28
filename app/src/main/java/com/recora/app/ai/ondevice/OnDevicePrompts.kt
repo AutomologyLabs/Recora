@@ -64,42 +64,4 @@ object OnDevicePrompts {
         append("=== END ===\n")
         append("Respond with the JSON object only.")
     }.trim()
-
-    fun chatSystemPrompt(): String = """
-        You are Recorai, the personal memory assistant on the user's phone.
-        Answer the user's question directly and helpfully in 1-3 short paragraphs.
-        Use the conversation history as context. If the user asks about their memories, summarize what you know from the conversation.
-        Copy names, places, numbers and dates exactly as written.
-        If you do not know something or the information is not in the conversation, say "I don't have that information" plainly.
-        Do not repeat the user's question back. Go straight to the answer.
-    """.trimIndent()
-
-    fun userContextPrompt(): String = """
-        Summarize the following memories into a compact user profile.
-        Write at most 150 words of dense, factual bullet points about interests, topics and recurring themes.
-        Memories:
-    """.trimIndent()
-
-    fun userContextMergePrompt(partSummaries: List<String>): String = buildString {
-        append("Merge these partial memory summaries into one compact user profile of at most 150 words, as dense factual bullets.\n")
-        partSummaries.forEachIndexed { i, s ->
-            append("\nPart ").append(i + 1).append(":\n").append(s.trim()).append('\n')
-        }
-    }.trim()
-
-    fun mediaPreamble(
-        transcription: String?,
-        imageLabels: List<String>,
-        ocrText: String?
-    ): String? = buildString {
-        if (!transcription.isNullOrBlank()) {
-            append("[User's voice message transcript]\n").append(transcription.take(2000)).append("\n\n")
-        }
-        if (imageLabels.isNotEmpty()) {
-            append("[Attached photo shows: ").append(imageLabels.joinToString(", ")).append("]\n\n")
-        }
-        if (!ocrText.isNullOrBlank()) {
-            append("[Text in attached image]\n").append(ocrText.take(1000)).append("\n\n")
-        }
-    }.trim().ifBlank { null }
 }
