@@ -58,7 +58,7 @@ class AIProviderFactory @Inject constructor(
         val provider = when (providerType) {
             AIProviderType.AUTO -> {
                 // Hybrid: the best cloud model when the internet is there,
-                // the bundled on-device model when it is not or no cloud
+                // the downloaded on-device model when there is no cloud
                 // key is configured.
                 if (isOnline()) configuredCloudProvider() ?: localAIProvider else localAIProvider
             }
@@ -128,7 +128,7 @@ class AIProviderFactory @Inject constructor(
         val type = getProviderType()
         if (type == AIProviderType.AUTO) {
             // Always usable: cloud when configured and online, otherwise
-            // the model bundled in the APK.
+            // the model downloaded into app storage.
             return true
         }
         if (type == AIProviderType.LOCAL) return true
@@ -147,7 +147,7 @@ class AIProviderFactory @Inject constructor(
         val providerType = getProviderType()
 
         if (providerType == AIProviderType.AUTO || providerType == AIProviderType.LOCAL) {
-            // The AUTO hybrid and the bundled on-device provider need no key.
+            // The AUTO hybrid and the on-device provider need no key.
             val resolved = getProvider()
             resolved.initialize("")
             Log.i(TAG, "Initialized ${resolved.providerName} provider")

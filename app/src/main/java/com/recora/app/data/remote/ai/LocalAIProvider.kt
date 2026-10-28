@@ -36,7 +36,7 @@ private const val TAG = "OnDeviceAIProvider"
 
 /**
  * Fully offline AI provider. Everything runs on the phone:
- *  - Qwen 3 (curated LiteRT-LM model, bundled in the APK) for text generation
+ *  - Qwen 3 (curated LiteRT-LM model, downloaded on demand) for text generation
  *  - Vosk for audio transcription
  *  - ML Kit image labelling + OCR for vision
  * No network request is made; no byte of user data leaves the device.
@@ -102,7 +102,7 @@ class LocalAIProvider @Inject constructor(
 
     /**
      * Resolves the active LLM: curated downloaded model first (bigger model
-     * wins), then the bundled APK model, then the legacy user-imported path.
+     * wins), then the legacy user-imported path.
      */
     private suspend fun resolveModelPath(): String? {
         val legacy = settingsRepository.localModelPathFlow.first()

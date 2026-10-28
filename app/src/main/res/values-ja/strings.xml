@@ -127,6 +127,7 @@
     <string name="settings_ondevice_verifying">整合性を検証中…</string>
     <string name="settings_ondevice_installed">インストール済み</string>
     <string name="settings_ondevice_delete">モデルを削除</string>
+    <string name="settings_ondevice_unsupported">この端末では非対応です</string>
     <string name="settings_ondevice_storage">オフラインモデルは %1$s のストレージを使用します</string>
     <string name="settings_ondevice_download_failed">ダウンロードに失敗しました: %1$s</string>
     <string name="settings_ondevice_custom_section">詳細: カスタムモデルファイル</string>
@@ -327,7 +328,7 @@
     <string name="onboarding_recorai_point2_title">音声を文字起こし</string>
     <string name="onboarding_recorai_point2_body">ボイスメモがオフラインで検索できるテキストに。</string>
     <string name="onboarding_recorai_point3_title">プライバシー設計</string>
-    <string name="onboarding_recorai_point3_body">Recoraiのモデルはアプリ内蔵で完全オフライン動作。</string>
+    <string name="onboarding_recorai_point3_body">Recorai モデルは一度ダウンロードすれば、完全にオフラインで動作します。</string>
     <string name="onboarding_connect_ai_body">今すぐキーを追加するか、スキップして後で設定からセットアップできます。</string>
     <string name="onboarding_provider_groq_cloud">Groq Cloud</string>
     <string name="onboarding_provider_google_ai">Google AI Studio</string>

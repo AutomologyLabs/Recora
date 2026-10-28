@@ -101,7 +101,10 @@ class OnDeviceModelManagerTest {
         val state = manager.downloadStates.value[model.id]
         assertEquals(ModelDownloadState.Status.Error, state?.status)
         assertNull(manager.installedPath(model))
-        assertEquals(0, manager.storageUsedBytes())
+        // Nothing is installed, but the received bytes stay as a prefix for
+        // the next attempt instead of being thrown away.
+        assertTrue(context.filesDir.resolve("ondevice_models/test-llm.task.part").exists())
+        assertFalse(manager.isUsable(model))
     }
 
     @Test
@@ -177,50 +180,29 @@ class OnDeviceModelManagerTest {
     }
 
     @Test
-    fun resolveLlmPathBundledModelWinsOverLegacyImport() = runBlocking {
-        // The bundled Qwen 3 asset installs from the test classpath; the
-        // bundled model must win over a legacy imported file, and a missing
-        // legacy path must still resolve to the bundled model.
+    fun resolveLlmPathFallsBackToLegacyImportWhenNoModelDownloaded() = runBlocking {
+        // Models are downloaded on demand now, so without a download the
+        // legacy imported file is the only local model.
         val legacyFile = context.filesDir.resolve("imported.task").apply { writeText("x") }
 
+        assertEquals(legacyFile.absolutePath, manager.resolveLlmPath(legacyFile.absolutePath))
+        assertNull(manager.resolveLlmPath("/gone/missing.task"))
+    }
+
+    @Test
+    fun resolveLlmPathPrefersDownloadedModelOverLegacyImport() = runBlocking {
+        val legacyFile = context.filesDir.resolve("imported.task").apply { writeText("x") }
+        // A downloaded model of the registry is preferred over an imported file.
+        val target = context.filesDir.resolve("ondevice_models/${OnDeviceModelRegistry.QWEN3_0_6B.fileName}")
+        target.parentFile?.mkdirs()
+        java.io.RandomAccessFile(target, "rw").use { it.setLength(OnDeviceModelRegistry.QWEN3_0_6B.sizeBytes) }
+
         val resolved = manager.resolveLlmPath(legacyFile.absolutePath)
-        assertTrue(resolved!!.endsWith("qwen3-0.6b-wi4b32.litertlm"))
-
-        val noLegacy = manager.resolveLlmPath("/gone/missing.task")
-        assertTrue(noLegacy!!.endsWith("qwen3-0.6b-wi4b32.litertlm"))
+        assertTrue(resolved!!.endsWith(OnDeviceModelRegistry.QWEN3_0_6B.fileName))
     }
 
     @Test
-    fun installBundledVerifiesAndInstallsFromStream() = runBlocking {
-        val payload = "bundled-weights".toByteArray()
-        val model = fakeModel(payload, fileName = "bundled.litertlm")
-            .copy(bundled = true, assetPath = "models/bundled.litertlm")
-
-        val file = manager.installBundled(model) { payload.inputStream() }
-
-        assertNotNull(file)
-        assertEquals(context.filesDir.resolve("ondevice_models/bundled.litertlm").absolutePath, file!!.absolutePath)
-        assertTrue(manager.isDownloaded(model))
-        assertTrue(manager.isUsable(model))
-        assertEquals(ModelDownloadState.Status.Done, manager.downloadStates.value[model.id]?.status)
-    }
-
-    @Test
-    fun installBundledRejectsCorruptedPayload() = runBlocking {
-        // The pinned digest describes the legitimate payload; the stream is tampered.
-        val payload = "bundled-weights".toByteArray()
-        val model = fakeModel(payload, fileName = "bundled.litertlm")
-            .copy(bundled = true, assetPath = "models/bundled.litertlm")
-
-        val file = manager.installBundled(model) { "tampered-weights".toByteArray().inputStream() }
-
-        assertNull(file)
-        assertFalse(manager.isDownloaded(model))
-        assertEquals(0, manager.storageUsedBytes())
-    }
-
-    @Test
-    fun installBundledExtractsArchivesWithPublisherRootEntry() = runBlocking {
+    fun downloadExtractsArchivesWithPublisherRootEntry() = runBlocking {
         // Real archives (Vosk) start with their own root directory entry;
         // extraction must skip it rather than tripping the zip-slip guard.
         val zipBytes = buildZip(
@@ -229,18 +211,87 @@ class OnDeviceModelManagerTest {
         )
         val model = fakeModel(
             zipBytes,
-            fileName = "bundled-stt.zip",
+            fileName = "downloaded-stt.zip",
             isArchive = true,
             extractedDirName = "vosk-fake"
-        ).copy(bundled = true, assetPath = "models/bundled-stt.zip")
+        )
+        server.enqueue(MockResponse().setBody(servedBody(zipBytes)))
 
-        val dir = manager.installBundled(model) { zipBytes.inputStream() }
+        val dir = manager.download(model).getOrNull()
 
         assertNotNull(dir)
         assertTrue(dir!!.isDirectory)
         assertTrue(dir.resolve("am/final.mdl").isFile)
-        assertFalse(context.filesDir.resolve("ondevice_models/bundled-stt.zip").exists())
+        assertFalse(context.filesDir.resolve("ondevice_models/downloaded-stt.zip").exists())
         assertEquals(ModelDownloadState.Status.Done, manager.downloadStates.value[model.id]?.status)
+    }
+
+    @Test
+    fun downloadContinuesFromBytesAlreadyOnDisk() = runBlocking {
+        val payload = "resumable-weights".toByteArray()
+        val model = fakeModel(payload)
+        val partial = context.filesDir.resolve("ondevice_models/test-llm.task.part")
+        partial.parentFile?.mkdirs()
+        val prefix = payload.copyOfRange(0, 6)
+        partial.writeBytes(prefix)
+
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .setHeader("Content-Range", "bytes 6-${payload.size - 1}/${payload.size}")
+                .setBody(servedBody(payload.copyOfRange(6, payload.size)))
+        )
+
+        val result = manager.download(model)
+
+        assertTrue("resumed download should succeed: ${result.exceptionOrNull()}", result.isSuccess)
+        assertEquals(payload.size.toLong(), java.io.File(manager.installedPath(model)!!).length())
+        assertEquals("bytes=6-", server.takeRequest().getHeader("Range"))
+    }
+
+    @Test
+    fun downloadRestartsWhenServerResumesFromTheWrongOffset() = runBlocking {
+        val payload = "resumable-weights".toByteArray()
+        val model = fakeModel(payload)
+        val partial = context.filesDir.resolve("ondevice_models/test-llm.task.part")
+        partial.parentFile?.mkdirs()
+        partial.writeBytes(payload.copyOfRange(0, 6))
+
+        // The server answers 206 but from a different offset: the bytes on
+        // disk cannot be used, so the download has to start over.
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(206)
+                .setHeader("Content-Range", "bytes 10-${payload.size - 1}/${payload.size}")
+                .setBody(servedBody(payload.copyOfRange(10, payload.size)))
+        )
+        server.enqueue(MockResponse().setBody(servedBody(payload)))
+
+        val result = manager.download(model)
+
+        assertTrue("download should restart and succeed: ${result.exceptionOrNull()}", result.isSuccess)
+        assertEquals(payload.size.toLong(), java.io.File(manager.installedPath(model)!!).length())
+    }
+
+    @Test
+    fun failedDownloadKeepsAlreadyInstalledModels() = runBlocking {
+        val payload = "good-weights".toByteArray()
+        val model = fakeModel(payload, fileName = "good.task")
+        server.enqueue(MockResponse().setBody(servedBody(payload)))
+        assertTrue(manager.download(model).isSuccess)
+
+        // A second download fails its integrity check.
+        val broken = fakeModel(
+            "tampered".toByteArray(),
+            fileName = "broken.task",
+            sha256Override = sha256("something-else".toByteArray())
+        )
+        server.enqueue(MockResponse().setBody(servedBody("tampered".toByteArray())))
+
+        assertTrue(manager.download(broken).isFailure)
+        assertTrue(manager.isUsable(model))
+        assertEquals(payload.size.toLong(), java.io.File(manager.installedPath(model)!!).length())
+        assertFalse(context.filesDir.resolve("ondevice_models/broken.task").exists())
     }
 
     @Test

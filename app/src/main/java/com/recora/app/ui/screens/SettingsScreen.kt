@@ -181,7 +181,7 @@ fun SettingsScreen(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     // Recorai is the only AI. No provider selection: the
-                    // bundled on-device models below are what run, and
+                    // downloaded on-device models below are what run, and
                     // nothing leaves the phone.
                     // On-Device AI: curated downloadable models, fully offline
                     val onDeviceModels by viewModel.onDeviceModels.collectAsState()
@@ -1853,23 +1853,27 @@ private fun OnDeviceModelCard(
 
             when {
                 model.isDownloaded -> {
-                    if (model.bundled) {
-                        Text(
-                            stringResource(R.string.settings_ondevice_installed),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.padding(start = 12.dp)
-                        )
-                    } else {
-                        TextButton(
-                            onClick = onDelete,
-                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(stringResource(R.string.settings_ondevice_delete))
-                        }
+                    Text(
+                        stringResource(R.string.settings_ondevice_installed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.padding(start = 12.dp)
+                    )
+                    TextButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.settings_ondevice_delete))
                     }
+                }
+                !model.isSupported -> {
+                    Text(
+                        stringResource(R.string.settings_ondevice_unsupported),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
                 downloading -> {
                     LinearProgressIndicator(
