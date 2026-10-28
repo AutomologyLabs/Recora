@@ -443,6 +443,8 @@
     <string name="calendar_dow_sat">Sam</string>
     <string name="fullscreen_cd_image_index">%1$s %2$d</string>
     <string name="fullscreen_image_caption">Image %1$d sur %2$d</string>
+    <string name="viewer_previous_memory">Mémoire précédente</string>
+    <string name="viewer_next_memory">Mémoire suivante</string>
     <string name="memory_card_cd_default">Souvenir</string>
     <string name="memory_card_untitled">Souvenir sans titre</string>
     <string name="memory_card_cd_image">Image</string>

@@ -481,6 +481,8 @@
     <string name="calendar_dow_sat">Sat</string>
     <string name="fullscreen_cd_image_index">%1$s %2$d</string>
     <string name="fullscreen_image_caption">Image %1$d of %2$d</string>
+    <string name="viewer_previous_memory">Previous memory</string>
+    <string name="viewer_next_memory">Next memory</string>
     <string name="memory_card_cd_default">Memory</string>
     <string name="memory_card_untitled">Untitled Memory</string>
     <string name="memory_card_cd_image">Image</string>

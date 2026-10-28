@@ -116,8 +116,13 @@ class MemoryDetailViewModel @Inject constructor(
     private val _audioTotalTime = MutableStateFlow("00:00")
     val audioTotalTime = _audioTotalTime.asStateFlow()
 
+    private var loadJob: Job? = null
+
     fun loadMemory(id: Int) {
-        viewModelScope.launch {
+        // Only one memory may be observed at a time; a stale collector would
+        // keep overwriting the current memory.
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             memoryRepository.getMemory(id).collect {
                 _memory.value = it
             }

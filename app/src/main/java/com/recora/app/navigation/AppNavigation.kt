@@ -44,8 +44,10 @@ sealed class Screen(val route: String) {
         const val URI_PATTERN = "recora://post-capture-edit/{memoryId}"
     }
 
-    object Detail : Screen("detail/{memoryId}") {
-        fun createRoute(memoryId: Int) = "detail/$memoryId"
+    object Detail : Screen("detail/{memoryId}?siblings={siblings}") {
+        fun createRoute(memoryId: Int, siblingIds: List<Int> = emptyList()): String =
+            if (siblingIds.isEmpty()) "detail/$memoryId"
+            else "detail/$memoryId?siblings=${com.recora.app.domain.encodeSiblingIds(siblingIds)}"
     }
 
     object CollectionDetail : Screen("collection/{collectionId}") {
@@ -279,11 +281,21 @@ fun AppNavigation(
         }
         composable(
             route = Screen.Detail.route,
-            arguments = listOf(navArgument("memoryId") { type = NavType.IntType }),
+            arguments = listOf(
+                navArgument("memoryId") { type = NavType.IntType },
+                navArgument("siblings") { type = NavType.StringType; defaultValue = "" }
+            ),
             deepLinks = listOf(androidx.navigation.navDeepLink { uriPattern = "recora://detail/{memoryId}" })
         ) { backStackEntry ->
             val memoryId = backStackEntry.arguments?.getInt("memoryId") ?: 0
-            MemoryDetailScreen(navController = navController, memoryId = memoryId)
+            val siblingIds = com.recora.app.domain.parseSiblingIds(
+                backStackEntry.arguments?.getString("siblings")
+            )
+            MemoryDetailScreen(
+                navController = navController,
+                memoryId = memoryId,
+                siblingIds = siblingIds
+            )
         }
         composable(
             route = Screen.CollectionDetail.route,
