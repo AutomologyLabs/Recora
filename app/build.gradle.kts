@@ -1,7 +1,4 @@
 
-import java.net.HttpURLConnection
-import java.net.URI
-import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -17,105 +14,6 @@ val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     localProperties.load(localPropertiesFile.inputStream())
-}
-
-// Bundled on-device AI models. The binaries are fetched at build time from
-// their upstream publishers into an assets source dir, so the APK ships them
-// (offline AI works with zero downloads) while git stays free of 140MB+ blobs
-// that would exceed GitHub's 100MB file limit anyway.
-val bundledModelsDir = layout.buildDirectory.dir("bundled-models").get().asFile
-val bundledModels: List<Triple<String, String, String>> = listOf(
-    // name toTriple: (relative asset path, source URL, sha256)
-    Triple(
-        "models/qwen3-0.6b-wi4b32.litertlm",
-        "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm",
-        "03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856"
-    ),
-    Triple(
-        "models/vosk-small-en-us-0.15.zip",
-        "https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip",
-        "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
-    ),
-    Triple(
-        "models/vosk-small-hi-0.22.zip",
-        "https://alphacephei.com/vosk/models/vosk-model-small-hi-0.22.zip",
-        "7c50a10866889f0ac21d912c20537a055a597ed09fc1d3e5bcd798f9f0017e48"
-    )
-)
-
-val downloadBundledModels by tasks.registering {
-    description = "Fetches the APK-bundled on-device AI models, verified by SHA-256."
-    outputs.files(bundledModels.map { File(bundledModelsDir, it.first) })
-
-    doLast {
-        // Never let a stale .part from an interrupted build become an asset.
-        bundledModelsDir.walkTopDown()
-            .filter { it.isFile && it.name.endsWith(".part") }
-            .forEach { it.delete() }
-
-        fun sha256(file: File): String {
-            val digest = MessageDigest.getInstance("SHA-256")
-            file.inputStream().use { input ->
-                val buffer = ByteArray(64 * 1024)
-                while (true) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    digest.update(buffer, 0, n)
-                }
-            }
-            return digest.digest().joinToString("") { b -> "%02x".format(b) }
-        }
-
-        bundledModels.forEach { (assetPath, url, sha256) ->
-            val target = File(bundledModelsDir, assetPath)
-            if (target.exists() && target.length() > 0 && sha256(target) == sha256) {
-                return@forEach
-            }
-            if (target.exists()) target.delete()
-            target.parentFile.mkdirs()
-            val partial = File(target.parentFile, target.name + ".part")
-            logger.lifecycle("Bundled model: downloading ${File(assetPath).name}")
-            try {
-                val connection = URI(url).toURL().openConnection() as HttpURLConnection
-                connection.instanceFollowRedirects = true
-                if (connection.responseCode !in 200..299) {
-                    throw GradleException(
-                        "Bundled model fetch failed for $assetPath (HTTP ${connection.responseCode})"
-                    )
-                }
-                // Redirects must never downgrade the transport.
-                if (!connection.url.protocol.equals("https", ignoreCase = true)) {
-                    throw GradleException("Bundled model fetch must use HTTPS: $url")
-                }
-                connection.inputStream.use { input ->
-                    partial.outputStream().use { output -> input.copyTo(output) }
-                }
-            } catch (e: Exception) {
-                partial.delete()
-                throw e
-            }
-            val actual = sha256(partial)
-            if (actual != sha256) {
-                partial.delete()
-                throw GradleException("Bundled model integrity check failed for $assetPath (got $actual)")
-            }
-            if (target.exists()) target.delete()
-            if (!partial.renameTo(target)) {
-                partial.delete()
-                throw GradleException("Could not finalize bundled model $assetPath")
-            }
-        }
-
-        // Sweep any model left by an older bundle definition so stale
-        // artifacts never ship inside the APK.
-        val expected = bundledModels.map { it.first }.toSet()
-        File(bundledModelsDir, "models").listFiles()?.forEach { file ->
-            if (file.isFile && "models/${file.name}" !in expected) {
-                logger.lifecycle("Bundled model: removing stale ${file.name}")
-                file.delete()
-            }
-        }
-    }
 }
 
 android {
@@ -197,7 +95,6 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
     sourceSets {
-        getByName("main").assets.srcDir(bundledModelsDir)
         // qa inherits release-only resources like the network security config
         getByName("qa").res.srcDir("src/release/res")
         getByName("test").resources.srcDir("$projectDir/schemas")
@@ -206,7 +103,6 @@ android {
 }
 
 // Asset merging must have the bundled models on disk before it runs.
-tasks.named("preBuild") { dependsOn(downloadBundledModels) }
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")

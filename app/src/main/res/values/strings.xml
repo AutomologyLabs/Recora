@@ -161,6 +161,7 @@
     <string name="settings_ondevice_verifying">Verifying integrity…</string>
     <string name="settings_ondevice_installed">Installed</string>
     <string name="settings_ondevice_delete">Delete model</string>
+    <string name="settings_ondevice_unsupported">Not supported on this device</string>
     <string name="settings_ondevice_storage">Offline models use %1$s of storage</string>
     <string name="settings_ondevice_download_failed">Download failed: %1$s</string>
     <string name="settings_ondevice_custom_section">Advanced: custom model file</string>
@@ -365,7 +366,7 @@
     <string name="onboarding_recorai_point2_title">Transcribes your voice</string>
     <string name="onboarding_recorai_point2_body">Voice notes become searchable text, offline.</string>
     <string name="onboarding_recorai_point3_title">Private by design</string>
-    <string name="onboarding_recorai_point3_body">Recorai models are built into the app and run fully offline.</string>
+    <string name="onboarding_recorai_point3_body">Recorai models download once, then run fully offline on your device.</string>
     <string name="onboarding_connect_ai_body">Add your key now, or skip and set this up anytime from Settings.</string>
     <string name="onboarding_provider_groq_cloud">Groq Cloud</string>
     <string name="onboarding_provider_google_ai">Google AI Studio</string>

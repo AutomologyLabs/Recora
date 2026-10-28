@@ -1,6 +1,8 @@
 package com.recora.app.ai.ondevice
 
+import android.app.ActivityManager
 import android.content.Context
+import android.os.StatFs
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +53,15 @@ class OnDeviceModelManager @Inject constructor(
         private const val MODELS_DIR = "ondevice_models"
         private const val STT_DIR = "stt"
         private const val READ_CHUNK = 64 * 1024
+        /** Free storage kept aside so a download never fills the device up. */
+        private const val RESERVED_STORAGE_BYTES = 200L * 1024 * 1024
     }
+
+    /** What this device can afford to run an on-device model. */
+    data class DeviceCapabilities(
+        val totalRamBytes: Long,
+        val freeStorageBytes: Long
+    )
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
@@ -94,24 +104,15 @@ class OnDeviceModelManager @Inject constructor(
     }
 
     /**
-     * Resolves the active LLM to load: a verified curated download first
-     * (bigger model wins), then the bundled APK model, then the legacy
-     * user-imported path. The bundled model is installed from assets on
-     * first use so the app works offline immediately after installation.
+     * Resolves the active LLM to load: a verified download first (bigger
+     * model wins), then the legacy user-imported path. Models are no longer
+     * part of the APK, so nothing works offline until a model is downloaded.
      */
     fun resolveLlmPath(legacyCustomPath: String?): String? {
         val curated = OnDeviceModelRegistry.llmModels
-            .filter { !it.bundled && isUsable(it) }
+            .filter { isUsable(it) }
             .maxByOrNull { it.sizeBytes } // prefer the bigger (smarter) model
         if (curated != null) return installedPath(curated)
-
-        OnDeviceModelRegistry.llmModels
-            .filter { it.bundled }
-            .maxByOrNull { it.sizeBytes }
-            ?.let { bundled ->
-                if (isUsable(bundled)) return installedPath(bundled)
-                installBundled(bundled)?.let { return it.absolutePath }
-            }
 
         if (!legacyCustomPath.isNullOrBlank() && File(legacyCustomPath).exists()) {
             return legacyCustomPath
@@ -131,22 +132,14 @@ class OnDeviceModelManager @Inject constructor(
 
         val paths = mutableListOf<String>()
         for (model in models) {
-            if (!model.bundled) {
-                if (isUsable(model)) {
-                    installedPath(model)?.let { paths.add(it) }
-                }
-                continue
-            }
             if (isUsable(model)) {
                 installedPath(model)?.let { paths.add(it) }
-            } else {
-                installBundled(model)?.absolutePath?.let { paths.add(it) }
             }
         }
         return paths.distinct()
     }
 
-    /** Resolves the installed STT model directory, installing the bundled one from assets when needed. */
+    /** Resolves the installed STT model directory. */
     fun resolveSttPath(): String? = resolveSttPaths().firstOrNull()
 
     fun storageUsedBytes(): Long {
@@ -177,7 +170,10 @@ class OnDeviceModelManager @Inject constructor(
 
     /**
      * Downloads a model over HTTPS, verifies its SHA-256 digest and installs
-     * it atomically. Progress is published through [downloadStates].
+     * it atomically. Progress is published through [downloadStates]. An
+     * interrupted download continues from the bytes already on disk, but only
+     * when the server confirms the exact range; anything else restarts from
+     * zero.
      */
     suspend fun download(model: OnDeviceModelRegistry.OnDeviceModel): Result<File> =
         withContext(Dispatchers.IO) {
@@ -187,22 +183,13 @@ class OnDeviceModelManager @Inject constructor(
 
                     _downloadStates.update { it + (model.id to ModelDownloadState(status = ModelDownloadState.Status.Downloading, progress = 0f)) }
 
-                    val openHttp = {
-                        val resp = client.newCall(
-                            Request.Builder().url(model.url).build()
-                        ).execute()
-                        if (!resp.isSuccessful) {
-                            resp.close()
-                            throw IllegalStateException("Download failed: HTTP ${resp.code}")
-                        }
-                        resp.body?.byteStream() ?: throw IllegalStateException("Empty download body")
-                    }
-
-                    val result = writeVerifiedFile(model, openHttp, publishProgress = true)
-                        .fold(
-                            onSuccess = { if (model.isArchive) extractArchive(model, it) else Result.success(it) },
-                            onFailure = { Result.failure(it) }
-                        )
+                    val partial = File(modelsDir, model.fileName + ".part")
+                    val result = fetchIntoPartial(model, partial).fold(
+                        onSuccess = { file ->
+                            if (model.isArchive) extractArchive(model, file) else installVerifiedFile(model, file)
+                        },
+                        onFailure = { Result.failure(it) }
+                    )
 
                     result.fold(
                         onSuccess = { file ->
@@ -228,39 +215,145 @@ class OnDeviceModelManager @Inject constructor(
         }
 
     /**
-     * Installs a model that ships inside the APK assets. MediaPipe and Vosk
-     * need real file paths, so the bytes are copied into private storage and
-     * digest-verified on first use. Returns the installed file or null.
+     * Streams the model into [partial]. A previous attempt is continued with
+     * a byte range request, but only when the server answers with 206 and a
+     * Content-Range that matches the bytes already on disk. Anything else
+     * restarts the download from zero.
      */
-    fun installBundled(
+    private fun fetchIntoPartial(
         model: OnDeviceModelRegistry.OnDeviceModel,
-        open: (() -> java.io.InputStream)? = null
-    ): File? {
-        if (!model.bundled) return null
-        return try {
-            val streamFactory = open ?: {
-                model.assetPath?.let { context.assets.open(it) }
-                    ?: throw IllegalStateException("Bundled model ${model.id} has no asset path")
-            }
-            val result = writeVerifiedFile(model, streamFactory, publishProgress = false)
-                .fold(
-                    onSuccess = { if (model.isArchive) extractArchive(model, it) else Result.success(it) },
-                    onFailure = { Result.failure(it) }
-                )
-            if (result.isSuccess) {
-                _downloadStates.update { it + (model.id to ModelDownloadState.Done) }
-                result.getOrNull()
-            } else {
-                Log.e(TAG, "Bundled install failed for ${model.id}: ${result.exceptionOrNull()?.message}")
-                null
-            }
-        } catch (t: Throwable) {
-            // The bundled copy can fail hard on constrained environments
-            // (Robolectric loads the whole asset into memory); resolution
-            // then simply falls through to the legacy path instead of dying.
-            Log.e(TAG, "Bundled install failed for ${model.id}: ${t.javaClass.simpleName}")
-            null
+        partial: File
+    ): Result<File> {
+        var offset = if (partial.exists()) partial.length() else 0L
+        if (!ModelDownloadSupport.shouldResume(offset, model.sizeBytes)) {
+            partial.delete()
+            offset = 0L
         }
+
+        var restart = true
+        while (restart) {
+            restart = false
+            val request = Request.Builder().url(model.url).apply {
+                if (offset > 0) header("Range", "bytes=$offset-")
+            }.build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body
+                if (!response.isSuccessful || body == null) {
+                    throw IllegalStateException("Download failed: HTTP ${response.code}")
+                }
+                if (response.code == 206) {
+                    val range = ModelDownloadSupport.parseContentRange(response.header("Content-Range"))
+                    if (!ModelDownloadSupport.isValidResume(range, offset, model.sizeBytes)) {
+                        // The server continued from a different place, so the
+                        // bytes on disk cannot be used as a prefix.
+                        partial.delete()
+                        offset = 0L
+                        restart = true
+                        return@use
+                    }
+                    appendToPartial(model, partial, body.byteStream(), offset)
+                } else {
+                    // No range support: the body is the complete file.
+                    partial.delete()
+                    offset = 0L
+                    appendToPartial(model, partial, body.byteStream(), 0L)
+                }
+            }
+        }
+
+        if (partial.length() != model.sizeBytes) {
+            throw IllegalStateException("Size mismatch: expected ${model.sizeBytes} bytes, got ${partial.length()}")
+        }
+        if (!digestOf(partial).equals(model.sha256, ignoreCase = true)) {
+            partial.delete()
+            throw IllegalStateException("Integrity check failed for ${model.id}")
+        }
+        return Result.success(partial)
+    }
+
+    /** Appends the response body to the partial file, enforcing the pinned size. */
+    private fun appendToPartial(
+        model: OnDeviceModelRegistry.OnDeviceModel,
+        partial: File,
+        input: java.io.InputStream,
+        offset: Long
+    ) {
+        FileOutputStream(partial, offset > 0).use { out ->
+            val buffer = ByteArray(READ_CHUNK)
+            var read = offset
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                out.write(buffer, 0, n)
+                read += n
+                // A pinned-size model must never stream unbounded data into
+                // app storage; abort the moment we know. The bytes are no
+                // longer a valid prefix, so the partial file is dropped.
+                if (read > model.sizeBytes) {
+                    partial.delete()
+                    throw IllegalStateException("Stream exceeds expected size for ${model.id}")
+                }
+                publishProgress(model.id, read, model.sizeBytes)
+            }
+        }
+    }
+
+    /**
+     * Moves a verified download into place. A model that is already installed
+     * is kept until the new file is in place, so a failed install never leaves
+     * the app without a working model.
+     */
+    private fun installVerifiedFile(
+        model: OnDeviceModelRegistry.OnDeviceModel,
+        verified: File
+    ): Result<File> {
+        val target = File(modelsDir, model.fileName)
+        val backup = File(modelsDir, model.fileName + ".previous")
+        backup.delete()
+        val hadPrevious = target.exists()
+        if (hadPrevious && !target.renameTo(backup)) {
+            return Result.failure(IllegalStateException("Could not set aside previous model ${model.id}"))
+        }
+        if (!verified.renameTo(target)) {
+            if (hadPrevious) backup.renameTo(target)
+            return Result.failure(IllegalStateException("Could not finalize model ${model.id}"))
+        }
+        backup.delete()
+        Log.i(TAG, "Installed on-device model ${model.id} (${target.length()} bytes)")
+        return Result.success(target)
+    }
+
+    /** SHA-256 of a file on disk. */
+    private fun digestOf(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(READ_CHUNK)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return digestToString(digest)
+    }
+
+    /** RAM and free storage of this device, used to judge which models can run. */
+    fun deviceCapabilities(): DeviceCapabilities {
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memoryInfo = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memoryInfo)
+        val stat = StatFs(context.filesDir.path)
+        return DeviceCapabilities(
+            totalRamBytes = memoryInfo.totalMem,
+            freeStorageBytes = stat.availableBytes
+        )
+    }
+
+    /** True when this device has the RAM and the free storage the model needs. */
+    fun isSupported(model: OnDeviceModelRegistry.OnDeviceModel): Boolean {
+        val capabilities = deviceCapabilities()
+        return capabilities.totalRamBytes >= model.minimumRamBytes &&
+            capabilities.freeStorageBytes >= model.sizeBytes + RESERVED_STORAGE_BYTES
     }
 
     private fun publishProgress(id: String, read: Long, total: Long) {
@@ -271,68 +364,19 @@ class OnDeviceModelManager @Inject constructor(
     }
 
     /**
-     * Streams model bytes into a .part file, enforces the pinned size and
-     * SHA-256 digest, then atomically renames into place. Shared by network
-     * downloads and bundled asset installs.
+     * Extracts a verified archive into the STT dir and removes the zip. The
+     * archive is unpacked next to the current model and only swapped in when
+     * it is complete, so a broken archive never removes a working model.
      */
-    private fun writeVerifiedFile(
-        model: OnDeviceModelRegistry.OnDeviceModel,
-        open: () -> java.io.InputStream,
-        publishProgress: Boolean
-    ): Result<File> {
-        val target = File(modelsDir, model.fileName)
-        val partial = File(modelsDir, model.fileName + ".part")
-        val digest = MessageDigest.getInstance("SHA-256")
-        var read = 0L
-
-        return try {
-            partial.delete()
-            open().use { input ->
-                partial.outputStream().use { out ->
-                    val buffer = ByteArray(READ_CHUNK)
-                    while (true) {
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        out.write(buffer, 0, n)
-                        digest.update(buffer, 0, n)
-                        read += n
-                        // A pinned-size model must never stream unbounded
-                        // data into app storage; abort the moment we know.
-                        if (read > model.sizeBytes) {
-                            throw IllegalStateException("Stream exceeds expected size for ${model.id}")
-                        }
-                        if (publishProgress) publishProgress(model.id, read, model.sizeBytes)
-                    }
-                }
-            }
-
-            if (read != model.sizeBytes) {
-                throw IllegalStateException("Size mismatch: expected ${model.sizeBytes} bytes, got $read")
-            }
-            if (!digestToString(digest).equals(model.sha256, ignoreCase = true)) {
-                throw IllegalStateException("Integrity check failed for ${model.id}")
-            }
-
-            if (target.exists()) target.delete()
-            if (!partial.renameTo(target)) {
-                throw IllegalStateException("Could not finalize model ${model.id}")
-            }
-
-            Log.i(TAG, "Installed on-device model ${model.id} ($read bytes)")
-            Result.success(target)
-        } catch (e: Exception) {
-            partial.delete()
-            Result.failure(e)
-        }
-    }
-
-    /** Extracts a verified archive into the STT dir and removes the zip. */
     private fun extractArchive(model: OnDeviceModelRegistry.OnDeviceModel, zip: File): Result<File> {
+        val root = model.extractedDirName!!
+        val extractedDir = File(sttDir, root)
+        val stagingDir = File(sttDir, "$root.new")
+        val backupDir = File(sttDir, "$root.previous")
         return try {
-            val extractedDir = File(sttDir, model.extractedDirName!!)
-            if (extractedDir.exists()) extractedDir.deleteRecursively()
+            stagingDir.deleteRecursively()
+            backupDir.deleteRecursively()
 
-            val root = model.extractedDirName!!
             java.util.zip.ZipFile(zip).use { archive ->
                 val entries = archive.entries()
                 while (entries.hasMoreElements()) {
@@ -343,13 +387,13 @@ class OnDeviceModelManager @Inject constructor(
                     val entryName = entry.name.removePrefix("$root/")
                     if (entryName.isBlank()) {
                         // The archive's own root directory entry: the model
-                        // dir itself, which already exists. Nothing to do.
+                        // dir itself. Nothing to do.
                         continue
                     }
-                    val out = File(extractedDir, entryName)
+                    val out = File(stagingDir, entryName)
                     // Zip-slip guard: every output must stay inside this
                     // model's own directory, not merely inside stt/
-                    val modelRoot = extractedDir.canonicalPath + File.separator
+                    val modelRoot = stagingDir.canonicalPath + File.separator
                     if (!out.canonicalPath.startsWith(modelRoot)) {
                         throw SecurityException("Archive entry escapes model dir: ${entry.name}")
                     }
@@ -365,15 +409,28 @@ class OnDeviceModelManager @Inject constructor(
             }
             zip.delete()
 
-            if (!extractedDir.isDirectory || extractedDir.listFiles()?.isEmpty() != false) {
-                extractedDir.deleteRecursively()
+            if (!stagingDir.isDirectory || stagingDir.listFiles()?.isEmpty() != false) {
+                stagingDir.deleteRecursively()
                 return Result.failure(IllegalStateException("Archive extraction failed"))
             }
+
+            val hadPrevious = extractedDir.exists()
+            if (hadPrevious && !extractedDir.renameTo(backupDir)) {
+                stagingDir.deleteRecursively()
+                return Result.failure(IllegalStateException("Could not set aside previous model ${model.id}"))
+            }
+            if (!stagingDir.renameTo(extractedDir)) {
+                if (hadPrevious) backupDir.renameTo(extractedDir)
+                stagingDir.deleteRecursively()
+                return Result.failure(IllegalStateException("Could not install model ${model.id}"))
+            }
+            backupDir.deleteRecursively()
+
             Log.i(TAG, "Installed on-device STT model ${model.id}")
             Result.success(extractedDir)
         } catch (e: Exception) {
             zip.delete()
-            File(sttDir, model.extractedDirName!!).deleteRecursively()
+            stagingDir.deleteRecursively()
             Result.failure(e)
         }
     }

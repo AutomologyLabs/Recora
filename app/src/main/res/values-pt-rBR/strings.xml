@@ -127,6 +127,7 @@
     <string name="settings_ondevice_verifying">Verificando integridade…</string>
     <string name="settings_ondevice_installed">Instalado</string>
     <string name="settings_ondevice_delete">Excluir modelo</string>
+    <string name="settings_ondevice_unsupported">Não compatible com este dispositivo</string>
     <string name="settings_ondevice_storage">Modelos offline usam %1$s de armazenamento</string>
     <string name="settings_ondevice_download_failed">Falha no download: %1$s</string>
     <string name="settings_ondevice_custom_section">Avançado: arquivo de modelo personalizado</string>
@@ -327,7 +328,7 @@
     <string name="onboarding_recorai_point2_title">Transcreve sua voz</string>
     <string name="onboarding_recorai_point2_body">Notas de voz viram texto buscavel, offline.</string>
     <string name="onboarding_recorai_point3_title">Privado por design</string>
-    <string name="onboarding_recorai_point3_body">Os modelos do Recorai vem no app e rodam 100% offline.</string>
+    <string name="onboarding_recorai_point3_body">Os modelos Recorai são baixados uma vez e depois funcionam totalmente offline.</string>
     <string name="onboarding_connect_ai_body">Adicione sua chave agora ou pule e configure depois nas Configurações.</string>
     <string name="onboarding_provider_groq_cloud">Groq Cloud</string>
     <string name="onboarding_provider_google_ai">Google AI Studio</string>

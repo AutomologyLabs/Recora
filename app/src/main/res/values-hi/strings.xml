@@ -127,6 +127,7 @@
     <string name="settings_ondevice_verifying">अखंडता सत्यापित हो रही है…</string>
     <string name="settings_ondevice_installed">इंस्टॉल है</string>
     <string name="settings_ondevice_delete">मॉडल हटाएं</string>
+    <string name="settings_ondevice_unsupported">इस डिवाइस पर समर्थित नहीं</string>
     <string name="settings_ondevice_storage">ऑफ़लाइन मॉडल %1$s स्टोरेज उपयोग करते हैं</string>
     <string name="settings_ondevice_download_failed">डाउनलोड विफल: %1$s</string>
     <string name="settings_ondevice_custom_section">उन्नत: कस्टम मॉडल फ़ाइल</string>
@@ -327,7 +328,7 @@
     <string name="onboarding_recorai_point2_title">Aawaaz transcribe karta hai</string>
     <string name="onboarding_recorai_point2_body">Voice notes search ho sakte hain, bina internet.</string>
     <string name="onboarding_recorai_point3_title">Design mein hi private</string>
-    <string name="onboarding_recorai_point3_body">Recorai models app ke andar hain aur poori tarah offline chalte hain.</string>
+    <string name="onboarding_recorai_point3_body">Recorai मॉडल एक बार डाउनलोड होते हैं, फिर पूरी तरह ऑफ़लाइन चलते हैं।</string>
     <string name="onboarding_connect_ai_body">अभी अपनी की जोड़ें, या स्किप करके इसे कभी भी सेटिंग्स से सेटअप करें।</string>
     <string name="onboarding_provider_groq_cloud">Groq Cloud</string>
     <string name="onboarding_provider_google_ai">Google AI Studio</string>

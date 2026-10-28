@@ -127,6 +127,7 @@
     <string name="settings_ondevice_verifying">正在校验完整性…</string>
     <string name="settings_ondevice_installed">已安装</string>
     <string name="settings_ondevice_delete">删除模型</string>
+    <string name="settings_ondevice_unsupported">此设备不支持</string>
     <string name="settings_ondevice_storage">离线模型占用 %1$s 存储空间</string>
     <string name="settings_ondevice_download_failed">下载失败：%1$s</string>
     <string name="settings_ondevice_custom_section">高级：自定义模型文件</string>
@@ -327,7 +328,7 @@
     <string name="onboarding_recorai_point2_title">语音转文字</string>
     <string name="onboarding_recorai_point2_body">语音笔记离线转为可搜索文本。</string>
     <string name="onboarding_recorai_point3_title">天生私密</string>
-    <string name="onboarding_recorai_point3_body">Recorai 模型内置于应用，完全离线运行。</string>
+    <string name="onboarding_recorai_point3_body">Recorai 模型只需下载一次，之后即可完全离线运行。</string>
     <string name="onboarding_connect_ai_body">现在添加您的密钥，或跳过并随时在设置中配置。</string>
     <string name="onboarding_provider_groq_cloud">Groq Cloud</string>
     <string name="onboarding_provider_google_ai">Google AI Studio</string>

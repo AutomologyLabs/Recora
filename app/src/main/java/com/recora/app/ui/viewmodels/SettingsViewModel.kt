@@ -309,7 +309,8 @@ class SettingsViewModel @Inject constructor(
         val description: String,
         val sizeMb: Long,
         val isDownloaded: Boolean,
-        val bundled: Boolean,
+        /** False when this device lacks the RAM or storage for the model. */
+        val isSupported: Boolean,
         val downloadState: com.recora.app.ai.ondevice.ModelDownloadState
     )
 
@@ -321,7 +322,7 @@ class SettingsViewModel @Inject constructor(
                 description = model.description,
                 sizeMb = model.sizeBytes / (1024 * 1024),
                 isDownloaded = onDeviceModelManager.isDownloaded(model),
-                bundled = model.bundled,
+                isSupported = onDeviceModelManager.isSupported(model),
                 downloadState = onDeviceModelManager.downloadStates.value[model.id]
                     ?: com.recora.app.ai.ondevice.ModelDownloadState.Idle
             )
@@ -427,31 +428,41 @@ class SettingsViewModel @Inject constructor(
         }
         // Mirror on-device model manager state for the settings UI.
         viewModelScope.launch {
-            // Bundled models ship inside the APK; copy them into place so the
-            // cards reflect reality (and the provider finds them) immediately.
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                com.recora.app.ai.ondevice.OnDeviceModelRegistry.all
-                    .filter { it.bundled }
-                    .forEach { onDeviceModelManager.installBundled(it) }
-            }
-            onDeviceModelManager.downloadStates.collect { states ->
+            onDeviceModelManager.downloadStates.collect {
                 _onDeviceModels.value = snapshotModels()
                 _onDeviceStorageBytes.value = onDeviceModelManager.storageUsedBytes()
             }
         }
     }
 
+    /**
+     * Downloads a model in the background. The worker keeps running when the
+     * app is closed and continues an interrupted download where it stopped.
+     */
     fun downloadOnDeviceModel(modelId: String) {
-        viewModelScope.launch {
-            val model = com.recora.app.ai.ondevice.OnDeviceModelRegistry.byId(modelId) ?: return@launch
-            if (model.bundled) {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    onDeviceModelManager.installBundled(model)
-                }
-            } else {
-                onDeviceModelManager.download(model)
-            }
+        val model = com.recora.app.ai.ondevice.OnDeviceModelRegistry.byId(modelId) ?: return
+        if (!onDeviceModelManager.isSupported(model)) {
+            _onDeviceModels.value = snapshotModels()
+            return
         }
+        val request = androidx.work.OneTimeWorkRequestBuilder<com.recora.app.service.ModelDownloadWorker>()
+            .setInputData(
+                androidx.work.Data.Builder()
+                    .putString(com.recora.app.service.ModelDownloadWorker.KEY_MODEL_ID, modelId)
+                    .build()
+            )
+            .setBackoffCriteria(
+                androidx.work.BackoffPolicy.EXPONENTIAL,
+                60,
+                java.util.concurrent.TimeUnit.SECONDS
+            )
+            .build()
+        androidx.work.WorkManager.getInstance(context)
+            .enqueueUniqueWork(
+                com.recora.app.service.ModelDownloadWorker.WORK_NAME + ":" + modelId,
+                androidx.work.ExistingWorkPolicy.REPLACE,
+                request
+            )
     }
 
     fun deleteOnDeviceModel(modelId: String) {

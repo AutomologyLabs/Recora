@@ -33,28 +33,24 @@ class OnDeviceModelRegistryTest {
     }
 
     @Test
-    fun bundledLlmIsPinnedToTheVerifiedQwen3Artifact() {
-        val bundled = OnDeviceModelRegistry.QWEN3_0_6B
-        assertTrue("the default LLM must ship inside the APK", bundled.bundled)
+    fun defaultLlmIsPinnedToTheVerifiedQwen3Artifact() {
+        val default = OnDeviceModelRegistry.QWEN3_0_6B
         // LiteRT-LM format, pinned against a full verified download; the
         // older MediaPipe-era task files crashed that retired runtime.
-        assertEquals(344_671_744L, bundled.sizeBytes)
-        assertEquals("03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856", bundled.sha256)
+        assertEquals(344_671_744L, default.sizeBytes)
+        assertEquals("03e7da1eb1108b50dffaa9bb52cc7bcbad2eb0c66ca990267f480c1e545d2856", default.sha256)
     }
 
     @Test
-    fun registry_bundledModelsDeclareAssetPaths() {
-        val bundled = OnDeviceModelRegistry.all.filter { it.bundled }
-        assertTrue("at least one bundled LLM must exist", bundled.any { it.kind == OnDeviceModelRegistry.Kind.LLM })
-        assertTrue("bundled STT must exist for out-of-box transcription", bundled.any { it.kind == OnDeviceModelRegistry.Kind.STT })
-        bundled.forEach { model ->
-            assertTrue("bundled model ${model.id} needs assetPath", !model.assetPath.isNullOrBlank())
-            assertTrue(model.assetPath!!.startsWith("models/"))
+    fun everyModelDeclaresItsRamRequirement() {
+        OnDeviceModelRegistry.all.forEach { model ->
+            assertTrue("model ${model.id} needs a RAM requirement", model.minimumRamBytes > 0)
         }
-        // The rest must not claim to be bundled
-        OnDeviceModelRegistry.all.filter { !it.bundled }.forEach {
-            assertEquals(null, it.assetPath)
-        }
+        // The bigger model must ask for more RAM than the smaller one.
+        assertTrue(
+            OnDeviceModelRegistry.QWEN3_1_7B.minimumRamBytes >
+                OnDeviceModelRegistry.QWEN3_0_6B.minimumRamBytes
+        )
     }
 
     @Test
