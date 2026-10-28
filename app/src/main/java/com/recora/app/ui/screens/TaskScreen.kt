@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -63,7 +64,8 @@ import com.recora.app.ui.components.sheets.UnapprovedTasksSheet
 fun TaskScreen(
     viewModel: TaskViewModel = hiltViewModel(),
     openAddSheet: Boolean = false,
-    onNavigateToMemory: (Int) -> Unit = {}
+    onNavigateToMemory: (Int) -> Unit = {},
+    onNavigateUp: (() -> Unit)? = null
 ) {
     val tasks by viewModel.tasksForDisplay.collectAsState()
     val activeTasks by viewModel.activeTasks.collectAsState()
@@ -124,6 +126,24 @@ fun TaskScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
+            // Back affordance when hosted as a standalone routed destination
+            if (onNavigateUp != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onNavigateUp) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
             // Premium Header with Calendar Dropdown
             TaskHeader(
                 selectedDate = selectedDate,

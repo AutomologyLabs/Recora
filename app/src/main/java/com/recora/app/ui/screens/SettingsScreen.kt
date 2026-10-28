@@ -55,7 +55,6 @@ fun SettingsScreen(
     val notificationsEnabled by viewModel.notificationsEnabled.collectAsState()
     val notificationFilter by viewModel.notificationFilter.collectAsState()
     val showInShareSheet by viewModel.showInShareSheet.collectAsState()
-    val taskScreenEnabled by viewModel.taskScreenEnabled.collectAsState()
     val backupUiState by viewModel.backupUiState.collectAsState()
     val backgroundPaused by viewModel.backgroundProcessingPaused.collectAsState()
     
@@ -360,17 +359,6 @@ fun SettingsScreen(
                         description = stringResource(R.string.settings_toggle_highlight_description),
                         checked = viewModel.showHighlights.collectAsState().value,
                         onCheckedChange = { viewModel.setShowHighlights(it) }
-                    )
-
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-
-                    // Task Screen
-                    SettingToggleItem(
-                        icon = Icons.Default.Task,
-                        title = stringResource(R.string.settings_toggle_task_manager_title),
-                        description = stringResource(R.string.settings_toggle_task_manager_description),
-                        checked = taskScreenEnabled,
-                        onCheckedChange = { viewModel.setTaskScreenEnabled(it) }
                     )
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))

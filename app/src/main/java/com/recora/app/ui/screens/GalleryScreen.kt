@@ -589,13 +589,13 @@ fun GalleryScreen(
                                     onDismissRequest = { menuOpen = false }
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.gallery_cd_settings)) },
+                                        text = { Text(stringResource(R.string.nav_tasks)) },
                                         leadingIcon = {
-                                            Icon(Icons.Default.Settings, contentDescription = null)
+                                            Icon(Icons.Default.Checklist, contentDescription = null)
                                         },
                                         onClick = {
                                             menuOpen = false
-                                            navController.navigate(Screen.Settings.route)
+                                            navController.navigate(Screen.TaskManager.createRoute())
                                         }
                                     )
                                     DropdownMenuItem(
@@ -626,6 +626,16 @@ fun GalleryScreen(
                                         onClick = {
                                             menuOpen = false
                                             viewModel.onFilterSelected("Hidden")
+                                        }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.gallery_cd_settings)) },
+                                        leadingIcon = {
+                                            Icon(Icons.Default.Settings, contentDescription = null)
+                                        },
+                                        onClick = {
+                                            menuOpen = false
+                                            navController.navigate(Screen.Settings.route)
                                         }
                                     )
                                 }
