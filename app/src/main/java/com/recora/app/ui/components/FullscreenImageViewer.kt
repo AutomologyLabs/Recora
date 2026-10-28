@@ -25,6 +25,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -36,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.recora.app.R
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -100,7 +104,13 @@ fun FullscreenImageViewer(
             modifier = Modifier.fillMaxSize(),
             color = Color.Black
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                // Cap every decode at the viewport: swiping must not hold
+                // several full-resolution bitmaps in memory.
+                val density = LocalDensity.current
+                val viewportWidthPx = with(density) { maxWidth.roundToPx() }
+                val viewportHeightPx = with(density) { maxHeight.roundToPx() }
+                val context = LocalContext.current
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
@@ -117,7 +127,13 @@ fun FullscreenImageViewer(
                         contentAlignment = Alignment.Center
                     ) {
                         Image(
-                            painter = rememberAsyncImagePainter(model = imageUris[page]),
+                            painter = rememberAsyncImagePainter(
+                                model = ImageRequest.Builder(context)
+                                    .data(imageUris[page])
+                                    .size(viewportWidthPx, viewportHeightPx)
+                                    .precision(Precision.INEXACT)
+                                    .build()
+                            ),
                             contentDescription = stringResource(R.string.fullscreen_cd_image_index, memoryTitle, page + 1),
                             modifier = Modifier
                                 .fillMaxSize()
@@ -139,7 +155,7 @@ fun FullscreenImageViewer(
                         modifier = Modifier
                             .align(Alignment.CenterStart)
                             .padding(start = 12.dp)
-                            .size(44.dp)
+                            .size(48.dp)
                             .background(Color.White.copy(alpha = 0.15f), CircleShape)
                     ) {
                         Icon(
@@ -156,7 +172,7 @@ fun FullscreenImageViewer(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
                             .padding(end = 12.dp)
-                            .size(44.dp)
+                            .size(48.dp)
                             .background(Color.White.copy(alpha = 0.15f), CircleShape)
                     ) {
                         Icon(
@@ -172,12 +188,12 @@ fun FullscreenImageViewer(
                 AnimatedVisibility(
                     visible = showUiOverlay,
                     enter = fadeIn(animationSpec = tween(400)),
-                    exit = fadeOut(animationSpec = tween(400))
+                    exit = fadeOut(animationSpec = tween(400)),
+                    modifier = Modifier.align(Alignment.TopCenter)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .align(Alignment.TopCenter)
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
@@ -200,7 +216,7 @@ fun FullscreenImageViewer(
                             IconButton(
                                 onClick = onDismissRequest,
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(48.dp)
                                     .background(Color.White.copy(alpha = 0.15f), CircleShape)
                             ) {
                                 Icon(
@@ -216,7 +232,7 @@ fun FullscreenImageViewer(
                                 IconButton(
                                     onClick = onShare,
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(48.dp)
                                         .background(Color.White.copy(alpha = 0.15f), CircleShape)
                                 ) {
                                     Icon(
@@ -232,7 +248,7 @@ fun FullscreenImageViewer(
                                         onEdit()
                                     },
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(48.dp)
                                         .background(Color.White.copy(alpha = 0.15f), CircleShape)
                                 ) {
                                     Icon(
@@ -251,12 +267,12 @@ fun FullscreenImageViewer(
                 AnimatedVisibility(
                     visible = showUiOverlay,
                     enter = fadeIn(animationSpec = tween(400)),
-                    exit = fadeOut(animationSpec = tween(400))
+                    exit = fadeOut(animationSpec = tween(400)),
+                    modifier = Modifier.align(Alignment.BottomCenter)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .align(Alignment.BottomCenter)
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(

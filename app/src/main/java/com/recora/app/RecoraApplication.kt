@@ -24,12 +24,15 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import com.recora.app.domain.HiddenGateController
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.disk.DiskCache
 import dagger.hilt.android.HiltAndroidApp
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 @HiltAndroidApp
-class RecoraApplication : Application(), Configuration.Provider {
+class RecoraApplication : Application(), Configuration.Provider, ImageLoaderFactory {
 
     @Inject
     lateinit var screenshotObserver: ScreenshotObserver
@@ -152,6 +155,18 @@ class RecoraApplication : Application(), Configuration.Provider {
             workRequest
         )
     }
+
+    // One image loader for the whole app: bounded disk cache so scrolling back
+    // to an image does not decode it from scratch again.
+    override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
+        .diskCache {
+            DiskCache.Builder()
+                .directory(cacheDir.resolve("image_cache"))
+                .maxSizeBytes(64L * 1024 * 1024)
+                .build()
+        }
+        .crossfade(true)
+        .build()
 
     override val workManagerConfiguration: Configuration
         get() {

@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.runBlocking
@@ -51,6 +52,28 @@ class GalleryViewModel @Inject constructor(
 
     private val _selectedFilter = MutableStateFlow("All")
     val selectedFilter = _selectedFilter.asStateFlow()
+
+    // True while a query is being resolved: the UI shows a thin progress hint
+    // instead of blocking the grid.
+    private val _isSearching = MutableStateFlow(false)
+    val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
+
+    // Recent queries live in the app's private DataStore (never leaves device).
+    val recentQueries: StateFlow<List<String>> = settingsRepository.recentSearchQueriesFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    /** True when a query or a non-default filter narrows the gallery. */
+    val hasActiveSearch: StateFlow<Boolean> = combine(_searchText, _selectedFilter) { text, filter ->
+        text.isNotBlank() || filter != "All"
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = false
+    )
 
     private val _highlightTag = MutableStateFlow<String?>(null)
     val highlightTag = _highlightTag.asStateFlow()
@@ -153,11 +176,55 @@ class GalleryViewModel @Inject constructor(
         }
     }
         .flowOn(Dispatchers.Default)
+        .onEach { _isSearching.value = false }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
+
+    /** Indexing progress across all memories, used by search and status UI. */
+    val indexingCounts: StateFlow<com.recora.app.domain.IndexingCounts> = _memories
+        .map { all -> com.recora.app.domain.IndexingCounts.from(all) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = com.recora.app.domain.IndexingCounts()
+        )
+
+    /** Memories whose indexing failed: not searchable until they are retried. */
+    val failedMemories: StateFlow<List<MemoryEntity>> = _memories
+        .map { all -> all.filter { it.status == "FAILED" } }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    val backgroundProcessingPaused: StateFlow<Boolean> = settingsRepository.backgroundProcessingPausedFlow
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
+
+    /** True when the on-device embedding model is installed and usable. */
+    val localModelReady: StateFlow<Boolean> = settingsRepository.embeddingModelPathFlow
+        .map { path -> textEmbedder.isModelAvailable(path) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = false
+        )
+
+    /** Re-queues every failed memory so the worker picks it up again. */
+    fun retryFailedMemories() {
+        viewModelScope.launch {
+            failedMemories.value.forEach { memory ->
+                runCatching { memoryRepository.reprocessMemory(memory.id) }
+            }
+        }
+    }
 
     private fun embedQuery(query: String): FloatArray? {
         if (query.isBlank()) return null
@@ -195,10 +262,44 @@ class GalleryViewModel @Inject constructor(
 
     fun onSearchTextChange(text: String) {
         _searchText.value = text
+        _isSearching.value = text.isNotBlank()
     }
 
     fun onFilterSelected(filter: String) {
         _selectedFilter.value = filter
+    }
+
+    /** Clears the typed query but keeps the selected filter. */
+    fun clearSearchQuery() {
+        _searchText.value = ""
+        _isSearching.value = false
+    }
+
+    /** Resets the filter to show everything. */
+    fun clearFilters() {
+        _selectedFilter.value = "All"
+    }
+
+    /** Clears both query and filter: the full gallery comes back. */
+    fun clearSearchAndFilters() {
+        _searchText.value = ""
+        _selectedFilter.value = "All"
+        _isSearching.value = false
+    }
+
+    /** Called when the user submits a query: remembers it locally. */
+    fun submitSearch(query: String) {
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) return
+        viewModelScope.launch {
+            settingsRepository.addRecentSearchQuery(trimmed)
+        }
+    }
+
+    fun clearRecentQueries() {
+        viewModelScope.launch {
+            settingsRepository.clearRecentSearchQueries()
+        }
     }
 
     fun toggleSelectionMode() {

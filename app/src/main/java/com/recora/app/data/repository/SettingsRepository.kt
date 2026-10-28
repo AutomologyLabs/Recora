@@ -47,6 +47,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         }
     }
 
+    companion object {
+        /** How many recent search queries are kept on the device. */
+        const val MAX_RECENT_SEARCH_QUERIES = 5
+    }
+
     private object PreferencesKeys {
         val API_KEY_PLAINTEXT = stringPreferencesKey("api_key") // Old key for migration
         val AUTO_INDEX_SCREENSHOTS = booleanPreferencesKey("auto_index_screenshots")
@@ -101,6 +106,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
 
         // Custom Provider
+        val RECENT_SEARCH_QUERIES = stringPreferencesKey("recent_search_queries")
         val CUSTOM_BASE_URL = stringPreferencesKey("custom_base_url")
         val CUSTOM_MODEL_NAME = stringPreferencesKey("custom_model_name")
 
@@ -452,6 +458,41 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     val postCaptureBehaviorFlow: Flow<String> = context.dataStore.data
         .map { preferences -> preferences[PreferencesKeys.POST_CAPTURE_BEHAVIOR] ?: "FOREGROUND" }
+
+    // ==================== RECENT SEARCH QUERIES ====================
+    // Stored in the app's private DataStore only: never leaves the device and
+    // the user can wipe the list at any time.
+
+    val recentSearchQueriesFlow: Flow<List<String>> = context.dataStore.data
+        .map { preferences ->
+            preferences[PreferencesKeys.RECENT_SEARCH_QUERIES]
+                ?.split('\n')
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                ?: emptyList()
+        }
+
+    suspend fun addRecentSearchQuery(query: String) {
+        // Newlines are the storage separator, so they cannot survive a query.
+        val trimmed = query.trim().replace("\n", " ")
+        if (trimmed.isBlank()) return
+        context.dataStore.edit { preferences ->
+            val existing = preferences[PreferencesKeys.RECENT_SEARCH_QUERIES]
+                ?.split('\n')
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() }
+                ?: emptyList()
+            val updated = (listOf(trimmed) + existing.filterNot { it.equals(trimmed, ignoreCase = true) })
+                .take(MAX_RECENT_SEARCH_QUERIES)
+            preferences[PreferencesKeys.RECENT_SEARCH_QUERIES] = updated.joinToString("\n")
+        }
+    }
+
+    suspend fun clearRecentSearchQueries() {
+        context.dataStore.edit { preferences ->
+            preferences.remove(PreferencesKeys.RECENT_SEARCH_QUERIES)
+        }
+    }
 
     // Edge Gesture - Setters
     suspend fun setEdgeGestureEnabled(enabled: Boolean) {
