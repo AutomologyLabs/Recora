@@ -1,10 +1,50 @@
 # Implementation State
 
-Current phase: v0.7.1 quality pass released (lint clean, translations complete)
+Current phase: Brief phases A-G complete (chat removed, utility polish, runtime model delivery)
 Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; releases v0.3.0, v0.4.0-v0.4.3, v0.5.0, v0.6.0, v0.7.0, v0.7.1
-Current milestone: Maintenance and translation coverage
+Current milestone: P1 utility polish shipped, runtime model delivery verified on device
 Release commit: 038c196 chore: release v0.7.1
-Test status: Full Robolectric suite (114 tests) green; lint reports 0 errors; minified signed release builds pass for arm64-v8a, armeabi-v7a and x86_64.
+Test status: Full unit suite green; `assembleDebug`, `assembleDebugAndroidTest` and `assembleRelease` (lintVitalRelease) pass; physical device checks recorded below.
+
+## Brief phases A-G gate
+
+PHASE: A-G - product brief execution (navigation, utility polish, runtime model delivery)
+OBJECTIVE: Ship the approved brief end to end: chat removal, one-tap menu, image-first detail with gallery-wide viewing, runtime model delivery, P1 utility polish, and release validation.
+IMPLEMENTED:
+- Phase B: chat product and tables removed (Room v27 folds legacy chat text into `userText` so old rows stay searchable); top menu now carries Tasks, Activity Stats, Trash, Hidden, Indexing status and Settings; the `taskScreenEnabled` toggle is retired.
+- Phase C: gallery overflow menu opens on a single tap, guarded by `GalleryMenuOneTapTest`. No product change was needed: the pre-Phase-B build also opened on one tap, so the earlier failures were device interference, not a code defect.
+- Phase D: detail route keeps a collapsed sheet over a full-bleed image-first hero; the gallery passes the visible order to the detail route, the viewer browses across memories with previous/next chevrons, and the viewer session (open, memory id, attachment index) is persisted with `rememberSaveable`.
+- Phase E: no models ship in the APK. Recorai models download at runtime through `ModelDownloadWorker` with resumable range requests (206 plus `Content-Range` validation), verified archive extraction, atomic install with `.previous` fallback, and device capability checks (RAM, free storage, 200 MB reserve). Debug APK dropped from 517 MB to 160 MB.
+- Phase F search: clear action in the field, visible active query and filter with reset, actionable empty result state (natural-language examples, supported content types, indexing note), thin non-blocking progress hint, and private recent queries stored in the app DataStore with a user-visible clear.
+- Phase F indexing: gallery menu entry opens a status sheet with queued, processing, indexed and failed counts, model readiness, explanations for items that are not searchable yet, and retry for failed memories. Settings now reports failed items separately.
+- Phase F metadata: OCR text is copyable from the details panel, Share and Edit sit inside the panel, original date and source appear only when the source metadata is reliable, and trash or hide actions offer an Undo snackbar. Delete copy no longer claims a permanent delete.
+- Phase F performance and accessibility: one Coil image loader with a bounded 64 MB disk cache, viewer decodes capped to the viewport, TalkBack labels for tiles, viewer overlay and the collapsed sheet handle, 48 dp touch targets, and the viewer bottom overlay no longer overlaps the back button.
+REUSED:
+- Existing Room store, WorkManager scheduling, hybrid search ranker, Coil, Hilt worker factory and the seven-locale string set.
+ADAPTED:
+- `SettingsRepository` gained the private recent-query key; `SettingsViewModel.ProcessingCounts` now separates failed from queued.
+REPLACED:
+- The chat feature, chat tables and the task-screen preference are gone; the legacy `type` and `chatExport` columns stay only for schema and backup compatibility.
+DEFERRED:
+- Bulk export, bulk actions, P2 items and every feature outside the approved five Phase F groups.
+- The device keeps its 931 MB Recorai Pro model installed after the runtime download check; removal is a one-tap action in Settings.
+TESTS:
+- `testDebugUnitTest` green, including the new `IndexingCountsTest` and `SettingsRepositoryRecentQueriesTest`.
+- `assembleDebug`, `assembleDebugAndroidTest` and `assembleRelease` pass; `lintVitalRelease` reports no errors.
+- Physical device (MIUI, API 35): search clear, reset, empty state, recent queries, indexing status sheet, OCR copy, Undo snackbar, viewer next and previous chevrons with two memories, and a full 931 MB runtime model download that installed successfully. Font scale 1.5 checked on gallery, search and detail screens.
+VALIDATION:
+- Debug APK installed over the previous build; release build re-verified after the final change.
+KNOWN RISKS:
+- The emulator on this host still segfaults, so device verification stays on physical hardware.
+- The leftover gallery item "Memorial Charges Calculation" was left in place: it is the user's own capture, so removing it stays their call.
+DOCUMENTATION:
+- `docs/development/IMPLEMENTATION_STATE.md`.
+GIT STATUS:
+- Clean after the phase commits; build output ignored.
+COMMIT:
+- `aed13db` refactor chat removal, `20191de` feat tasks in top menu, `3344e99` test menu one tap, `1974e42` feat image-first detail and gallery viewer, `c630f15` feat runtime model delivery, `8af4ce6` feat search, indexing status, metadata and accessibility polish.
+PHASE GATE: PASS - all seven brief phases implemented, validated on device and committed.
+NEXT PHASE: release packaging and store submission.
 
 ## v0.7.1 quality pass
 
