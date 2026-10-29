@@ -127,6 +127,8 @@
     <string name="settings_ondevice_verifying">Vérification de l\'intégrité…</string>
     <string name="settings_ondevice_installed">Installé</string>
     <string name="settings_ondevice_delete">Supprimer le modèle</string>
+    <string name="settings_ondevice_corrupt">Échec de la vérification d\'intégrité. Téléchargez à nouveau le modèle.</string>
+    <string name="settings_ondevice_redownload">Télécharger à nouveau</string>
     <string name="settings_ondevice_unsupported">Non compatible avec cet appareil</string>
     <string name="settings_ondevice_storage">Les modèles hors ligne utilisent %1$s de stockage</string>
     <string name="settings_ondevice_download_failed">Échec du téléchargement : %1$s</string>
@@ -446,6 +448,8 @@
     <string name="fullscreen_image_caption">Image %1$d sur %2$d</string>
     <string name="viewer_previous_memory">Mémoire précédente</string>
     <string name="viewer_next_memory">Mémoire suivante</string>
+    <string name="viewer_show_details">Afficher les détails</string>
+    <string name="viewer_image_unavailable">Image indisponible</string>
     <string name="memory_card_cd_default">Souvenir</string>
     <string name="memory_card_untitled">Souvenir sans titre</string>
     <string name="memory_card_cd_image">Image</string>

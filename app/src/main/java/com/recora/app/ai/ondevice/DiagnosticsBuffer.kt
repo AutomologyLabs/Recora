@@ -29,6 +29,23 @@ class DiagnosticsBuffer @Inject constructor(
         private const val MAX_BYTES = 256 * 1024
         private const val KEEP_AFTER_TRIM = 128 * 1024
         private const val MAX_STACK_LINES = 20
+
+        /** Absolute paths such as /data/user/0/com.recora.app/files/... */
+        private val PATH_PATTERN = Regex("""(/[A-Za-z0-9._@%+\-]+){2,}""")
+
+        /** File names with a known extension, for example IMG_2026.jpg */
+        private val FILE_PATTERN = Regex(
+            """\S+\.(?:jpe?g|png|webp|gif|heic|heif|pdf|mp3|m4a|wav|amr|ogg|mp4|mov|litertlm|task|zip|json|db|sqlite)\b""",
+            RegexOption.IGNORE_CASE
+        )
+
+        /**
+         * Removes file paths and file names from diagnostic text. A support
+         * report may carry the device and the error, never the user's files.
+         */
+        fun sanitize(text: String): String = text
+            .replace(PATH_PATTERN, "[path]")
+            .replace(FILE_PATTERN, "[file]")
     }
 
     private val file: File get() = File(context.filesDir, FILE_NAME)
@@ -38,14 +55,14 @@ class DiagnosticsBuffer @Inject constructor(
     fun log(tag: String, message: String, throwable: Throwable? = null) {
         val stamp = format.format(Date())
         val sb = StringBuilder()
-        sb.append(stamp).append(" E/").append(tag).append(": ").append(message.replace('\n', ' '))
+        sb.append(stamp).append(" E/").append(tag).append(": ").append(sanitize(message).replace('\n', ' '))
         sb.append('\n')
         throwable?.let { t ->
             sb.append(stamp).append(" E/").append(tag).append(": cause ")
                 .append(t.javaClass.simpleName).append(": ")
-                .append((t.message ?: "").replace('\n', ' ')).append('\n')
+                .append(sanitize(t.message ?: "").replace('\n', ' ')).append('\n')
             t.stackTrace.take(MAX_STACK_LINES).forEach { frame ->
-                sb.append("    at ").append(frame.toString()).append('\n')
+                sb.append("    at ").append(sanitize(frame.toString())).append('\n')
             }
         }
         synchronized(lock) {
@@ -71,7 +88,7 @@ class DiagnosticsBuffer @Inject constructor(
     }
 
     fun snapshot(): String = try {
-        if (file.exists()) file.readText() else "No diagnostics recorded yet."
+        if (file.exists()) sanitize(file.readText()) else "No diagnostics recorded yet."
     } catch (e: Exception) {
         "Diagnostics unreadable: ${e.message}"
     }

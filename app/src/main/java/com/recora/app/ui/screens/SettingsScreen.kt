@@ -1834,11 +1834,18 @@ private fun OnDeviceModelCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                if (model.isDownloaded) {
+                if (model.integrity == com.recora.app.ai.ondevice.OnDeviceModelManager.InstallState.Verified) {
                     Icon(
                         Icons.Default.CheckCircle,
                         contentDescription = stringResource(R.string.settings_ondevice_installed),
                         tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                } else if (model.integrity == com.recora.app.ai.ondevice.OnDeviceModelManager.InstallState.Corrupt) {
+                    Icon(
+                        Icons.Default.Warning,
+                        contentDescription = stringResource(R.string.settings_ondevice_corrupt),
+                        tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -1853,6 +1860,28 @@ private fun OnDeviceModelCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             when {
+                model.integrity == com.recora.app.ai.ondevice.OnDeviceModelManager.InstallState.Corrupt -> {
+                    Text(
+                        stringResource(R.string.settings_ondevice_corrupt),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row {
+                        TextButton(onClick = onDownload) {
+                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(R.string.settings_ondevice_redownload))
+                        }
+                        TextButton(
+                            onClick = onDelete,
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(stringResource(R.string.settings_ondevice_delete))
+                        }
+                    }
+                }
                 model.isDownloaded -> {
                     Text(
                         stringResource(R.string.settings_ondevice_installed),

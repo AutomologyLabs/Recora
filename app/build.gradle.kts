@@ -91,6 +91,10 @@ android {
         compose = true
         buildConfig = true
     }
+    // Instrumented tests run against the release-signed qa build, so they
+    // install over the release build without wiping the user's data.
+    testBuildType = "qa"
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -216,4 +220,8 @@ dependencies {
     androidTestImplementation(libs.androidx.uiautomator)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+    // The qa variant is release signed and gets instrumented tests, so it
+    // needs the same test activity manifest as the debug build.
+    add("qaImplementation", libs.androidx.ui.test.manifest)
+    add("qaImplementation", libs.androidx.ui.tooling)
 }

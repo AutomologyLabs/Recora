@@ -68,7 +68,7 @@ class OnDeviceSpeechTranscriber @Inject constructor(
         }
     }
 
-    fun isAvailable(): Boolean {
+    suspend fun isAvailable(): Boolean {
         val sttPath = modelManager.resolveSttPath() ?: run {
             diagnostics.log("Recorai.STT", "No on-device speech model available")
             return false
@@ -76,7 +76,7 @@ class OnDeviceSpeechTranscriber @Inject constructor(
         return if (File(sttPath).isDirectory) {
             true
         } else {
-            diagnostics.log("Recorai.STT", "STT path not a directory: $sttPath")
+            diagnostics.log("Recorai.STT", "STT model path is not a directory")
             false
         }
     }
@@ -182,7 +182,7 @@ class OnDeviceSpeechTranscriber @Inject constructor(
             loaded
         } catch (e: Exception) {
             Log.e(TAG, "Vosk model load failed", e)
-            diagnostics.log("Recorai.STT", "Vosk model load failed from $sttPath", e)
+            diagnostics.log("Recorai.STT", "Vosk model load failed", e)
             null
         }
     }

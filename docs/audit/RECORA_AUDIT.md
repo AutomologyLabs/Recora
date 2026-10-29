@@ -1,5 +1,21 @@
 # Recora implementation audit
 
+> **Status: historical Phase 1 snapshot.** This document records the source
+> audit of the imported upstream code, before the Recora rewrite. It is kept
+> as the record of that decision, not as a description of the current app.
+> Statements below about the application id, the Room version, the OCR and
+> embedding support, the on-device AI, the search stack and the provider
+> set were true for the imported code and are **not** true today. For the
+> current state see `docs/development/IMPLEMENTATION_STATE.md` and
+> `docs/audit/ADVANCED_CAPABILITIES_GAP_ANALYSIS.md`.
+>
+> Known stale claims, corrected by reference: the app id is `com.recora.app`
+> (not `com.example.recora`), the schema is at version 27, OCR is local
+> (ML Kit), embeddings and hybrid lexical/semantic search exist, the
+> on-device engine ("Recorai") is the only AI provider, cloud providers and
+> the chat surface were removed, and the app was verified on a physical
+> device.
+
 Audit basis: cloned `Past-da-king/Recora` HEAD and imported Android project source. Findings below describe inspected source, not verified runtime behavior. Initial build attempt was blocked by missing JDK 17 and Android SDK; both are now installed locally, and baseline compile/unit-test tasks pass. No emulator/device runtime audit has been performed.
 
 ## Repository and build map

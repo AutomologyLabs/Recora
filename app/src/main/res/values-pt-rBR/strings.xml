@@ -127,6 +127,8 @@
     <string name="settings_ondevice_verifying">Verificando integridade…</string>
     <string name="settings_ondevice_installed">Instalado</string>
     <string name="settings_ondevice_delete">Excluir modelo</string>
+    <string name="settings_ondevice_corrupt">Falha na verificação de integridade. Baixe o modelo novamente.</string>
+    <string name="settings_ondevice_redownload">Baixar novamente</string>
     <string name="settings_ondevice_unsupported">Não compatible com este dispositivo</string>
     <string name="settings_ondevice_storage">Modelos offline usam %1$s de armazenamento</string>
     <string name="settings_ondevice_download_failed">Falha no download: %1$s</string>
@@ -446,6 +448,8 @@
     <string name="fullscreen_image_caption">Imagem %1$d de %2$d</string>
     <string name="viewer_previous_memory">Memória anterior</string>
     <string name="viewer_next_memory">Próxima memória</string>
+    <string name="viewer_show_details">Mostrar detalhes</string>
+    <string name="viewer_image_unavailable">Imagem indisponível</string>
     <string name="memory_card_cd_default">Memória</string>
     <string name="memory_card_untitled">Memória sem título</string>
     <string name="memory_card_cd_image">Imagem</string>
