@@ -310,19 +310,24 @@ class SettingsViewModel @Inject constructor(
         val description: String,
         val sizeMb: Long,
         val isDownloaded: Boolean,
+        /** Whether the installed bytes still match the catalogue entry. */
+        val integrity: com.recora.app.ai.ondevice.OnDeviceModelManager.InstallState =
+            com.recora.app.ai.ondevice.OnDeviceModelManager.InstallState.NotInstalled,
         /** False when this device lacks the RAM or storage for the model. */
         val isSupported: Boolean,
         val downloadState: com.recora.app.ai.ondevice.ModelDownloadState
     )
 
-    private fun snapshotModels(): List<OnDeviceModelUi> =
+    private suspend fun snapshotModels(): List<OnDeviceModelUi> =
         com.recora.app.ai.ondevice.OnDeviceModelRegistry.all.map { model ->
+            val state = onDeviceModelManager.installState(model)
             OnDeviceModelUi(
                 id = model.id,
                 displayName = model.displayName,
                 description = model.description,
                 sizeMb = model.sizeBytes / (1024 * 1024),
-                isDownloaded = onDeviceModelManager.isDownloaded(model),
+                isDownloaded = state != com.recora.app.ai.ondevice.OnDeviceModelManager.InstallState.NotInstalled,
+                integrity = state,
                 isSupported = onDeviceModelManager.isSupported(model),
                 downloadState = onDeviceModelManager.downloadStates.value[model.id]
                     ?: com.recora.app.ai.ondevice.ModelDownloadState.Idle
@@ -388,7 +393,7 @@ class SettingsViewModel @Inject constructor(
             sb.appendLine("count: " + crashes.size)
             crashes.take(3).forEach { f ->  // newest 3, full text
                 sb.appendLine("--- ${f.name} ---")
-                sb.appendLine(f.readText())
+                sb.appendLine(com.recora.app.ai.ondevice.DiagnosticsBuffer.sanitize(f.readText()))
             }
             crashes.drop(3).forEach { f -> sb.appendLine("(older: ${f.name})") }
         }
@@ -415,7 +420,11 @@ class SettingsViewModel @Inject constructor(
         val process = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "--pid=$pid", "-t", "1000"))
         val text = process.inputStream.bufferedReader().readText()
         process.waitFor()
-        if (text.isBlank()) "(logcat returned nothing; release builds strip app logs - see the persistent section above)" else text
+        if (text.isBlank()) {
+            "(logcat returned nothing; release builds strip app logs - see the persistent section above)"
+        } else {
+            com.recora.app.ai.ondevice.DiagnosticsBuffer.sanitize(text)
+        }
     } catch (e: Exception) {
         "(logcat unavailable: ${e.message})"
     }
@@ -443,7 +452,7 @@ class SettingsViewModel @Inject constructor(
     fun downloadOnDeviceModel(modelId: String) {
         val model = com.recora.app.ai.ondevice.OnDeviceModelRegistry.byId(modelId) ?: return
         if (!onDeviceModelManager.isSupported(model)) {
-            _onDeviceModels.value = snapshotModels()
+            viewModelScope.launch { _onDeviceModels.value = snapshotModels() }
             return
         }
         val request = androidx.work.OneTimeWorkRequestBuilder<com.recora.app.service.ModelDownloadWorker>()

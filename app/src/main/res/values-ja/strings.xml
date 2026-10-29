@@ -127,6 +127,8 @@
     <string name="settings_ondevice_verifying">整合性を検証中…</string>
     <string name="settings_ondevice_installed">インストール済み</string>
     <string name="settings_ondevice_delete">モデルを削除</string>
+    <string name="settings_ondevice_corrupt">整合性チェックに失敗しました。モデルを再ダウンロードしてください。</string>
+    <string name="settings_ondevice_redownload">再ダウンロード</string>
     <string name="settings_ondevice_unsupported">この端末では非対応です</string>
     <string name="settings_ondevice_storage">オフラインモデルは %1$s のストレージを使用します</string>
     <string name="settings_ondevice_download_failed">ダウンロードに失敗しました: %1$s</string>
@@ -446,6 +448,8 @@
     <string name="fullscreen_image_caption">画像 %1$d / %2$d</string>
     <string name="viewer_previous_memory">前のメモリ</string>
     <string name="viewer_next_memory">次のメモリ</string>
+    <string name="viewer_show_details">詳細を表示</string>
+    <string name="viewer_image_unavailable">画像を読み込めません</string>
     <string name="memory_card_cd_default">メモリー</string>
     <string name="memory_card_untitled">無題のメモリー</string>
     <string name="memory_card_cd_image">画像</string>

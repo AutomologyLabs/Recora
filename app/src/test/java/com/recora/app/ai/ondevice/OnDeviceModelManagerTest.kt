@@ -192,13 +192,16 @@ class OnDeviceModelManagerTest {
     @Test
     fun resolveLlmPathPrefersDownloadedModelOverLegacyImport() = runBlocking {
         val legacyFile = context.filesDir.resolve("imported.task").apply { writeText("x") }
-        // A downloaded model of the registry is preferred over an imported file.
-        val target = context.filesDir.resolve("ondevice_models/${OnDeviceModelRegistry.QWEN3_0_6B.fileName}")
-        target.parentFile?.mkdirs()
-        java.io.RandomAccessFile(target, "rw").use { it.setLength(OnDeviceModelRegistry.QWEN3_0_6B.sizeBytes) }
+        val payload = "curated-weights".toByteArray()
+        val curated = fakeModel(payload, fileName = "curated.task")
+        // A file with the right size but the wrong bytes is not a model.
+        context.filesDir.resolve("ondevice_models/curated.task").apply {
+            parentFile?.mkdirs()
+            writeBytes("tampered-weights".toByteArray().copyOfRange(0, payload.size))
+        }
 
-        val resolved = manager.resolveLlmPath(legacyFile.absolutePath)
-        assertTrue(resolved!!.endsWith(OnDeviceModelRegistry.QWEN3_0_6B.fileName))
+        val resolved = manager.resolveLlmPath(legacyFile.absolutePath, listOf(curated))
+        assertEquals(legacyFile.absolutePath, resolved)
     }
 
     @Test

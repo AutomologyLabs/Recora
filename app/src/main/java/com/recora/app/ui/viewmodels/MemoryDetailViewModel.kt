@@ -129,6 +129,26 @@ class MemoryDetailViewModel @Inject constructor(
         }
     }
 
+    private val _viewerSiblings = MutableStateFlow<List<MemoryEntity>>(emptyList())
+    val viewerSiblings: StateFlow<List<MemoryEntity>> = _viewerSiblings.asStateFlow()
+
+    /**
+     * Loads the memories the viewer can page through, in the order the
+     * gallery, search or collection shows them.
+     */
+    fun loadViewerSiblings(ids: List<Int>) {
+        if (ids.isEmpty()) {
+            _viewerSiblings.value = emptyList()
+            return
+        }
+        viewModelScope.launch {
+            memoryRepository.getMemoriesByIds(ids).collect { memories ->
+                val byId = memories.associateBy { it.id }
+                _viewerSiblings.value = ids.mapNotNull { byId[it] }
+            }
+        }
+    }
+
     fun renameMemory(userTitle: String) {
         val memory = _memory.value ?: return
         viewModelScope.launch {

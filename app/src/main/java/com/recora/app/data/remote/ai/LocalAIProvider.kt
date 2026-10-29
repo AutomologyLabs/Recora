@@ -135,7 +135,7 @@ class LocalAIProvider @Inject constructor(
         } catch (e: Throwable) {
             engineModelPath = null
             Log.e(TAG, "On-device LLM load failed (${e.javaClass.simpleName}): ${e.message}")
-            diagnostics.log("Recorai.LLM", "Engine load failed for $modelPath", e)
+            diagnostics.log("Recorai.LLM", "Engine load failed", e)
             null
         }
     }

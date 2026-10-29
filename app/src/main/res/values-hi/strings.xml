@@ -127,6 +127,8 @@
     <string name="settings_ondevice_verifying">अखंडता सत्यापित हो रही है…</string>
     <string name="settings_ondevice_installed">इंस्टॉल है</string>
     <string name="settings_ondevice_delete">मॉडल हटाएं</string>
+    <string name="settings_ondevice_corrupt">अखंडता जाँच विफल रही। मॉडल फिर से डाउनलोड करें।</string>
+    <string name="settings_ondevice_redownload">फिर से डाउनलोड करें</string>
     <string name="settings_ondevice_unsupported">इस डिवाइस पर समर्थित नहीं</string>
     <string name="settings_ondevice_storage">ऑफ़लाइन मॉडल %1$s स्टोरेज उपयोग करते हैं</string>
     <string name="settings_ondevice_download_failed">डाउनलोड विफल: %1$s</string>
@@ -446,6 +448,8 @@
     <string name="fullscreen_image_caption">%2$d में से %1$d इमेज</string>
     <string name="viewer_previous_memory">पिछली याद</string>
     <string name="viewer_next_memory">अगली याद</string>
+    <string name="viewer_show_details">विवरण दिखाएं</string>
+    <string name="viewer_image_unavailable">चित्र उपलब्ध नहीं है</string>
     <string name="memory_card_cd_default">याद</string>
     <string name="memory_card_untitled">शीर्षक रहित याद</string>
     <string name="memory_card_cd_image">इमेज</string>

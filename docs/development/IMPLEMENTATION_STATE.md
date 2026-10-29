@@ -46,6 +46,36 @@ COMMIT:
 PHASE GATE: PASS - all seven brief phases implemented, validated on device and committed.
 NEXT PHASE: release packaging and store submission.
 
+## Final acceptance repair and advanced audit
+
+PHASE: acceptance repairs, advanced capability audit, release validation
+OBJECTIVE: Repair the full-screen viewer and the installed-model integrity, keep the branding and diagnostic export honest, audit the eight advanced capabilities without building them, and validate on the device.
+IMPLEMENTED:
+- Viewer: opens on the image alone (no title, date or action overlay), the overlay no longer hides itself after four seconds, a tap only toggles that overlay, a vertical swipe up opens the details panel and a vertical swipe down closes it, and TalkBack gets a "Show details" custom action as the gesture-free alternative.
+- Viewer browsing: the viewer pages horizontally through the images of the memories in the active gallery, search or collection order instead of only the attachments of one memory; the details panel follows the shown memory, zoom resets when the image changes, a zoomed pan never pages, and an unreadable or deleted file shows an "Image unavailable" placeholder instead of a black screen. The per-memory chevrons stay and now move a whole memory inside the same page list.
+- Model integrity: an installed model counts as installed only when it matches its catalogue entry (size, SHA-256, revision). `download()` reuses only a verified payload, a catalogue change forces a re-download, an app update does not, extracted archives carry an install marker with the archive digest and a digest of the unpacked tree, verification and installation share one lock, and a failed replacement leaves the previous model in place. The settings screen distinguishes not installed, verified and failed integrity, with a re-download action for a failed model.
+- Diagnostics: the support report no longer carries file paths or file names (absolute paths and file names are stripped from the error buffer, the crash reports and the own logcat), and the app no longer logs model paths or a resolved location.
+- Branding: "Recora" is the app and "Recorai" is the on-device engine; that split is now stated in the audit instead of being renamed.
+REUSED:
+- Existing hybrid search, Room store, WorkManager worker, Coil loader, seven-locale strings and the SAF backup format.
+ADAPTED:
+- `MemoryDetailViewModel` loads the gallery-ordered siblings for the viewer; `GalleryViewModel` and `SettingsViewModel` keep their contracts and now report model integrity.
+DEFERRED:
+- The eight advanced capabilities (FTS scale-up, Devanagari OCR, saved searches, perceptual near-duplicates, natural-language query planning, backup encryption and preflight, model revision tracking for enrichment) are analysed in `docs/audit/ADVANCED_CAPABILITIES_GAP_ANALYSIS.md` and not implemented.
+TESTS:
+- `testDebugUnitTest` green, including the new model-integrity, viewer-page and diagnostics-sanitizer suites; `lintDebug` reports 0 errors and no new warnings; `assembleRelease` and `assembleQa` pass.
+- Instrumented suite on the physical phone: 12 tests green, including the new `FullscreenImageViewerTest` (image-only start, tap shows the overlay without opening the panel, horizontal swipe moves to the next memory, vertical swipe up opens and down closes the details panel). The stale Room version expectation in `DeviceDatabaseTest` was corrected to 27.
+VALIDATION:
+- Device (MIUI, API 35): viewer opens on the image only, tap reveals the overlay, horizontal swipe moves to the next memory and updates the title and date, swipe up opens the details panel of the shown memory, swipe down closes it again, and an unreadable file shows the placeholder. The user's memory was restored from the app's own backup after the reinstall; the temporary test memory used for the paging check was moved to trash again.
+- Release APK (arm64, 0.8.7/17) was rebuilt from this source and installed on the phone over the QA build.
+KNOWN RISKS:
+- The published v0.8.7 GitHub release artifact still points at commit `56eb3f1` and therefore predates these repairs. No new tag or release was created for this work, so the published artifact is older than the source; the local release APK matches the source.
+- On MIUI/HyperOS the instrumented runner cannot start its test activity until the background-pop-up app op is allowed (`adb shell appops set com.recora.app 10021 allow`); the same op resets itself over time.
+- The emulator on this host still segfaults, so device verification stays on physical hardware.
+DOCUMENTATION:
+- `docs/audit/ADVANCED_CAPABILITIES_GAP_ANALYSIS.md`, `docs/audit/RECORA_AUDIT.md` (marked as a historical Phase 1 snapshot with the stale claims listed), `docs/development/IMPLEMENTATION_STATE.md`.
+PHASE GATE: PASS - viewer and model integrity repaired and verified on device, diagnostics export sanitized, advanced capabilities audited without being built, tests and builds green.
+
 ## v0.7.1 quality pass
 
 - Lint went from 36 errors to 0 so lint gates now pass clean in CI-style runs.

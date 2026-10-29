@@ -95,7 +95,11 @@ fun MemoryDetailScreen(
     LaunchedEffect(viewerMemoryId) {
         viewModel.loadMemory(viewerMemoryId)
     }
+    LaunchedEffect(siblingIds) {
+        viewModel.loadViewerSiblings(siblingIds)
+    }
     val memory by viewModel.memory.collectAsState()
+    val viewerSiblings by viewModel.viewerSiblings.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
     val audioProgress by viewModel.audioProgress.collectAsState()
     val audioCurrentTime by viewModel.audioCurrentTime.collectAsState()
@@ -220,8 +224,6 @@ fun MemoryDetailScreen(
         }
     ) { padding ->
         memory?.let {
-            val (previousSiblingId, nextSiblingId) =
-                com.recora.app.domain.siblingIdsAround(siblingIds, viewerMemoryId)
             MemoryDetailContent(
                 memory = it,
                 onNavigateUp = { navController.navigateUp() },
@@ -244,6 +246,7 @@ fun MemoryDetailScreen(
                     navController.navigate(com.recora.app.navigation.Screen.Detail.createRoute(relatedId))
                 },
                 relatedMemories = viewModel.relatedMemories.collectAsState().value,
+                viewerSiblings = viewerSiblings,
                 viewerOpen = viewerOpen,
                 viewerMemoryId = viewerMemoryId,
                 viewerAttachmentIndex = viewerAttachmentIndex,
@@ -253,13 +256,10 @@ fun MemoryDetailScreen(
                     viewerOpen = true
                 },
                 onCloseViewer = { viewerOpen = false },
-                onViewerAttachmentChanged = { viewerAttachmentIndex = it },
-                onViewerMemoryChanged = { newMemoryId ->
-                    viewerMemoryId = newMemoryId
-                    viewerAttachmentIndex = 0
-                },
-                previousSiblingId = previousSiblingId,
-                nextSiblingId = nextSiblingId
+                onViewerPageChanged = { page ->
+                    viewerMemoryId = page.memoryId
+                    viewerAttachmentIndex = page.attachmentIndex
+                }
             )
         } ?: run {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -290,20 +290,44 @@ fun MemoryDetailContent(
     onRename: (String) -> Unit = {},
     onOpenRelated: (Int) -> Unit = {},
     relatedMemories: List<MemoryEntity> = emptyList(),
+    viewerSiblings: List<MemoryEntity> = emptyList(),
     viewerOpen: Boolean = false,
     viewerMemoryId: Int = 0,
     viewerAttachmentIndex: Int = 0,
     onOpenViewer: (Int) -> Unit = {},
     onCloseViewer: () -> Unit = {},
-    onViewerAttachmentChanged: (Int) -> Unit = {},
-    onViewerMemoryChanged: (Int) -> Unit = {},
-    previousSiblingId: Int? = null,
-    nextSiblingId: Int? = null,
+    onViewerPageChanged: (com.recora.app.domain.ViewerPage) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val safeImageUris = (memory.imageUris ?: listOfNotNull(memory.imageUri))
         .mapNotNull { safeAppImagePath(context.filesDir, it) }
+    // The viewer pages through every image of every memory in the order the
+    // gallery, search or collection shows them.
+    val viewerFallbackTitle = stringResource(R.string.memory_detail_fallback)
+    val viewerEntries = remember(viewerSiblings, memory.id) {
+        val ordered = if (viewerSiblings.any { it.id == memory.id }) viewerSiblings else listOf(memory)
+        ordered.map { sibling ->
+            com.recora.app.domain.ViewerEntry(
+                memoryId = sibling.id,
+                uris = (sibling.imageUris ?: listOfNotNull(sibling.imageUri))
+                    .mapNotNull { safeAppImagePath(context.filesDir, it) },
+                title = com.recora.app.domain.displayTitle(
+                    userTitle = sibling.userTitle,
+                    aiTitle = sibling.aiTitle,
+                    sourceName = sibling.sourceName,
+                    fallback = viewerFallbackTitle
+                ),
+                timestamp = sibling.creationTimestamp
+            )
+        }
+    }
+    val viewerPages = remember(viewerEntries) { com.recora.app.domain.buildViewerPages(viewerEntries) }
+    val viewerInitialPage = remember(viewerPages, viewerMemoryId, viewerAttachmentIndex) {
+        viewerPages.indexOfFirst {
+            it.memoryId == viewerMemoryId && it.attachmentIndex == viewerAttachmentIndex
+        }.takeIf { it >= 0 } ?: 0
+    }
     var showAddTaskSheet by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var renameText by remember { mutableStateOf("") }
@@ -924,33 +948,25 @@ fun MemoryDetailContent(
             if (viewerOpen && safeImageUris.isEmpty()) onCloseViewer()
         }
 
-        if (viewerOpen) {
-            val uris = safeImageUris
-            if (uris.isNotEmpty()) {
-                key(memory.id) {
-                    val shownMemoryId = memory.id
-                    FullscreenImageViewer(
-                        imageUris = uris,
-                        initialIndex = viewerAttachmentIndex,
-                        onDismissRequest = onCloseViewer,
-                        onShare = onShare,
-                        onEdit = onEdit,
-                        memoryTitle = com.recora.app.domain.displayTitle(
-                            userTitle = memory.userTitle,
-                            aiTitle = memory.aiTitle,
-                            sourceName = memory.sourceName,
-                            fallback = stringResource(R.string.memory_detail_fallback)
-                        ),
-                        creationTimestamp = memory.creationTimestamp,
-                        onAttachmentChanged = { index ->
-                            // Ignore reports from a viewer that is being replaced.
-                            if (shownMemoryId == viewerMemoryId) onViewerAttachmentChanged(index)
-                        },
-                        onPreviousMemory = previousSiblingId?.let { { onViewerMemoryChanged(it) } },
-                        onNextMemory = nextSiblingId?.let { { onViewerMemoryChanged(it) } }
-                    )
+        if (viewerOpen && viewerPages.isNotEmpty()) {
+            FullscreenImageViewer(
+                pages = viewerPages,
+                initialPage = viewerInitialPage,
+                onDismissRequest = onCloseViewer,
+                onShare = onShare,
+                onEdit = onEdit,
+                onPageChanged = onViewerPageChanged,
+                onShowDetails = {
+                    // Swipe up: the details panel of the shown memory opens.
+                    onCloseViewer()
+                    sheetOffset = expandedOffset
+                },
+                onCollapseDetails = {
+                    // Swipe down: the details panel closes again.
+                    onCloseViewer()
+                    sheetOffset = collapsedOffset
                 }
-            }
+            )
         }
 
         if (showRenameDialog) {

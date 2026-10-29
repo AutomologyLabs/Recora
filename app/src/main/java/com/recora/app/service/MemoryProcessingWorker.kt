@@ -157,7 +157,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
                 ?.let { orig -> runCatching { memoryRepository.readSourceLocationTag(android.net.Uri.parse(orig)) }.getOrNull() }
             val resolvedLocation = sourceLocation ?: copyLocation
             if (resolvedLocation != null) {
-                diagnostics.log("Recorai.Location", "memory ${memory.id}: enriching with location=$resolvedLocation")
+                diagnostics.log("Recorai.Location", "memory ${memory.id}: enriching with a resolved location")
             }
 
             val result = memoryRepository.processMemoryWithAI(
@@ -192,7 +192,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
                 // writeback cannot revert them (Room updates replace the
                 // whole row).
                 val latest = memoryDao.getMemoryById(memory.id).first() ?: memory
-                diagnostics.log("Recorai.Worker", "Enrichment failed for memory ${memory.id}: ${e?.javaClass?.simpleName}: ${e?.message}")
+                diagnostics.log("Recorai.Worker", "Enrichment failed for memory ${memory.id}: ${e?.javaClass?.simpleName}")
                 if (isNetworkError(e)) {
                     Log.w(TAG, "Network error encountered. Retrying work.")
                     // Revert status to PENDING so it's picked up on retry
