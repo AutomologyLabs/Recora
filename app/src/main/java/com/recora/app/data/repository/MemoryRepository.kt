@@ -76,6 +76,31 @@ class MemoryRepository @Inject constructor(
         return memoryDao.getMemoriesByIds(ids)
     }
 
+    /**
+     * Neighbour ids in gallery order (newest first). Bounded queries, so the
+     * full-screen viewer can page through a large library without loading it.
+     */
+    suspend fun getMemoryIdsBefore(id: Int, limit: Int): List<Int> {
+        val memory = memoryDao.getMemoryById(id).first() ?: return emptyList()
+        return memoryDao.getMemoryIdsBefore(memory.creationTimestamp, id, limit)
+    }
+
+    suspend fun getMemoryIdsAfter(id: Int, limit: Int): List<Int> {
+        val memory = memoryDao.getMemoryById(id).first() ?: return emptyList()
+        return memoryDao.getMemoryIdsAfter(memory.creationTimestamp, id, limit)
+    }
+
+    /** Neighbour ids in the order of one collection. */
+    suspend fun getCollectionMemoryIdsBefore(collectionId: Int, id: Int, limit: Int): List<Int> {
+        val timestamp = collectionDao.getCreationTimestamp(id) ?: return emptyList()
+        return collectionDao.getCollectionMemoryIdsBefore(collectionId, timestamp, id, limit)
+    }
+
+    suspend fun getCollectionMemoryIdsAfter(collectionId: Int, id: Int, limit: Int): List<Int> {
+        val timestamp = collectionDao.getCreationTimestamp(id) ?: return emptyList()
+        return collectionDao.getCollectionMemoryIdsAfter(collectionId, timestamp, id, limit)
+    }
+
     fun getAllCreationTimestamps(): Flow<List<Long>> {
         return memoryDao.getAllCreationTimestamps()
     }

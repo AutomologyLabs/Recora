@@ -49,4 +49,60 @@ class ViewerPagesTest {
     fun anEmptyListHasNoPages() {
         assertTrue(buildViewerPages(emptyList()).isEmpty())
     }
+
+    @Test
+    fun theRestoredSelectionOpensTheRightPage() {
+        val pages = buildViewerPages(
+            listOf(
+                ViewerEntry(1, listOf("a.png", "b.png"), "First", 1000L),
+                ViewerEntry(2, listOf("c.png"), "Second", 2000L)
+            )
+        )
+
+        assertEquals(2, initialViewerPage(pages, memoryId = 2, attachmentIndex = 0))
+        assertEquals(1, initialViewerPage(pages, memoryId = 1, attachmentIndex = 1))
+        // A selection that no longer exists falls back to the first page.
+        assertEquals(0, initialViewerPage(pages, memoryId = 99, attachmentIndex = 0))
+        assertEquals(0, initialViewerPage(emptyList(), memoryId = 1, attachmentIndex = 0))
+    }
+
+    @Test
+    fun theViewerKeepsItsPlaceWhenTheListGrows() {
+        val pages = buildViewerPages(
+            listOf(
+                ViewerEntry(1, listOf("a.png"), "First", 1000L),
+                ViewerEntry(2, listOf("b.png"), "Second", 2000L)
+            )
+        )
+        val shown = pages[1]
+
+        // The browsing window grew and the list starts earlier: the page the
+        // user is on wins over the restored selection.
+        val grown = buildViewerPages(
+            listOf(
+                ViewerEntry(0, listOf("z.png"), "Earlier", 500L),
+                ViewerEntry(1, listOf("a.png"), "First", 1000L),
+                ViewerEntry(2, listOf("b.png"), "Second", 2000L)
+            )
+        )
+
+        assertEquals(2, viewerTargetPage(grown, anchor = shown, initialPage = 0))
+    }
+
+    @Test
+    fun theViewerOpensOnTheSelectionWhenNothingWasShownYet() {
+        val pages = buildViewerPages(
+            listOf(
+                ViewerEntry(1, listOf("a.png"), "First", 1000L),
+                ViewerEntry(2, listOf("b.png"), "Second", 2000L)
+            )
+        )
+
+        // The pages arrived after the viewer opened: the restored selection
+        // decides which page is shown.
+        assertEquals(1, viewerTargetPage(pages, anchor = null, initialPage = 1))
+        // A selection that is out of range is clamped to the last page.
+        assertEquals(1, viewerTargetPage(pages, anchor = null, initialPage = 9))
+        assertEquals(0, viewerTargetPage(emptyList(), anchor = null, initialPage = 1))
+    }
 }

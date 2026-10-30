@@ -124,11 +124,15 @@ fun GalleryScreen(
     val selectionModeActive by viewModel.selectionModeActive.collectAsState()
     val selectedMemoryIds by viewModel.selectedMemoryIds.collectAsState()
 
-    // Visible order, handed to the detail screen so the immersive viewer can
-    // step through the same list the user is looking at.
-    val visibleMemoryIds = remember(sections, memories) {
-        if (sections.isEmpty()) memories.map { it.id }
-        else sections.flatMap { it.memories }.map { it.id }
+    // The viewer gets a small browsing context instead of the whole list of
+    // ids: the gallery (or the active search) and the selected memory.
+    val galleryViewerContext: (Int) -> com.recora.app.domain.ViewerContext = { memoryId ->
+        val query = searchText.trim()
+        if (query.isBlank()) {
+            com.recora.app.domain.ViewerContext.gallery(memoryId)
+        } else {
+            com.recora.app.domain.ViewerContext.search(memoryId, query, selectedFilter)
+        }
     }
 
     // ==================== HIDDEN VIEW GATE ====================
@@ -407,7 +411,14 @@ fun GalleryScreen(
                                 HighlightMemoryCard(
                                     memory = highlightMemory,
                                     tag = highlightTag!!,
-                                    onClick = { navController.navigate(Screen.Detail.createRoute(highlightMemory.id)) }
+                                    onClick = {
+                                        navController.navigate(
+                                            Screen.Detail.createRoute(
+                                                highlightMemory.id,
+                                                galleryViewerContext(highlightMemory.id)
+                                            )
+                                        )
+                                    }
                                 )
                             }
                         }
@@ -463,7 +474,7 @@ fun GalleryScreen(
                                     viewModel.toggleMemorySelection(id)
                                 },
                                 navController = navController,
-                                siblingIds = visibleMemoryIds,
+                                viewerContext = { memoryId -> galleryViewerContext(memoryId) },
                                 isTrashView = isTrashView,
                                 isHiddenView = isHiddenView,
                                 onOpenOptions = { memoryForOptions ->
@@ -498,7 +509,7 @@ fun GalleryScreen(
                                         viewModel.toggleMemorySelection(id)
                                     },
                                     navController = navController,
-                                    siblingIds = visibleMemoryIds,
+                                    viewerContext = { memoryId -> galleryViewerContext(memoryId) },
                                     isTrashView = isTrashView,
                                     isHiddenView = isHiddenView,
                                     onOpenOptions = { memoryForOptions ->
@@ -1535,7 +1546,7 @@ private fun MemoryGridCard(
     onToggleSelection: (Int) -> Unit,
     onLongPressSelect: (Int) -> Unit,
     navController: NavController,
-    siblingIds: List<Int> = emptyList(),
+    viewerContext: (Int) -> com.recora.app.domain.ViewerContext,
     isTrashView: Boolean = false,
     isHiddenView: Boolean = false,
     onOpenOptions: (MemoryEntity) -> Unit = { }
@@ -1548,7 +1559,9 @@ private fun MemoryGridCard(
             when {
                 selectionModeActive -> onToggleSelection(clickedMemory.id)
                 isTrashView || isHiddenView -> onOpenOptions(clickedMemory)
-                else -> navController.navigate(Screen.Detail.createRoute(clickedMemory.id, siblingIds))
+                else -> navController.navigate(
+                    Screen.Detail.createRoute(clickedMemory.id, viewerContext(clickedMemory.id))
+                )
             }
         },
         onLongClick = { longPressedMemory ->

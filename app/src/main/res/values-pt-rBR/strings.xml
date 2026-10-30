@@ -450,6 +450,7 @@
     <string name="viewer_next_memory">Próxima memória</string>
     <string name="viewer_show_details">Mostrar detalhes</string>
     <string name="viewer_image_unavailable">Imagem indisponível</string>
+    <string name="viewer_open_details">Abrir detalhes</string>
     <string name="memory_card_cd_default">Memória</string>
     <string name="memory_card_untitled">Memória sem título</string>
     <string name="memory_card_cd_image">Imagem</string>

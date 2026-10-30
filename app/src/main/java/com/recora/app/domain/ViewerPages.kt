@@ -35,3 +35,26 @@ fun buildViewerPages(entries: List<ViewerEntry>): List<ViewerPage> =
             )
         }
     }
+
+/**
+ * The page the viewer opens on: the restored selection of the browsing
+ * context. A selection that no longer exists falls back to the first page.
+ */
+fun initialViewerPage(pages: List<ViewerPage>, memoryId: Int, attachmentIndex: Int): Int =
+    pages.indexOfFirst { it.memoryId == memoryId && it.attachmentIndex == attachmentIndex }
+        .takeIf { it >= 0 } ?: 0
+
+/**
+ * The page the viewer shows after its list of pages changed.
+ *
+ * A page the user already looked at wins, so the viewer keeps its place
+ * when the browsing window grows. Before anything was shown, the restored
+ * selection decides: the pages can arrive after the viewer opened.
+ */
+fun viewerTargetPage(pages: List<ViewerPage>, anchor: ViewerPage?, initialPage: Int): Int {
+    if (pages.isEmpty()) return 0
+    val anchored = anchor?.let { shown ->
+        pages.indexOfFirst { it.memoryId == shown.memoryId && it.attachmentIndex == shown.attachmentIndex }
+    }?.takeIf { it >= 0 }
+    return anchored ?: initialPage.coerceIn(0, pages.lastIndex)
+}

@@ -4,6 +4,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,12 +18,18 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AddTask
 import androidx.compose.material.icons.filled.BrokenImage
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -51,7 +59,10 @@ import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import coil.size.Precision
+import com.google.accompanist.flowlayout.FlowRow
 import com.recora.app.R
+import com.recora.app.data.remote.dto.ActionDto
+import com.recora.app.domain.ViewerDetails
 import com.recora.app.domain.ViewerPage
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -66,25 +77,32 @@ import kotlin.math.abs
  * toggles that overlay, and it stays until the user acts again. Horizontal
  * swipes page through the images of the memories in the active list (gallery,
  * search or collection order), a vertical swipe up opens the details panel of
- * the shown memory and a vertical swipe down closes it.
+ * the shown memory inside the viewer and a vertical swipe down closes it
+ * again. The panel belongs to the viewer, so the detail route behind it stays
+ * untouched.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FullscreenImageViewer(
     pages: List<ViewerPage>,
     initialPage: Int = 0,
+    details: ViewerDetails? = null,
     onDismissRequest: () -> Unit,
-    onShare: () -> Unit,
-    onEdit: () -> Unit,
+    onShare: () -> Unit = {},
+    onEdit: () -> Unit = {},
+    onCopyOcr: (String) -> Unit = {},
+    onTrash: () -> Unit = {},
+    onCreateTask: (ActionDto) -> Unit = {},
+    onOpenDetails: () -> Unit = {},
     onPageChanged: (ViewerPage) -> Unit = {},
-    onShowDetails: () -> Unit = {},
-    onCollapseDetails: () -> Unit = {}
+    onPageEdge: (forward: Boolean) -> Unit = {}
 ) {
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         var showUiOverlay by remember { mutableStateOf(false) }
+        var detailsVisible by remember { mutableStateOf(false) }
         val pagerState = rememberPagerState(
             initialPage = initialPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0)),
             pageCount = { pages.size }
@@ -112,13 +130,10 @@ fun FullscreenImageViewer(
         // example when the sibling memories finish loading).
         var lastPage by remember { mutableStateOf<ViewerPage?>(null) }
         LaunchedEffect(pages) {
-            val anchor = lastPage
-            val target = if (anchor != null) {
-                pages.indexOfFirst { it.memoryId == anchor.memoryId && it.attachmentIndex == anchor.attachmentIndex }
-            } else {
-                -1
-            }
-            if (target >= 0 && target != pagerState.currentPage) {
+            // Nothing was shown yet: the pages arrived after the viewer
+            // opened, so the restored selection decides the first page.
+            val target = com.recora.app.domain.viewerTargetPage(pages, lastPage, initialPage)
+            if (target != pagerState.currentPage) {
                 pagerState.scrollToPage(target)
             }
         }
@@ -128,6 +143,14 @@ fun FullscreenImageViewer(
                 lastPage = currentPage
                 onPageChanged(currentPage)
             }
+        }
+
+        // The window of the browsing context is bounded, so the viewer asks
+        // for more neighbours when it reaches an edge.
+        LaunchedEffect(pagerState.currentPage, pages.size) {
+            if (pages.isEmpty()) return@LaunchedEffect
+            if (pagerState.currentPage >= pages.size - 2) onPageEdge(true)
+            if (pagerState.currentPage <= 1) onPageEdge(false)
         }
 
         // Memory-level navigation for the chevrons: the page list is flat, so
@@ -155,8 +178,8 @@ fun FullscreenImageViewer(
                     .fillMaxSize()
                     .pointerInput(Unit) {
                         detectVerticalSwipe(
-                            onSwipeUp = onShowDetails,
-                            onSwipeDown = onCollapseDetails
+                            onSwipeUp = { detailsVisible = true },
+                            onSwipeDown = { detailsVisible = false }
                         )
                     }
             ) {
@@ -181,7 +204,7 @@ fun FullscreenImageViewer(
                             .semantics {
                                 customActions = listOf(
                                     CustomAccessibilityAction(showDetailsLabel) {
-                                        onShowDetails()
+                                        detailsVisible = true
                                         true
                                     }
                                 )
@@ -420,8 +443,263 @@ fun FullscreenImageViewer(
                         }
                     }
                 }
+
+                // The details panel belongs to the viewer: a swipe up opens it
+                // here, so the detail route behind the viewer is untouched.
+                details?.let { visibleDetails ->
+                    AnimatedVisibility(
+                        visible = detailsVisible,
+                        enter = slideInVertically { it } + fadeIn(),
+                        exit = slideOutVertically { it } + fadeOut(),
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                    ) {
+                        ViewerDetailsPanel(
+                            details = visibleDetails,
+                            onShare = onShare,
+                            onEdit = onEdit,
+                            onCopyOcr = onCopyOcr,
+                            onTrash = onTrash,
+                            onCreateTask = onCreateTask,
+                            onOpenDetails = onOpenDetails,
+                            modifier = Modifier.navigationBarsPadding()
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+/**
+ * The bottom details panel of the full-screen viewer. It shows the metadata
+ * and the actions of the memory that is currently visible.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ViewerDetailsPanel(
+    details: ViewerDetails,
+    onShare: () -> Unit,
+    onEdit: () -> Unit,
+    onCopyOcr: (String) -> Unit,
+    onTrash: () -> Unit,
+    onCreateTask: (ActionDto) -> Unit,
+    onOpenDetails: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val statusLabel = when (details.status) {
+        "PENDING" -> stringResource(R.string.indexing_status_queued)
+        "PROCESSING" -> stringResource(R.string.indexing_status_processing)
+        "FAILED" -> stringResource(R.string.indexing_status_failed)
+        else -> null
+    }
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tonalElevation = 8.dp,
+        shadowElevation = 16.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .width(40.dp)
+                    .height(4.dp)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape)
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = details.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
+                        .format(Date(details.timestamp)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                details.sourceName?.takeIf { it.isNotBlank() }?.let { source ->
+                    Text(
+                        text = source,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            statusLabel?.let { label ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            details.originalDate?.let { original ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(
+                        R.string.memory_detail_original_date,
+                        SimpleDateFormat("MMMM dd, yyyy", Locale.getDefault()).format(Date(original))
+                    ),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            details.summary?.let { summary ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (details.tags.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    details.tags.take(4).forEach { tag ->
+                        Text(
+                            text = tag,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier
+                                .background(
+                                    MaterialTheme.colorScheme.secondaryContainer,
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+
+            details.ocrText?.let { ocr ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.memory_detail_section_ocr),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Text(
+                    text = ocr,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (details.actions.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                details.actions.take(2).forEach { action ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        IconButton(
+                            onClick = { onCreateTask(action) },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.Check,
+                                contentDescription = stringResource(R.string.memory_detail_cd_do_action),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Text(
+                            text = action.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                ViewerPanelAction(
+                    icon = Icons.Default.Share,
+                    label = stringResource(R.string.common_share),
+                    onClick = onShare
+                )
+                ViewerPanelAction(
+                    icon = Icons.Default.Edit,
+                    label = stringResource(R.string.common_edit),
+                    onClick = onEdit
+                )
+                details.ocrText?.let { ocr ->
+                    ViewerPanelAction(
+                        icon = Icons.Default.ContentCopy,
+                        label = stringResource(R.string.memory_detail_copy_ocr),
+                        onClick = { onCopyOcr(ocr) }
+                    )
+                }
+                details.actions.firstOrNull()?.let { action ->
+                    ViewerPanelAction(
+                        icon = Icons.Default.AddTask,
+                        label = stringResource(R.string.tasks_cd_add_task),
+                        onClick = { onCreateTask(action) }
+                    )
+                }
+                ViewerPanelAction(
+                    icon = Icons.Default.Delete,
+                    label = stringResource(R.string.gallery_button_move_to_trash),
+                    onClick = onTrash
+                )
+                ViewerPanelAction(
+                    icon = Icons.Default.OpenInNew,
+                    label = stringResource(R.string.viewer_open_details),
+                    onClick = onOpenDetails
+                )
+            }
+        }
+    }
+}
+
+/** One action button of the viewer's details panel. */
+@Composable
+private fun ViewerPanelAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    TextButton(onClick = onClick) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 

@@ -46,6 +46,44 @@ COMMIT:
 PHASE GATE: PASS - all seven brief phases implemented, validated on device and committed.
 NEXT PHASE: release packaging and store submission.
 
+## Final integration repairs and acceptance validation
+
+PHASE: integration repairs (viewer, model install, viewer context) and acceptance validation
+OBJECTIVE: Put the details panel inside the full-screen viewer, make the archive-model install transactional, replace the id list in the navigation arguments with a bounded, restorable viewer context, and align the backup-encryption plan with the approved advanced scope.
+IMPLEMENTED:
+- Viewer: the details panel now belongs to the viewer. A swipe up opens it over the image, a swipe down closes it again, and a tap still only toggles the title overlay. The panel shows the metadata of the memory that is on screen (title, date, source, processing status, summary, tags, OCR text) and its actions (Share, Edit, Copy text, Add task, Move to trash, Open details). The TalkBack action "Show details" opens the same panel, and the full detail route stays the place for the related items and the remaining actions.
+- Viewer browsing: the viewer pages through the memories of the active browsing context in gallery, search or collection order, keeps the panel and the memory chevrons on the visible memory, resets the zoom per image, and keeps a zoomed pan from paging. An unreadable or deleted file shows "Image unavailable" instead of an empty screen.
+- Viewer context: the navigation route carries a small descriptor (kind of list, identifier, search query and filter, selected memory, attachment index) instead of the id list of the whole gallery. The descriptor is base64url encoded, because the navigation route decodes its query argument once and a plain url-encoded string would be decoded twice. The viewer keeps a bounded window of neighbours: gallery and collection contexts resolve them with bounded database queries, a search context rebuilds the ranking the gallery showed (off the main thread), and a single memory is the fallback. A memory that no longer exists falls back to the single-item viewer instead of an empty one, and the selection survives a process recreation.
+- Collection navigation: a collection detail opens the viewer with the collection as its context, so the viewer pages through the collection in the collection's own order. A collection lists the live memories only, so the collection grid and the viewer page through exactly the same items.
+- Late-arriving pages: the browsing window is loaded in the background, so the viewer can open before its pages are there. The viewer then shows the restored selection instead of the first page of the list.
+- Model install: an archive is unpacked into a staging directory, the install marker is written there and the staged tree is verified before anything is promoted. The marker now lives inside the model directory, so the promotion is a single rename and model and marker always move together. A marker that cannot be written fails the installation, the previous model stays on disk until the new one verifies, a failed promotion puts the old model back, and an interrupted promotion is recovered from the backup directory on the next check.
+- Backups: the gap analysis now separates what exists (zip export, payload checksum, import hardening) from what is missing (encryption, restore preflight, recovery guarantees), and records password-protected authenticated encryption as an approved later phase with the scope, the key-derivation rules and the tests and security review that must be in place before encrypted-backup support can be claimed. Existing backups are not encrypted.
+REUSED:
+- Existing Room store and DAO queries, the hybrid search engine, the seven-locale strings, the gallery and collection screens, the model catalogue and the download worker.
+ADAPTED:
+- `MemoryDetailViewModel` resolves the viewer window and the visible memory; `GalleryViewModel` and `CollectionDetailScreen` describe the browsing context instead of handing over a list of ids; the detail route takes a `context` argument.
+DEFERRED:
+- The eight advanced capabilities and the encrypted backup format stay unimplemented; the encryption work needs its own phase with a security review.
+TESTS:
+- New `ViewerContextTest` (round trip, broken descriptor, a query with special characters, no id list in the argument) and `ViewerWindowTest` (bounded window, neighbour resolution, extension, deleted memory, single item).
+- New `ViewerNeighbourQueryTest` against a real Room database: the gallery and the collection neighbour queries return the same order as the list the user was looking at, the id is the tie-break, and trashed or hidden memories are skipped on both sides.
+- New `OnDeviceModelInstallTest` (marker-write failure, failed promotion keeps the previous model, interrupted promotion recovery, missing marker, empty archive, zip-slip entry, reuse of a valid model).
+- Rewritten `FullscreenImageViewerTest`: the panel opens inside the viewer, swipe-down collapses it without navigating away, the panel follows the visible image, a zoomed image does not page, an unreadable image shows the placeholder, the viewer asks for more of the list at the edge, the shown image survives a process recreation, and the viewer opens on the selection when the pages arrive late.
+- `testDebugUnitTest` green (242 tests, 0 failures); `lintDebug` 0 errors and no new warnings; `assembleDebug`, `assembleQa`, `assembleQaAndroidTest` and `assembleRelease` pass.
+VALIDATION:
+- Instrumented suite on the physical phone (MIUI, API 35): 17 tests green in the previous pass, including the rewritten viewer suite (panel opens inside the viewer, swipe-down collapses it without navigating away, the panel follows the visible image, a zoomed image does not page, the placeholder for an unreadable image, the edge request for more of the list, and the restored selection).
+- Manual check on the phone with the user's own memory: the viewer opens on the image alone, a swipe up shows the panel inside the viewer (title, date, source, tags, summary, Share, Edit, Move to trash, Open details) while the image stays visible, a swipe down collapses the panel without leaving the viewer, and Back returns to the detail screen.
+- Not re-run in the last pass: no device was reachable. The MIUI phone stopped advertising its wireless-debugging service, and every local AVD (`fresh33`, `fresh29`, `api36`) dies with a segmentation fault 20 to 40 seconds into the boot, with and without KVM acceleration, with and without snapshots and with different GPU and memory settings. The viewer suite grew to 18 tests (the late-arriving pages case) and still has to be run on a device before the next release; the JVM suites cover the same decisions.
+- MIUI note: the background-pop-up app op has to be allowed right before each run (`adb shell appops set com.recora.app 10021 allow`); MIUI resets it, and without it the runner hangs instead of starting the test activity.
+KNOWN RISKS:
+- A search context rebuilds the ranking in the detail screen, so it loads the corpus the same way the gallery does. That is the existing search architecture and not a new scaling problem, but it is the heaviest path of the viewer.
+- The local AVDs (`api36`, `fresh33`, `fresh29`) die during startup on this host, so device verification depends on the physical phone being reachable.
+- The gallery, hidden and collection queries now order by `creationTimestamp DESC, id DESC`. The tie-break only changes the order of items captured in the same millisecond.
+- A collection now lists the live memories only. A trashed or hidden memory stays in the collection itself and is still reachable through Trash and Hidden, but it no longer shows up in the collection grid.
+DOCUMENTATION:
+- `docs/audit/ADVANCED_CAPABILITIES_GAP_ANALYSIS.md` (backup-encryption scope, model install), `docs/development/IMPLEMENTATION_STATE.md`.
+PHASE GATE: PASS for the repairs, the unit tests, lint and all builds. The instrumented device run is still open: no device was reachable in the last pass (see VALIDATION).
+
 ## Final acceptance repair and advanced audit
 
 PHASE: acceptance repairs, advanced capability audit, release validation

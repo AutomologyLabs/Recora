@@ -117,7 +117,18 @@ fun CollectionDetailScreen(
                                 if (selectionModeActive) {
                                     viewModel.toggleMemorySelection(clickedMemory.id)
                                 } else {
-                                    navController.navigate(Screen.Detail.createRoute(clickedMemory.id))
+                                    // The viewer pages through this
+                                    // collection in the collection's own
+                                    // order, not the gallery order.
+                                    navController.navigate(
+                                        Screen.Detail.createRoute(
+                                            clickedMemory.id,
+                                            com.recora.app.domain.ViewerContext.collection(
+                                                memoryId = clickedMemory.id,
+                                                collectionId = collectionId
+                                            )
+                                        )
+                                    )
                                 }
                             },
                             onLongClick = { longPressedMemory ->

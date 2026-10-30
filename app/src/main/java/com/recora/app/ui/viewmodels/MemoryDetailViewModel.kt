@@ -6,21 +6,27 @@ import com.recora.app.data.local.entity.MemoryEntity
 import com.recora.app.data.repository.MemoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import android.media.MediaPlayer
+import com.recora.app.search.toIndexedContent
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
 class MemoryDetailViewModel @Inject constructor(
     private val memoryRepository: MemoryRepository,
-    private val hiddenGate: com.recora.app.domain.HiddenGateController
+    private val hiddenGate: com.recora.app.domain.HiddenGateController,
+    private val settingsRepository: com.recora.app.data.repository.SettingsRepository,
+    private val textEmbedder: com.recora.app.ai.MediaPipeTextEmbedder
 ) : ViewModel() {
 
     private val _memory = MutableStateFlow<MemoryEntity?>(null)
@@ -129,24 +135,169 @@ class MemoryDetailViewModel @Inject constructor(
         }
     }
 
-    private val _viewerSiblings = MutableStateFlow<List<MemoryEntity>>(emptyList())
-    val viewerSiblings: StateFlow<List<MemoryEntity>> = _viewerSiblings.asStateFlow()
+    // ==================== VIEWER CONTEXT ====================
+    // The viewer pages through a bounded window of the browsing context. The
+    // context itself is a small descriptor (gallery, search, collection or a
+    // single memory), never the whole list of ids.
+
+    private val _viewerWindow = MutableStateFlow(com.recora.app.domain.ViewerWindow.EMPTY)
+    val viewerWindow: StateFlow<com.recora.app.domain.ViewerWindow> = _viewerWindow.asStateFlow()
+
+    private val _viewerMemories = MutableStateFlow<List<MemoryEntity>>(emptyList())
+    val viewerMemories: StateFlow<List<MemoryEntity>> = _viewerMemories.asStateFlow()
+
+    private val _viewerVisibleMemoryId = MutableStateFlow<Int?>(null)
+    val viewerVisibleMemoryId: StateFlow<Int?> = _viewerVisibleMemoryId.asStateFlow()
+
+    private var viewerOrderSource: com.recora.app.domain.ViewerOrderSource? = null
+    private var viewerEntitiesJob: Job? = null
 
     /**
-     * Loads the memories the viewer can page through, in the order the
-     * gallery, search or collection shows them.
+     * Resolves the browsing window of a viewer context. A context that cannot
+     * be rebuilt (the memory is gone, the collection was deleted) falls back
+     * to a valid single-item viewer instead of an empty one.
      */
-    fun loadViewerSiblings(ids: List<Int>) {
+    fun loadViewerContext(context: com.recora.app.domain.ViewerContext) {
+        viewerOrderSource = null
+        _viewerWindow.value = com.recora.app.domain.ViewerWindow.EMPTY
+        _viewerMemories.value = emptyList()
+        viewModelScope.launch {
+            val source = buildOrderSource(context)
+            viewerOrderSource = source
+            val window = com.recora.app.domain.ViewerWindowResolver.resolve(context, source)
+            if (window.ids.isEmpty()) {
+                applyViewerWindow(
+                    com.recora.app.domain.ViewerWindow(
+                        ids = listOf(context.memoryId),
+                        anchorIndex = 0,
+                        hasMoreBefore = false,
+                        hasMoreAfter = false
+                    )
+                )
+                return@launch
+            }
+            applyViewerWindow(window)
+        }
+    }
+
+    /** The memory the viewer is showing; the details panel follows it. */
+    fun onViewerPageChanged(page: com.recora.app.domain.ViewerPage) {
+        _viewerVisibleMemoryId.value = page.memoryId
+    }
+
+    /** Grows the browsing window when the user pages past its edge. */
+    fun extendViewerWindow(forward: Boolean) {
+        val source = viewerOrderSource ?: return
+        val window = _viewerWindow.value
+        if (forward && !window.hasMoreAfter) return
+        if (!forward && !window.hasMoreBefore) return
+        viewModelScope.launch {
+            val extended = com.recora.app.domain.ViewerWindowResolver.extend(
+                window = window,
+                source = source,
+                forward = forward,
+                currentId = _viewerVisibleMemoryId.value
+            )
+            if (extended.ids != window.ids) applyViewerWindow(extended)
+        }
+    }
+
+    private fun applyViewerWindow(window: com.recora.app.domain.ViewerWindow) {
+        _viewerWindow.value = window
+        loadViewerEntities(window.ids)
+    }
+
+    private fun loadViewerEntities(ids: List<Int>) {
+        viewerEntitiesJob?.cancel()
         if (ids.isEmpty()) {
-            _viewerSiblings.value = emptyList()
+            _viewerMemories.value = emptyList()
             return
         }
-        viewModelScope.launch {
+        viewerEntitiesJob = viewModelScope.launch {
             memoryRepository.getMemoriesByIds(ids).collect { memories ->
                 val byId = memories.associateBy { it.id }
-                _viewerSiblings.value = ids.mapNotNull { byId[it] }
+                _viewerMemories.value = ids.mapNotNull { byId[it] }
             }
         }
+    }
+
+    private suspend fun buildOrderSource(
+        context: com.recora.app.domain.ViewerContext
+    ): com.recora.app.domain.ViewerOrderSource = when (context.type) {
+        com.recora.app.domain.ViewerContextType.GALLERY ->
+            com.recora.app.domain.DatabaseViewerOrderSource(
+                before = { id, limit -> memoryRepository.getMemoryIdsBefore(id, limit) },
+                after = { id, limit -> memoryRepository.getMemoryIdsAfter(id, limit) }
+            )
+
+        com.recora.app.domain.ViewerContextType.COLLECTION -> {
+            val collectionId = context.contextId.toIntOrNull()
+            if (collectionId == null) {
+                com.recora.app.domain.SingleViewerOrderSource(context.memoryId)
+            } else {
+                com.recora.app.domain.DatabaseViewerOrderSource(
+                    before = { id, limit ->
+                        memoryRepository.getCollectionMemoryIdsBefore(collectionId, id, limit)
+                    },
+                    after = { id, limit ->
+                        memoryRepository.getCollectionMemoryIdsAfter(collectionId, id, limit)
+                    }
+                )
+            }
+        }
+
+        com.recora.app.domain.ViewerContextType.SEARCH ->
+            com.recora.app.domain.OrderedViewerOrderSource(searchOrderIds(context))
+
+        com.recora.app.domain.ViewerContextType.SINGLE ->
+            com.recora.app.domain.SingleViewerOrderSource(context.memoryId)
+    }
+
+    /**
+     * Rebuilds the order of a search result list with the same hybrid search
+     * the gallery uses, so the viewer pages through the list the user was
+     * looking at. Only the ids are kept; the window holds the memories.
+     */
+    private suspend fun searchOrderIds(context: com.recora.app.domain.ViewerContext): List<Int> {
+        val query = context.query?.takeIf { it.isNotBlank() } ?: return emptyList()
+        val all = memoryRepository.getMemories().first()
+        if (all.isEmpty()) return emptyList()
+        // The ranking runs over the whole corpus, so it stays off the main
+        // thread exactly like the gallery search does.
+        return withContext(Dispatchers.Default) {
+            val items = all.map { it.toIndexedContent() }
+            val embedded = all.mapNotNull { memory ->
+                memory.embedding?.let { decodeEmbedding(it) }?.let { vector ->
+                    com.recora.app.search.EmbeddedContent(memory.id.toString(), vector)
+                }
+            }
+            val queryVector = if (embedded.isNotEmpty()) {
+                withContext(Dispatchers.IO) { embedQuery(query) }
+            } else null
+            val ranked = com.recora.app.search.HybridSearchEngine.search(query, queryVector, items, embedded)
+            val rankById = ranked.withIndex().associate { it.value.id to it.index }
+            val ordered = all
+                .filter { rankById.containsKey(it.id.toString()) }
+                .sortedBy { rankById[it.id.toString()] }
+            applyContentFilter(ordered, context.filter).map { it.id }
+        }
+    }
+
+    private fun applyContentFilter(
+        memories: List<MemoryEntity>,
+        filter: String?
+    ): List<MemoryEntity> = when (filter) {
+        "Images" -> memories.filter { it.imageUri != null }
+        "Notes" -> memories.filter { !it.userText.isNullOrBlank() }
+        "Audio" -> memories.filter { it.audioFilePath != null }
+        "Bookmarks" -> memories.filter { it.bookmarkUrl != null }
+        else -> memories
+    }
+
+    private suspend fun embedQuery(query: String): FloatArray? {
+        val modelPath = settingsRepository.embeddingModelPathFlow.first() ?: return null
+        if (!textEmbedder.isModelAvailable(modelPath)) return null
+        return textEmbedder.embed(query, modelPath).getOrNull()
     }
 
     fun renameMemory(userTitle: String) {

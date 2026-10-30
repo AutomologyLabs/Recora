@@ -161,7 +161,9 @@ own corrections.
   `collections.json`, `cross_refs.json` and the image assets.
 - The manifest carries a checksum of the memory payload
   (`BackupRepository.kt:266`, `manifest.memoriesChecksum`) and the import
-  fails when it does not match.
+  fails when it does not match. This is an integrity check against a
+  truncated or edited file, not protection against someone who reads the
+  archive.
 - The import enforces size and entry limits (zip-slip guard, JSON size cap)
   and is exercised by
   `app/src/test/java/com/recora/app/data/repository/BackupRepositoryImportSecurityTest.kt`.
@@ -176,24 +178,69 @@ own corrections.
   (malicious archive, oversize payload).
 - Verified: both pass.
 
-**Status** Integrity checking and import hardening exist.
+**Status** Integrity checking and import hardening exist. **Backups are not
+encrypted.** A zip export can be opened by anyone who gets the file: the
+memories, the OCR text and the images are plain.
 
-**Gap** The archive is plain zip: memories, OCR text and images are readable
-by anyone who gets the file. There is no preflight (a dry run that reports
-what would be imported before anything is written), no manifest version
-compatibility matrix, and no per-item restore report beyond the imported
-count.
+**Gap**
 
-**Decision** EXTEND (preflight summary + restore report), DEFER encryption
-(a password-protected container is a large change with key-management
-consequences and can be offered later as an explicit choice).
+1. *Missing encryption capability.* There is no password protection, no
+   authenticated encryption and no key handling at all. The export is plain
+   zip.
+2. *Missing restore preflight.* There is no dry run that reports what an
+   import would change before anything is written, no manifest compatibility
+   matrix and no per-item restore report beyond the imported count.
+3. *Missing recovery guarantees.* A restore that fails halfway leaves the
+   user with a partially imported library and no report of what made it stop.
+
+**Decision** The approved advanced plan keeps optional password-protected
+authenticated encryption in scope as a later phase; it is not dropped here.
+What changes is the framing: encryption is an **approved future capability
+with a defined scope**, not a silent downgrade to "deferred forever", and it
+is not implemented in this task.
+
+- *Now:* EXTEND the import with a preflight summary and a per-item restore
+  report, on the same parser as the real import (a preflight that disagrees
+  with the import is worse than none).
+- *Later phase (approved scope):* an optional encrypted export, chosen
+  explicitly by the user, built on **vetted authenticated encryption**
+  (an AEAD construction from a maintained library), **safe key derivation**
+  (a memory-hard KDF such as Argon2id or scrypt with a per-backup random
+  salt and a work factor calibrated for phones), **archive integrity
+  validation** (the AEAD tag covers the archive, and the existing payload
+  checksum stays in place), and **recoverable restore** (a failed restore
+  rolls back to the pre-import state and reports why). No custom
+  cryptographic scheme, no home-made cipher and no key derived from the
+  password alone.
+- *Before claiming encrypted-backup support:* the tests and the review listed
+  below must be in place.
+
+**Required before encrypted-backup support can be claimed**
+
+- Unit tests: KDF salt uniqueness and work-factor bounds, wrong-password and
+  tampered-ciphertext rejection (AEAD tag failure), round-trip export and
+  import of an encrypted archive, and a test that a plain archive is still
+  importable (backwards compatibility).
+- Restore tests: a failed import of an encrypted archive leaves the previous
+  library untouched, and the preflight report matches what the import does.
+- Security review: threat model for the exported file, review of the chosen
+  library and KDF parameters, review of the key and salt handling (no key
+  material in logs, saved state, notifications or the diagnostics buffer), and
+  a decision on how a forgotten password is handled (no recovery path that
+  weakens the encryption).
+- Documentation: the export screen must state plainly whether a backup is
+  encrypted, and the plain-zip path must not be described as encrypted.
 
 **Dependencies / migration** Preflight needs the import logic split into
 "read and validate" and "write", both on the same parser; no format change
-and no migration.
+and no migration. Encryption is additive: the manifest gains a format version
+that marks an encrypted payload, and the import accepts both the plain and
+the encrypted format.
 
 **Risks** A preflight that disagrees with the real import is worse than none;
-it must run the same validation code path.
+it must run the same validation code path. Encryption with a weak key
+derivation is worse than no encryption at all, because it invites trust it
+cannot keep.
 
 ---
 
@@ -321,6 +368,11 @@ count.
   (`app/src/main/java/com/recora/app/ai/ondevice/OnDeviceModelManager.kt`,
   `verifyInstalled()`); an extracted archive carries an install marker with
   the catalogue digest and a digest of the unpacked tree.
+- The install itself is transactional: the archive is unpacked into a staging
+  directory, the marker is written and verified there, and only then is the
+  staged tree promoted with a single rename. The previous model stays on disk
+  until the new one verifies, and an interrupted promotion is recovered from
+  the backup directory.
 - The OCR processor version (`MemoryEntity.ocrProcessorVersion`) and the
   embedding model version (`MemoryEntity.embeddingModelVersion`) are stored
   per memory.
@@ -338,6 +390,10 @@ count.
   (reuse only a verified model, reject wrong size/digest, reject a tampered
   extraction, keep the previous model after a failed replacement, no
   re-download when the catalogue entry is unchanged, concurrency).
+- `app/src/test/java/com/recora/app/ai/ondevice/OnDeviceModelInstallTest.kt`
+  (marker-write failure, failed promotion, interrupted promotion and its
+  recovery, missing marker, empty archive, zip-slip entry, reuse of a valid
+  model).
 - `app/src/test/java/com/recora/app/ai/ondevice/OnDeviceModelManagerTest.kt`
   (download, resume, zip-slip, extraction).
 - `app/src/test/java/com/recora/app/ai/ondevice/OnDeviceModelRegistryTest.kt`.
@@ -370,13 +426,23 @@ runs. The job must be interruptible and rate limited.
 
 | Check | Command | Result |
 |---|---|---|
-| JVM unit tests | `./gradlew :app:testDebugUnitTest` | pass (all suites, including the new model-integrity, viewer-page and diagnostics-sanitizer suites) |
-| Lint | `./gradlew :app:lintDebug` | pass, no new warnings |
+| JVM unit tests | `./gradlew :app:testDebugUnitTest` | pass (242 tests, 0 failures), including the viewer-context, viewer-window, viewer-neighbour and model-install suites |
+| Lint | `./gradlew :app:lintDebug` | pass, 0 errors and no new warnings (274 pre-existing warnings) |
+| Debug build | `./gradlew :app:assembleDebug` | pass |
 | Release build | `./gradlew :app:assembleRelease` | pass (`lintVitalRelease` included) |
 | QA build + tests | `./gradlew :app:assembleQa :app:assembleQaAndroidTest` | pass |
-| Instrumented tests | `./gradlew :app:connectedQaAndroidTest` (phone, arm64) | pass, including the new full-screen viewer suite |
+| Instrumented tests | `adb shell am instrument -w com.recora.app.test/androidx.test.runner.AndroidJUnitRunner` | not re-run in the last pass: no device was reachable (see the note below). The suite was green on the MIUI phone in the previous pass, 17 tests, including the rewritten full-screen viewer suite; the viewer suite now holds 18 tests |
 
 Device note: on MIUI/HyperOS the instrumented runner cannot start its test
 activity unless the background-pop-up app op is allowed
 (`adb shell appops set com.recora.app 10021 allow`). The same restriction
 applies to `adb install` of a new APK.
+
+Device availability in the last pass: the MIUI phone stopped advertising
+its wireless-debugging service (`adb mdns services` and `avahi-browse`
+find no `_adb-tls-connect._tcp` service), and every local AVD
+(`fresh33`, `fresh29`, `api36`) dies with a segmentation fault roughly 20 to
+40 seconds into the boot, with and without KVM acceleration, with and
+without snapshots and with different GPU and memory settings. The
+instrumented suite therefore still has to be run on a device before the
+next release; everything else in this table was executed in the last pass.

@@ -25,10 +25,10 @@ interface MemoryDao {
     @Delete
     suspend fun deleteMemory(memory: MemoryEntity)
 
-    @Query("SELECT * FROM memories WHERE isHidden = 0 AND trashedAt IS NULL ORDER BY creationTimestamp DESC")
+    @Query("SELECT * FROM memories WHERE isHidden = 0 AND trashedAt IS NULL ORDER BY creationTimestamp DESC, id DESC")
     fun getAllMemories(): Flow<List<MemoryEntity>>
 
-    @Query("SELECT * FROM memories WHERE trashedAt IS NULL ORDER BY creationTimestamp DESC")
+    @Query("SELECT * FROM memories WHERE trashedAt IS NULL ORDER BY creationTimestamp DESC, id DESC")
     fun getAllMemoriesIncludingHidden(): Flow<List<MemoryEntity>>
 
     @Query("SELECT * FROM memories ORDER BY creationTimestamp DESC")
@@ -37,8 +37,38 @@ interface MemoryDao {
     @Query("SELECT * FROM memories WHERE trashedAt IS NOT NULL ORDER BY trashedAt DESC")
     fun getTrashedMemories(): Flow<List<MemoryEntity>>
 
-    @Query("SELECT * FROM memories WHERE isHidden = 1 AND trashedAt IS NULL ORDER BY creationTimestamp DESC")
+    @Query("SELECT * FROM memories WHERE isHidden = 1 AND trashedAt IS NULL ORDER BY creationTimestamp DESC, id DESC")
     fun getHiddenMemories(): Flow<List<MemoryEntity>>
+
+    /**
+     * Ids of the live memories that come before the given one in gallery
+     * order (newest first). Bounded on purpose: the viewer pages through the
+     * gallery without loading the whole library.
+     */
+    @Query("""
+        SELECT id FROM memories
+        WHERE isHidden = 0 AND trashedAt IS NULL
+          AND (creationTimestamp > :timestamp OR (creationTimestamp = :timestamp AND id > :id))
+        ORDER BY creationTimestamp DESC, id DESC
+        LIMIT :limit
+    """)
+    suspend fun getMemoryIdsBefore(timestamp: Long, id: Int, limit: Int): List<Int>
+
+    /**
+     * Ids of the live memories that come after the given one in gallery order.
+     */
+    @Query("""
+        SELECT id FROM memories
+        WHERE isHidden = 0 AND trashedAt IS NULL
+          AND (creationTimestamp < :timestamp OR (creationTimestamp = :timestamp AND id < :id))
+        ORDER BY creationTimestamp DESC, id DESC
+        LIMIT :limit
+    """)
+    suspend fun getMemoryIdsAfter(timestamp: Long, id: Int, limit: Int): List<Int>
+
+    /** Capture time of one memory, used as the gallery ordering key. */
+    @Query("SELECT creationTimestamp FROM memories WHERE id = :id")
+    suspend fun getCreationTimestamp(id: Int): Long?
 
     /**
      * Live memories whose source is a MediaStore row. Used to reconcile the
