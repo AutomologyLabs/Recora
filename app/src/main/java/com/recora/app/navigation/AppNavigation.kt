@@ -44,10 +44,18 @@ sealed class Screen(val route: String) {
         const val URI_PATTERN = "recora://post-capture-edit/{memoryId}"
     }
 
-    object Detail : Screen("detail/{memoryId}?siblings={siblings}") {
-        fun createRoute(memoryId: Int, siblingIds: List<Int> = emptyList()): String =
-            if (siblingIds.isEmpty()) "detail/$memoryId"
-            else "detail/$memoryId?siblings=${com.recora.app.domain.encodeSiblingIds(siblingIds)}"
+    object Detail : Screen("detail/{memoryId}?context={context}") {
+        /**
+         * The route carries the browsing context of the viewer, not the list
+         * of memories: a context is a kind of list, an identifier and the
+         * selected memory, so it stays small for any library size.
+         */
+        fun createRoute(
+            memoryId: Int,
+            context: com.recora.app.domain.ViewerContext? = null
+        ): String =
+            if (context == null) "detail/$memoryId"
+            else "detail/$memoryId?context=${com.recora.app.domain.ViewerContext.encode(context)}"
     }
 
     object CollectionDetail : Screen("collection/{collectionId}") {
@@ -283,18 +291,20 @@ fun AppNavigation(
             route = Screen.Detail.route,
             arguments = listOf(
                 navArgument("memoryId") { type = NavType.IntType },
-                navArgument("siblings") { type = NavType.StringType; defaultValue = "" }
+                navArgument("context") { type = NavType.StringType; defaultValue = "" }
             ),
             deepLinks = listOf(androidx.navigation.navDeepLink { uriPattern = "recora://detail/{memoryId}" })
         ) { backStackEntry ->
             val memoryId = backStackEntry.arguments?.getInt("memoryId") ?: 0
-            val siblingIds = com.recora.app.domain.parseSiblingIds(
-                backStackEntry.arguments?.getString("siblings")
-            )
+            // A broken or missing context falls back to the single memory, so
+            // a stale route can never crash the app.
+            val viewerContext = com.recora.app.domain.ViewerContext.decode(
+                backStackEntry.arguments?.getString("context")
+            ) ?: com.recora.app.domain.ViewerContext.single(memoryId)
             MemoryDetailScreen(
                 navController = navController,
                 memoryId = memoryId,
-                siblingIds = siblingIds
+                viewerContext = viewerContext
             )
         }
         composable(

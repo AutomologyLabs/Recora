@@ -59,6 +59,7 @@ import com.recora.app.ui.components.HiddenGateLockedContent
 import com.recora.app.ui.components.FullscreenImageViewer
 import com.recora.app.ui.components.MarkdownText
 import com.recora.app.ui.components.sheets.AddTaskSheet
+import com.recora.app.domain.toViewerDetails
 import com.recora.app.ui.viewmodels.MemoryDetailViewModel
 import com.recora.app.utils.ActionHandler
 import com.recora.app.utils.safeAppImagePath
@@ -83,7 +84,7 @@ import kotlin.math.roundToInt
 fun MemoryDetailScreen(
     navController: NavController,
     memoryId: Int,
-    siblingIds: List<Int> = emptyList(),
+    viewerContext: com.recora.app.domain.ViewerContext? = null,
     viewModel: MemoryDetailViewModel = hiltViewModel()
 ) {
     // Viewer session state is persisted so a process death or task switch
@@ -92,14 +93,22 @@ fun MemoryDetailScreen(
     var viewerMemoryId by rememberSaveable { mutableStateOf(memoryId) }
     var viewerAttachmentIndex by rememberSaveable { mutableStateOf(0) }
 
+    // The browsing context is a small descriptor: the kind of list, its
+    // identifier and the selected memory. It never carries the list itself,
+    // so a gallery with tens of thousands of memories stays cheap.
+    val browsingContext = remember(viewerContext, memoryId) {
+        viewerContext ?: com.recora.app.domain.ViewerContext.single(memoryId)
+    }
+
     LaunchedEffect(viewerMemoryId) {
         viewModel.loadMemory(viewerMemoryId)
     }
-    LaunchedEffect(siblingIds) {
-        viewModel.loadViewerSiblings(siblingIds)
+    LaunchedEffect(browsingContext) {
+        viewModel.loadViewerContext(browsingContext)
     }
     val memory by viewModel.memory.collectAsState()
-    val viewerSiblings by viewModel.viewerSiblings.collectAsState()
+    val viewerMemories by viewModel.viewerMemories.collectAsState()
+    val viewerVisibleMemoryId by viewModel.viewerVisibleMemoryId.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
     val audioProgress by viewModel.audioProgress.collectAsState()
     val audioCurrentTime by viewModel.audioCurrentTime.collectAsState()
@@ -173,6 +182,8 @@ fun MemoryDetailScreen(
 
     LaunchedEffect(deletionComplete) {
         if (deletionComplete) {
+            // The memory is gone: the viewer must not keep showing it.
+            viewerOpen = false
             navController.navigateUp()
         }
     }
@@ -227,11 +238,11 @@ fun MemoryDetailScreen(
             MemoryDetailContent(
                 memory = it,
                 onNavigateUp = { navController.navigateUp() },
-                onEdit = { navController.navigate("post_capture_edit/${it.id}") },
-                onShare = { shareMemory(it) },
+                onEdit = { memory -> navController.navigate("post_capture_edit/${memory.id}") },
+                onShare = { memory -> shareMemory(memory) },
                 bottomPadding = padding.calculateBottomPadding(),
-                onCreateTask = { title, desc, date, time, type ->
-                    viewModel.createTask(it.id, title, desc, date, time, type)
+                onCreateTask = { memory, title, desc, date, time, type ->
+                    viewModel.createTask(memory.id, title, desc, date, time, type)
                 },
                 isPlaying = isPlaying,
                 audioProgress = audioProgress,
@@ -246,7 +257,8 @@ fun MemoryDetailScreen(
                     navController.navigate(com.recora.app.navigation.Screen.Detail.createRoute(relatedId))
                 },
                 relatedMemories = viewModel.relatedMemories.collectAsState().value,
-                viewerSiblings = viewerSiblings,
+                viewerMemories = viewerMemories,
+                viewerVisibleMemoryId = viewerVisibleMemoryId,
                 viewerOpen = viewerOpen,
                 viewerMemoryId = viewerMemoryId,
                 viewerAttachmentIndex = viewerAttachmentIndex,
@@ -259,6 +271,16 @@ fun MemoryDetailScreen(
                 onViewerPageChanged = { page ->
                     viewerMemoryId = page.memoryId
                     viewerAttachmentIndex = page.attachmentIndex
+                    viewModel.onViewerPageChanged(page)
+                },
+                onViewerPageEdge = { forward ->
+                    viewModel.extendViewerWindow(forward)
+                },
+                onOpenFullDetails = { visibleMemoryId ->
+                    // The detail route stays the authoritative place for the
+                    // full metadata and the related items.
+                    viewerOpen = false
+                    navController.navigate(com.recora.app.navigation.Screen.Detail.createRoute(visibleMemoryId))
                 }
             )
         } ?: run {
@@ -275,9 +297,9 @@ fun MemoryDetailScreen(
 fun MemoryDetailContent(
     memory: MemoryEntity,
     onNavigateUp: () -> Unit,
-    onEdit: () -> Unit,
-    onShare: () -> Unit,
-    onCreateTask: (String, String, String?, String?, String) -> Unit,
+    onEdit: (MemoryEntity) -> Unit,
+    onShare: (MemoryEntity) -> Unit,
+    onCreateTask: (MemoryEntity, String, String, String?, String?, String) -> Unit,
     bottomPadding: Dp,
     isPlaying: Boolean = false,
     audioProgress: Float = 0f,
@@ -290,24 +312,26 @@ fun MemoryDetailContent(
     onRename: (String) -> Unit = {},
     onOpenRelated: (Int) -> Unit = {},
     relatedMemories: List<MemoryEntity> = emptyList(),
-    viewerSiblings: List<MemoryEntity> = emptyList(),
+    viewerMemories: List<MemoryEntity> = emptyList(),
+    viewerVisibleMemoryId: Int? = null,
     viewerOpen: Boolean = false,
     viewerMemoryId: Int = 0,
     viewerAttachmentIndex: Int = 0,
     onOpenViewer: (Int) -> Unit = {},
     onCloseViewer: () -> Unit = {},
     onViewerPageChanged: (com.recora.app.domain.ViewerPage) -> Unit = {},
+    onViewerPageEdge: (Boolean) -> Unit = {},
+    onOpenFullDetails: (Int) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val safeImageUris = (memory.imageUris ?: listOfNotNull(memory.imageUri))
         .mapNotNull { safeAppImagePath(context.filesDir, it) }
-    // The viewer pages through every image of every memory in the order the
-    // gallery, search or collection shows them.
+    // The viewer pages through every image of every memory in the bounded
+    // window of the browsing context.
     val viewerFallbackTitle = stringResource(R.string.memory_detail_fallback)
-    val viewerEntries = remember(viewerSiblings, memory.id) {
-        val ordered = if (viewerSiblings.any { it.id == memory.id }) viewerSiblings else listOf(memory)
-        ordered.map { sibling ->
+    val viewerEntries = remember(viewerMemories) {
+        viewerMemories.map { sibling ->
             com.recora.app.domain.ViewerEntry(
                 memoryId = sibling.id,
                 uris = (sibling.imageUris ?: listOfNotNull(sibling.imageUri))
@@ -324,9 +348,14 @@ fun MemoryDetailContent(
     }
     val viewerPages = remember(viewerEntries) { com.recora.app.domain.buildViewerPages(viewerEntries) }
     val viewerInitialPage = remember(viewerPages, viewerMemoryId, viewerAttachmentIndex) {
-        viewerPages.indexOfFirst {
-            it.memoryId == viewerMemoryId && it.attachmentIndex == viewerAttachmentIndex
-        }.takeIf { it >= 0 } ?: 0
+        com.recora.app.domain.initialViewerPage(viewerPages, viewerMemoryId, viewerAttachmentIndex)
+    }
+    // The panel shows the metadata of the memory that is on screen.
+    val viewerVisibleMemory = remember(viewerMemories, viewerVisibleMemoryId) {
+        viewerMemories.firstOrNull { it.id == viewerVisibleMemoryId }
+    }
+    val viewerDetails = remember(viewerVisibleMemory, viewerFallbackTitle) {
+        viewerVisibleMemory?.toViewerDetails(viewerFallbackTitle)
     }
     var showAddTaskSheet by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
@@ -585,7 +614,7 @@ fun MemoryDetailContent(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             OutlinedButton(
-                                onClick = onShare,
+                                onClick = { onShare(memory) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
@@ -599,7 +628,7 @@ fun MemoryDetailContent(
                                 Text(stringResource(R.string.common_share))
                             }
                             OutlinedButton(
-                                onClick = onEdit,
+                                onClick = { onEdit(memory) },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
@@ -821,6 +850,7 @@ fun MemoryDetailContent(
                                 ActionCard(action = action, onAction = {
                                     // Create internal task instead of firing external intent
                                     onCreateTask(
+                                        memory,
                                         action.description,
                                         action.description, // Use description as both title and desc for now
                                         action.date,
@@ -933,7 +963,7 @@ fun MemoryDetailContent(
             }
 
             IconButton(
-                onClick = onEdit,
+                onClick = { onEdit(memory) },
                 colors = IconButtonDefaults.iconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
                     contentColor = MaterialTheme.colorScheme.onSurface
@@ -952,20 +982,30 @@ fun MemoryDetailContent(
             FullscreenImageViewer(
                 pages = viewerPages,
                 initialPage = viewerInitialPage,
+                details = viewerDetails,
                 onDismissRequest = onCloseViewer,
-                onShare = onShare,
-                onEdit = onEdit,
-                onPageChanged = onViewerPageChanged,
-                onShowDetails = {
-                    // Swipe up: the details panel of the shown memory opens.
-                    onCloseViewer()
-                    sheetOffset = expandedOffset
+                onShare = { viewerVisibleMemory?.let { onShare(it) } },
+                onEdit = { viewerVisibleMemory?.let { onEdit(it) } },
+                onCopyOcr = { text ->
+                    clipboardManager.setText(androidx.compose.ui.text.AnnotatedString(text))
+                    copyConfirmation = true
                 },
-                onCollapseDetails = {
-                    // Swipe down: the details panel closes again.
-                    onCloseViewer()
-                    sheetOffset = collapsedOffset
-                }
+                onTrash = { viewerVisibleMemory?.let { onDelete(it) } },
+                onCreateTask = { action ->
+                    viewerVisibleMemory?.let { visible ->
+                        onCreateTask(
+                            visible,
+                            action.description,
+                            action.description,
+                            action.date,
+                            action.time,
+                            action.type
+                        )
+                    }
+                },
+                onOpenDetails = { viewerVisibleMemory?.let { onOpenFullDetails(it.id) } },
+                onPageChanged = onViewerPageChanged,
+                onPageEdge = onViewerPageEdge
             )
         }
 
@@ -1008,7 +1048,7 @@ fun MemoryDetailContent(
                     taskToEdit = null,
                     onDismiss = { showAddTaskSheet = false },
                     onSave = { title, description, date, time, type, _, _ ->
-                        onCreateTask(title, description, date.toString(), time, type)
+                        onCreateTask(memory, title, description, date.toString(), time, type)
                         showAddTaskSheet = false
                     }
                 )

@@ -488,6 +488,7 @@
     <string name="viewer_next_memory">Next memory</string>
     <string name="viewer_show_details">Show details</string>
     <string name="viewer_image_unavailable">Image unavailable</string>
+    <string name="viewer_open_details">Open details</string>
     <string name="memory_card_cd_default">Memory</string>
     <string name="memory_card_untitled">Untitled Memory</string>
     <string name="memory_card_cd_image">Image</string>

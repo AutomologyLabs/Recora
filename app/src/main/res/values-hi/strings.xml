@@ -450,6 +450,7 @@
     <string name="viewer_next_memory">अगली याद</string>
     <string name="viewer_show_details">विवरण दिखाएं</string>
     <string name="viewer_image_unavailable">चित्र उपलब्ध नहीं है</string>
+    <string name="viewer_open_details">विवरण खोलें</string>
     <string name="memory_card_cd_default">याद</string>
     <string name="memory_card_untitled">शीर्षक रहित याद</string>
     <string name="memory_card_cd_image">इमेज</string>

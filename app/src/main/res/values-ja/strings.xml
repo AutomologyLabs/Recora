@@ -450,6 +450,7 @@
     <string name="viewer_next_memory">次のメモリ</string>
     <string name="viewer_show_details">詳細を表示</string>
     <string name="viewer_image_unavailable">画像を読み込めません</string>
+    <string name="viewer_open_details">詳細を開く</string>
     <string name="memory_card_cd_default">メモリー</string>
     <string name="memory_card_untitled">無題のメモリー</string>
     <string name="memory_card_cd_image">画像</string>

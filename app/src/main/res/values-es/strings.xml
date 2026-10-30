@@ -450,6 +450,7 @@
     <string name="viewer_next_memory">Memoria siguiente</string>
     <string name="viewer_show_details">Mostrar detalles</string>
     <string name="viewer_image_unavailable">Imagen no disponible</string>
+    <string name="viewer_open_details">Abrir detalles</string>
     <string name="memory_card_cd_default">Recuerdo</string>
     <string name="memory_card_untitled">Recuerdo sin título</string>
     <string name="memory_card_cd_image">Imagen</string>

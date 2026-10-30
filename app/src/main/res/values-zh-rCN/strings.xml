@@ -450,6 +450,7 @@
     <string name="viewer_next_memory">下一条记忆</string>
     <string name="viewer_show_details">显示详情</string>
     <string name="viewer_image_unavailable">图片不可用</string>
+    <string name="viewer_open_details">打开详情</string>
     <string name="memory_card_cd_default">记忆</string>
     <string name="memory_card_untitled">无标题记忆</string>
     <string name="memory_card_cd_image">图片</string>

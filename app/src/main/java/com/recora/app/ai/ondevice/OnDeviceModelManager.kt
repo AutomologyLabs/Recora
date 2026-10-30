@@ -88,6 +88,30 @@ class OnDeviceModelManager @Inject constructor(
     private val gson = Gson()
 
     /**
+     * The file operations the installer needs. Tests replace them to force a
+     * marker write or a rename failure; production uses the real filesystem.
+     */
+    internal interface ModelFileOps {
+        fun writeText(file: File, text: String)
+        fun rename(source: File, target: File): Boolean
+        fun delete(file: File): Boolean
+        fun deleteRecursively(file: File): Boolean
+    }
+
+    internal object DefaultModelFileOps : ModelFileOps {
+        override fun writeText(file: File, text: String) {
+            file.writeText(text)
+        }
+
+        override fun rename(source: File, target: File): Boolean = source.renameTo(target)
+        override fun delete(file: File): Boolean = file.delete()
+        override fun deleteRecursively(file: File): Boolean = file.deleteRecursively()
+    }
+
+    /** Swappable for tests; never null in production. */
+    internal var fileOps: ModelFileOps = DefaultModelFileOps
+
+    /**
      * Verification verdicts keyed by the content signature of the installed
      * payload, so a full re-hash only happens when the bytes on disk changed.
      */
@@ -186,10 +210,14 @@ class OnDeviceModelManager @Inject constructor(
                 }
                 val removed = when {
                     target == null -> false
-                    target.isDirectory -> target.deleteRecursively()
-                    else -> target.delete()
+                    target.isDirectory -> fileOps.deleteRecursively(target)
+                    else -> fileOps.delete(target)
                 }
                 markerFile(model).delete()
+                model.extractedDirName?.let { root ->
+                    fileOps.deleteRecursively(File(sttDir, "$root.previous"))
+                    fileOps.deleteRecursively(File(sttDir, "$root.new"))
+                }
                 _downloadStates.update { it + (model.id to ModelDownloadState.Idle) }
                 removed
             } catch (e: Exception) {
@@ -346,16 +374,24 @@ class OnDeviceModelManager @Inject constructor(
     ): Result<File> {
         val target = File(modelsDir, model.fileName)
         val backup = File(modelsDir, model.fileName + ".previous")
-        backup.delete()
+        fileOps.delete(backup)
         val hadPrevious = target.exists()
-        if (hadPrevious && !target.renameTo(backup)) {
+        if (hadPrevious && !fileOps.rename(target, backup)) {
             return Result.failure(IllegalStateException("Could not set aside previous model ${model.id}"))
         }
-        if (!verified.renameTo(target)) {
-            if (hadPrevious) backup.renameTo(target)
+        if (!fileOps.rename(verified, target)) {
+            if (hadPrevious) fileOps.rename(backup, target)
             return Result.failure(IllegalStateException("Could not finalize model ${model.id}"))
         }
-        backup.delete()
+        if (!verifyModelFile(model, target)) {
+            // The promoted file does not match the catalogue, so the old
+            // model goes back instead of leaving a broken install behind.
+            fileOps.delete(target)
+            if (hadPrevious) fileOps.rename(backup, target)
+            return Result.failure(IllegalStateException("Installed model ${model.id} failed verification"))
+        }
+        // Only a verified install releases the previous file.
+        fileOps.delete(backup)
         Log.i(TAG, "Installed on-device model ${model.id} (${target.length()} bytes)")
         return Result.success(target)
     }
@@ -401,76 +437,169 @@ class OnDeviceModelManager @Inject constructor(
     }
 
     /**
-     * Extracts a verified archive into the STT dir and removes the zip. The
-     * archive is unpacked next to the current model and only swapped in when
-     * it is complete, so a broken archive never removes a working model.
+     * Installs a verified archive transactionally.
+     *
+     * The archive is unpacked into a staging directory, the install marker is
+     * written there and the staged tree is verified before anything is
+     * promoted. The promotion is a single rename, so model and marker always
+     * move together, and the previous model stays on disk until the new one
+     * verifies. A failure or an interrupted promotion therefore never leaves
+     * the user without a working model.
      */
     private fun extractArchive(model: OnDeviceModelRegistry.OnDeviceModel, zip: File): Result<File> {
-        val root = model.extractedDirName!!
+        val root = model.extractedDirName
+            ?: return Result.failure(
+                IllegalStateException("Archive model ${model.id} has no target directory")
+            )
         val extractedDir = File(sttDir, root)
         val stagingDir = File(sttDir, "$root.new")
         val backupDir = File(sttDir, "$root.previous")
         return try {
-            stagingDir.deleteRecursively()
-            backupDir.deleteRecursively()
+            // A previous run may have been interrupted during promotion.
+            recoverInterruptedInstall(model)
 
-            java.util.zip.ZipFile(zip).use { archive ->
-                val entries = archive.entries()
-                while (entries.hasMoreElements()) {
-                    val entry = entries.nextElement()
-                    // Archives from the publisher usually contain the
-                    // model root directory; strip it to avoid nesting
-                    // stt/<root>/<root>/... which would break Vosk.
-                    val entryName = entry.name.removePrefix("$root/")
-                    if (entryName.isBlank()) {
-                        // The archive's own root directory entry: the model
-                        // dir itself. Nothing to do.
-                        continue
-                    }
-                    val out = File(stagingDir, entryName)
-                    // Zip-slip guard: every output must stay inside this
-                    // model's own directory, not merely inside stt/
-                    val modelRoot = stagingDir.canonicalPath + File.separator
-                    if (!out.canonicalPath.startsWith(modelRoot)) {
-                        throw SecurityException("Archive entry escapes model dir: ${entry.name}")
-                    }
-                    if (entry.isDirectory) {
-                        out.mkdirs()
-                    } else {
-                        out.parentFile?.mkdirs()
-                        archive.getInputStream(entry).use { input ->
-                            FileOutputStream(out).use { output -> input.copyTo(output) }
-                        }
-                    }
-                }
+            fileOps.deleteRecursively(stagingDir)
+            fileOps.deleteRecursively(backupDir)
+
+            extractZipInto(model, zip, stagingDir)
+
+            if (!validateExtractedLayout(model, stagingDir)) {
+                fileOps.deleteRecursively(stagingDir)
+                return Result.failure(IllegalStateException("Archive extraction failed for ${model.id}"))
             }
-            zip.delete()
 
-            if (!stagingDir.isDirectory || stagingDir.listFiles()?.isEmpty() != false) {
-                stagingDir.deleteRecursively()
-                return Result.failure(IllegalStateException("Archive extraction failed"))
+            // The marker belongs to the staged tree, so the promotion moves
+            // model and marker together. A marker that cannot be written is
+            // an installation failure, never a warning.
+            writeMarker(model, stagingDir)
+
+            if (!verifyExtractedArchive(model, stagingDir)) {
+                fileOps.deleteRecursively(stagingDir)
+                return Result.failure(
+                    IllegalStateException("Staged install failed verification for ${model.id}")
+                )
             }
 
             val hadPrevious = extractedDir.exists()
-            if (hadPrevious && !extractedDir.renameTo(backupDir)) {
-                stagingDir.deleteRecursively()
-                return Result.failure(IllegalStateException("Could not set aside previous model ${model.id}"))
+            if (hadPrevious && !fileOps.rename(extractedDir, backupDir)) {
+                fileOps.deleteRecursively(stagingDir)
+                return Result.failure(
+                    IllegalStateException("Could not set aside previous model ${model.id}")
+                )
             }
-            if (!stagingDir.renameTo(extractedDir)) {
-                if (hadPrevious) backupDir.renameTo(extractedDir)
-                stagingDir.deleteRecursively()
+            if (!fileOps.rename(stagingDir, extractedDir)) {
+                if (hadPrevious) fileOps.rename(backupDir, extractedDir)
+                fileOps.deleteRecursively(stagingDir)
                 return Result.failure(IllegalStateException("Could not install model ${model.id}"))
             }
-            backupDir.deleteRecursively()
-            writeMarker(model, extractedDir)
+            // The promoted tree is checked directly: the recovery below must
+            // not run here, or it would consume the backup this rollback
+            // needs.
+            val promoted = extractedDir.isDirectory && verifyExtractedArchive(model, extractedDir)
+            if (!promoted) {
+                // The promoted tree does not verify: put the old model back.
+                fileOps.deleteRecursively(extractedDir)
+                if (hadPrevious) fileOps.rename(backupDir, extractedDir)
+                return Result.failure(
+                    IllegalStateException("Installed model ${model.id} failed verification")
+                )
+            }
+
+            // Only a verified install releases the previous model and the
+            // temporary files.
+            fileOps.deleteRecursively(backupDir)
+            fileOps.delete(markerFile(model))
+            fileOps.delete(zip)
 
             Log.i(TAG, "Installed on-device STT model ${model.id}")
             Result.success(extractedDir)
         } catch (e: Exception) {
-            zip.delete()
-            stagingDir.deleteRecursively()
+            fileOps.delete(zip)
+            fileOps.deleteRecursively(stagingDir)
+            if (backupDir.isDirectory && !extractedDir.exists()) {
+                fileOps.rename(backupDir, extractedDir)
+            }
             Result.failure(e)
         }
+    }
+
+    /** Unpacks the archive into [target], refusing entries that escape it. */
+    private fun extractZipInto(
+        model: OnDeviceModelRegistry.OnDeviceModel,
+        zip: File,
+        target: File
+    ) {
+        val root = model.extractedDirName.orEmpty()
+        java.util.zip.ZipFile(zip).use { archive ->
+            val entries = archive.entries()
+            while (entries.hasMoreElements()) {
+                val entry = entries.nextElement()
+                // Archives from the publisher usually contain the model root
+                // directory; strip it to avoid nesting
+                // stt/<root>/<root>/... which would break Vosk.
+                val entryName = entry.name.removePrefix("$root/")
+                if (entryName.isBlank()) {
+                    // The archive's own root directory entry: the model dir
+                    // itself. Nothing to do.
+                    continue
+                }
+                val out = File(target, entryName)
+                // Zip-slip guard: every output must stay inside this model's
+                // own directory, not merely inside stt/
+                val modelRoot = target.canonicalPath + File.separator
+                if (!out.canonicalPath.startsWith(modelRoot)) {
+                    throw SecurityException("Archive entry escapes model dir: ${entry.name}")
+                }
+                if (entry.isDirectory) {
+                    out.mkdirs()
+                } else {
+                    out.parentFile?.mkdirs()
+                    archive.getInputStream(entry).use { input ->
+                        FileOutputStream(out).use { output -> input.copyTo(output) }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Checks the unpacked tree against the expected model layout: a speech
+     * model is a folder tree with model files in it, not a single file.
+     */
+    private fun validateExtractedLayout(
+        model: OnDeviceModelRegistry.OnDeviceModel,
+        dir: File
+    ): Boolean {
+        if (!dir.isDirectory) return false
+        val files = modelFiles(dir).toList()
+        if (files.isEmpty()) return false
+        if (model.kind == OnDeviceModelRegistry.Kind.STT) {
+            val hasModelFolder = files.any { it.parentFile != null && it.parentFile != dir }
+            if (!hasModelFolder) return false
+        }
+        return true
+    }
+
+    /**
+     * Repairs an install that was interrupted during promotion: when the new
+     * model is missing or does not verify, the previous one is put back.
+     */
+    private fun recoverInterruptedInstall(model: OnDeviceModelRegistry.OnDeviceModel): Boolean {
+        val root = model.extractedDirName ?: return false
+        val extractedDir = File(sttDir, root)
+        val backupDir = File(sttDir, "$root.previous")
+        if (!backupDir.isDirectory) return false
+        val promoted = extractedDir.isDirectory && verifyExtractedArchive(model, extractedDir)
+        if (promoted) {
+            fileOps.deleteRecursively(backupDir)
+            return true
+        }
+        fileOps.deleteRecursively(extractedDir)
+        val restored = fileOps.rename(backupDir, extractedDir)
+        if (restored) {
+            Log.i(TAG, "Restored the previous model ${model.id} after an interrupted install")
+        }
+        return restored
     }
 
     /**
@@ -485,6 +614,9 @@ class OnDeviceModelManager @Inject constructor(
         }
 
     private fun verifyInstalledLocked(model: OnDeviceModelRegistry.OnDeviceModel): Boolean {
+        // A promotion that was interrupted leaves the previous model in the
+        // backup directory; it is restored before anything is judged.
+        if (model.isArchive) recoverInterruptedInstall(model)
         val path = installedPath(model) ?: return false
         return if (model.isArchive) {
             verifyExtractedArchive(model, File(path))
@@ -508,7 +640,7 @@ class OnDeviceModelManager @Inject constructor(
         dir: File
     ): Boolean {
         if (!dir.isDirectory) return false
-        val marker = readMarker(model) ?: return false
+        val marker = readMarker(model, dir) ?: return false
         if (!marker.modelId.equals(model.id, ignoreCase = true)) return false
         if (!marker.archiveSha256.equals(model.sha256, ignoreCase = true)) return false
         if (marker.archiveSizeBytes != model.sizeBytes) return false
@@ -541,14 +673,38 @@ class OnDeviceModelManager @Inject constructor(
         return File(sttDir, root + MARKER_SUFFIX)
     }
 
-    private fun readMarker(model: OnDeviceModelRegistry.OnDeviceModel): InstallMarker? = try {
-        val file = markerFile(model)
-        if (!file.isFile) null else gson.fromJson(file.readText(), InstallMarker::class.java)
-    } catch (e: Exception) {
-        Log.w(TAG, "Install marker unreadable for ${model.id}: ${e.message}")
-        null
+    /**
+     * Reads the install marker of an installed archive. New installs keep the
+     * marker inside the model directory, so it moves with the model; installs
+     * from before that keep their marker next to the directory.
+     */
+    private fun readMarker(
+        model: OnDeviceModelRegistry.OnDeviceModel,
+        dir: File
+    ): InstallMarker? {
+        val inside = File(dir, MARKER_SUFFIX)
+        if (inside.isFile) {
+            return try {
+                gson.fromJson(inside.readText(), InstallMarker::class.java)
+            } catch (e: Exception) {
+                Log.w(TAG, "Install marker unreadable for ${model.id}")
+                null
+            }
+        }
+        return try {
+            val legacy = markerFile(model)
+            if (!legacy.isFile) null else gson.fromJson(legacy.readText(), InstallMarker::class.java)
+        } catch (e: Exception) {
+            Log.w(TAG, "Legacy install marker unreadable for ${model.id}")
+            null
+        }
     }
 
+    /**
+     * Writes the install marker into the model directory. The marker travels
+     * with the directory, so promoting an install is a single rename. A
+     * failure here fails the installation.
+     */
     private fun writeMarker(model: OnDeviceModelRegistry.OnDeviceModel, dir: File) {
         val tree = treeSignature(dir)
         val marker = InstallMarker(
@@ -559,21 +715,21 @@ class OnDeviceModelManager @Inject constructor(
             treeBytes = tree.bytes,
             treeFiles = tree.files
         )
-        try {
-            markerFile(model).writeText(gson.toJson(marker))
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not write install marker for ${model.id}: ${e.message}")
-        }
+        fileOps.writeText(File(dir, MARKER_SUFFIX), gson.toJson(marker))
     }
 
     /** Cheap description of an extracted tree: size, file count, newest file. */
     private data class TreeSignature(val bytes: Long, val files: Int, val newest: Long)
 
+    /** The model files of a tree; the install marker is not part of them. */
+    private fun modelFiles(dir: File): Sequence<File> =
+        dir.walkTopDown().filter { it.isFile && it.name != MARKER_SUFFIX }
+
     private fun treeSignature(dir: File): TreeSignature {
         var bytes = 0L
         var files = 0
         var newest = 0L
-        for (file in dir.walkTopDown().filter { it.isFile }) {
+        for (file in modelFiles(dir)) {
             bytes += file.length()
             files++
             newest = maxOf(newest, file.lastModified())
@@ -584,7 +740,7 @@ class OnDeviceModelManager @Inject constructor(
     /** SHA-256 over the sorted relative paths and contents of a directory. */
     private fun treeDigest(dir: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
-        val files = dir.walkTopDown().filter { it.isFile }
+        val files = modelFiles(dir)
             .sortedBy { it.relativeTo(dir).path }
         for (file in files) {
             digest.update(file.relativeTo(dir).path.toByteArray())
