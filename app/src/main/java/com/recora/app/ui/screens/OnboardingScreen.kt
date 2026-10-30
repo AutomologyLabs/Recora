@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -25,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Memory
@@ -48,7 +50,11 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -69,13 +75,29 @@ fun OnboardingScreen(
     navController: NavController,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
-    val pagerState = rememberPagerState(pageCount = { 4 })
-    val coroutineScope = rememberCoroutineScope()
-
     val skipToGallery = {
         viewModel.completeOnboarding()
         navController.navigate(Screen.Gallery.route) {
             popUpTo(Screen.Onboarding.route) { inclusive = true }
+        }
+    }
+
+    OnboardingPager(onComplete = skipToGallery)
+}
+
+/**
+ * Stateless onboarding pager. Everything that depends on the page list lives
+ * here, so the flow can be exercised without touching stored app data.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun OnboardingPager(onComplete: () -> Unit) {
+    val pagerState = rememberPagerState(pageCount = { OnboardingPage.count })
+    val coroutineScope = rememberCoroutineScope()
+
+    val goToPage: (Int) -> Unit = { target ->
+        coroutineScope.launch {
+            pagerState.animateScrollToPage(target.coerceIn(0, OnboardingPage.lastIndex))
         }
     }
 
@@ -89,26 +111,46 @@ fun OnboardingScreen(
             modifier = Modifier.fillMaxSize(),
             userScrollEnabled = false // Force valid selection before moving
         ) { page ->
-            when (page) {
-                0 -> WelcomePage()
-                1 -> MeetRecoraiPage()
-                2 -> PermissionsPage()
-                3 -> HowItWorksPage(
-                    onGetStarted = skipToGallery
+            when (OnboardingPage.entries[page]) {
+                OnboardingPage.WELCOME -> WelcomePage()
+                OnboardingPage.RECORAI -> MeetRecoraiPage()
+                OnboardingPage.PERMISSIONS -> PermissionsPage()
+                OnboardingPage.HOW_IT_WORKS -> HowItWorksPage(
+                    onGetStarted = onComplete
+                )
+            }
+        }
+
+        // Back - offered on every page except the first one.
+        AnimatedVisibility(
+            visible = canGoBack(pagerState.currentPage),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .statusBarsPadding()
+                .padding(start = 8.dp, top = 8.dp)
+        ) {
+            IconButton(
+                onClick = { goToPage(previousPage(pagerState.currentPage)) },
+                modifier = Modifier.testTag("onboarding_back")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.common_back)
                 )
             }
         }
 
         // Skip - visible on every page except the final "Get Started" page
         AnimatedVisibility(
-            visible = pagerState.currentPage < 3,
+            visible = shouldShowSkip(pagerState.currentPage),
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
                 .padding(end = 16.dp, top = 8.dp)
         ) {
             TextButton(
-                onClick = { skipToGallery() },
+                onClick = { onComplete() },
+                modifier = Modifier.testTag("onboarding_skip"),
                 colors = ButtonDefaults.textButtonColors(
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -130,7 +172,7 @@ fun OnboardingScreen(
         ) {
             // Expanding-pill indicators
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                repeat(5) { iteration ->
+                repeat(OnboardingPage.count) { iteration ->
                     val isActive = pagerState.currentPage == iteration
                     val width by animateDpAsState(
                         targetValue = if (isActive) 28.dp else 8.dp,
@@ -146,19 +188,19 @@ fun OnboardingScreen(
                             .size(width = width, height = 8.dp)
                             .clip(CircleShape)
                             .background(color)
+                            .testTag("onboarding_indicator_$iteration")
                     )
                 }
             }
 
             Spacer(modifier = Modifier.weight(1f))
 
-            if (pagerState.currentPage < 4) {
+            // Next is only offered while another page exists, so the last page
+            // shows a single CTA (Get Started) and never an out-of-range arrow.
+            if (canShowNext(pagerState.currentPage)) {
                 FloatingActionButton(
-                    onClick = {
-                        coroutineScope.launch {
-                            pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                        }
-                    },
+                    onClick = { goToPage(nextPage(pagerState.currentPage)) },
+                    modifier = Modifier.testTag("onboarding_next"),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 ) {
@@ -166,6 +208,12 @@ fun OnboardingScreen(
                 }
             }
         }
+    }
+
+    // System Back walks the pager backwards on intermediate pages; on the
+    // first page it leaves the app as usual.
+    BackHandler(enabled = canGoBack(pagerState.currentPage)) {
+        goToPage(previousPage(pagerState.currentPage))
     }
 }
 
@@ -199,7 +247,11 @@ fun WelcomePage() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp),
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(start = 32.dp, end = 32.dp, bottom = 96.dp)
+            .testTag("onboarding_page_welcome"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -285,7 +337,11 @@ fun MeetRecoraiPage() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 32.dp, vertical = 32.dp),
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(start = 32.dp, end = 32.dp, top = 32.dp, bottom = 96.dp)
+            .testTag("onboarding_page_recorai"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -366,14 +422,13 @@ fun MeetRecoraiPage() {
 fun PermissionsPage() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    
-    // Permission Launchers. Only core indexing/notification permissions are
-    // offered here; camera and microphone are requested when a capture
-    // feature is actually used.
-    // minSdk 35: granular media permissions are always the path.
-    val permissionsToRequest = mutableListOf<String>()
-    permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
-    permissionsToRequest.add(Manifest.permission.READ_MEDIA_IMAGES)
+
+    // Only the two optional permissions Recora can explain at first launch are
+    // requested here. Camera and microphone are requested by the capture and
+    // recording features when they are actually used.
+    val optionalPermissions = remember {
+        listOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_MEDIA_IMAGES)
+    }
 
     var hasNotificationPermission by remember { mutableStateOf(false) }
     var hasCameraPermission by remember { mutableStateOf(false) }
@@ -389,7 +444,11 @@ fun PermissionsPage() {
         hasOverlayPermission = Settings.canDrawOverlays(context)
     }
 
-    // Observer lifecycle to check permissions when returning from settings
+    // Read the real permission state on first composition, not only after a
+    // lifecycle event, so the page never shows a stale "not granted" state.
+    LaunchedEffect(Unit) { checkPermissions() }
+
+    // Refresh when returning from Android Settings.
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -407,12 +466,23 @@ fun PermissionsPage() {
         onResult = { checkPermissions() }
     )
 
+    val openOverlaySettings = {
+        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+        context.startActivity(intent)
+    }
+
+    // The button state tracks exactly the permissions this button requests.
+    val allOptionalGranted = hasNotificationPermission && hasMediaPermission
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .verticalScroll(rememberScrollState())
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(start = 24.dp, end = 24.dp, bottom = 96.dp)
+            .testTag("onboarding_page_permissions"),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = stringResource(R.string.onboarding_powers_title),
@@ -437,78 +507,80 @@ fun PermissionsPage() {
             style = MaterialTheme.typography.bodySmall,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         PermissionItem(
             icon = Icons.Default.Notifications,
             title = stringResource(R.string.onboarding_perm_notifications_title),
             desc = stringResource(R.string.onboarding_perm_notifications_desc),
-            isGranted = hasNotificationPermission
+            isGranted = hasNotificationPermission,
+            actionable = true,
+            onClick = { launcher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) }
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         PermissionItem(
             icon = Icons.Default.CameraAlt,
             title = stringResource(R.string.onboarding_perm_camera_title),
             desc = stringResource(R.string.onboarding_perm_camera_desc),
-            isGranted = hasCameraPermission
+            isGranted = hasCameraPermission,
+            actionable = false
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         PermissionItem(
             icon = Icons.Default.Mic,
             title = stringResource(R.string.onboarding_perm_mic_title),
             desc = stringResource(R.string.onboarding_perm_mic_desc),
-            isGranted = hasAudioPermission
+            isGranted = hasAudioPermission,
+            actionable = false
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         PermissionItem(
             icon = Icons.Default.PhotoLibrary,
             title = stringResource(R.string.onboarding_perm_media_title),
             desc = stringResource(R.string.onboarding_perm_media_desc),
-            isGranted = hasMediaPermission
+            isGranted = hasMediaPermission,
+            actionable = true,
+            onClick = { launcher.launch(arrayOf(Manifest.permission.READ_MEDIA_IMAGES)) }
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         PermissionItem(
             icon = Icons.Default.Layers,
             title = stringResource(R.string.onboarding_perm_overlay_title),
             desc = stringResource(R.string.onboarding_perm_overlay_desc),
             isGranted = hasOverlayPermission,
-            onClick = {
-                if (!hasOverlayPermission) {
-                    val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
-                    context.startActivity(intent)
-                }
-            }
+            actionable = true,
+            onClick = { if (!hasOverlayPermission) openOverlaySettings() }
         )
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Button(
-            onClick = { launcher.launch(permissionsToRequest.toTypedArray()) },
+            onClick = { launcher.launch(optionalPermissions.toTypedArray()) },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
-            enabled = !hasNotificationPermission || !hasCameraPermission || !hasAudioPermission || !hasMediaPermission
+            enabled = !allOptionalGranted
         ) {
-            Text(if (!hasNotificationPermission || !hasCameraPermission || !hasAudioPermission || !hasMediaPermission) stringResource(R.string.onboarding_grant_standard) else stringResource(R.string.onboarding_standard_granted))
+            Text(
+                if (allOptionalGranted) stringResource(R.string.onboarding_standard_granted)
+                else stringResource(R.string.onboarding_grant_standard)
+            )
         }
-        
+
         if (!hasOverlayPermission) {
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedButton(
-                onClick = {
-                    val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
-                    context.startActivity(intent)
-                },
+                onClick = { openOverlaySettings() },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp)
             ) {
@@ -524,12 +596,22 @@ fun PermissionItem(
     title: String,
     desc: String,
     isGranted: Boolean,
+    actionable: Boolean = false,
     onClick: () -> Unit = {}
 ) {
+    val interactive = actionable && !isGranted
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(enabled = !isGranted, onClick = onClick),
+            .then(
+                if (interactive) {
+                    Modifier
+                        .clickable(onClick = onClick)
+                        .semantics { role = Role.Button }
+                } else {
+                    Modifier
+                }
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -558,7 +640,7 @@ fun PermissionItem(
                 contentDescription = stringResource(R.string.onboarding_cd_granted),
                 tint = MaterialTheme.colorScheme.primary
             )
-        } else if (onClick != {}) {
+        } else if (actionable) {
              Icon(
                 imageVector = Icons.Default.ArrowForward,
                 contentDescription = stringResource(R.string.onboarding_cd_enable),
@@ -574,32 +656,47 @@ fun HowItWorksPage(onGetStarted: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 32.dp)
+            .testTag("onboarding_page_how_it_works"),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = stringResource(R.string.onboarding_how_it_works_title),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(modifier = Modifier.height(16.dp))
 
-        Spacer(modifier = Modifier.height(48.dp))
+            Text(
+                text = stringResource(R.string.onboarding_how_it_works_title),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
 
-        StepItem(number = "1", title = stringResource(R.string.onboarding_step_capture_title), desc = stringResource(R.string.onboarding_step_capture_desc))
-        Spacer(modifier = Modifier.height(24.dp))
-        StepItem(number = "2", title = stringResource(R.string.onboarding_step_process_title), desc = stringResource(R.string.onboarding_step_process_desc))
-        Spacer(modifier = Modifier.height(24.dp))
-        StepItem(number = "3", title = stringResource(R.string.onboarding_step_recall_title), desc = stringResource(R.string.onboarding_step_recall_desc))
+            Spacer(modifier = Modifier.height(48.dp))
 
-        Spacer(modifier = Modifier.height(48.dp))
+            StepItem(number = "1", title = stringResource(R.string.onboarding_step_capture_title), desc = stringResource(R.string.onboarding_step_capture_desc))
+            Spacer(modifier = Modifier.height(24.dp))
+            StepItem(number = "2", title = stringResource(R.string.onboarding_step_process_title), desc = stringResource(R.string.onboarding_step_process_desc))
+            Spacer(modifier = Modifier.height(24.dp))
+            StepItem(number = "3", title = stringResource(R.string.onboarding_step_recall_title), desc = stringResource(R.string.onboarding_step_recall_desc))
 
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // The final CTA stays pinned so it can never be pushed off-screen by
+        // long copy or a large font scale.
         Button(
             onClick = onGetStarted,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .padding(bottom = 72.dp)
+                .height(56.dp)
+                .testTag("onboarding_get_started"),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary
