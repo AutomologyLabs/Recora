@@ -653,4 +653,20 @@
     <string name="gallery_tile_type_note">नोट</string>
     <string name="memory_detail_show_details">विवरण दिखाएँ</string>
     <string name="gallery_search_active_filter">फ़िल्टर: %1$s</string>
+    <string name="import_choice_title">%1$d इमेज जोड़ें</string>
+    <string name="import_choice_group_title">एक साथ रखें</string>
+    <string name="import_choice_group_desc">सभी इमेज एक ही याद में सेव करें</string>
+    <string name="import_choice_separate_title">अलग-अलग</string>
+    <string name="import_choice_separate_desc">हर इमेज के लिए अलग याद बनाएं</string>
+    <string name="import_choice_shared_note_hint">आपके द्वारा जोड़ा गया नोट और टैग हर याद पर लागू होंगे।</string>
+    <string name="import_choice_add_to_current_title">इस याद में जोड़ें</string>
+    <string name="import_choice_add_to_current_desc">सभी इमेज उस याद में जोड़ें जिसे आप एडिट कर रहे हैं</string>
+    <string name="import_choice_separate_new_title">अलग यादें बनाएं</string>
+    <string name="import_choice_separate_new_desc">हर नई इमेज के लिए अलग याद बनाएं</string>
+    <string name="import_batch_imported">%1$d यादें इम्पोर्ट हुईं</string>
+    <string name="import_batch_partial">%1$d इम्पोर्ट हुईं, %2$d विफल</string>
+    <string name="import_batch_failed_hint">कुछ इमेज इम्पोर्ट नहीं हो सकीं। आप उन्हें फिर कोशिश कर सकते हैं।</string>
+    <string name="import_batch_retry">विफल को फिर कोशिश करें</string>
+    <string name="import_progress_staging">%2$d में से %1$d इमेज तैयार हो रही हैं</string>
+    <string name="import_failed_count">%1$d इमेज इम्पोर्ट नहीं हो सकीं</string>
 </resources>

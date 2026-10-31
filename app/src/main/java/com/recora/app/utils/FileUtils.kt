@@ -43,6 +43,18 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
         fingerprint: Boolean
     ): CopyResult? {
         Log.d(TAG, "Copying file to internal storage")
+
+        // A file that already lives in this app's private storage is reused
+        // instead of copied again, so a staged import is not duplicated.
+        internalFileFor(uri, fileType)?.let { existing ->
+            val digest = if (fingerprint) {
+                runCatching { existing.inputStream().use { ContentFingerprint.from(it) } }.getOrNull()
+            } else {
+                null
+            }
+            return CopyResult(Uri.fromFile(existing), digest)
+        }
+
         var attempt = 0
         val maxAttempts = 5
         val delayMs = 500L
@@ -124,6 +136,28 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
     }
 
     private data class CopyResult(val uri: Uri, val fingerprint: ContentFingerprint?)
+
+    /**
+     * Returns the app-private file for [uri] when it already is one, so the
+     * file is not copied a second time.
+     */
+    private fun internalFileFor(uri: Uri, fileType: String): File? {
+        if (uri.scheme != "file") return null
+        val path = uri.path ?: return null
+        val file = File(path)
+        if (!file.exists()) return null
+        val root = when (fileType) {
+            "image" -> File(context.filesDir, "images")
+            "audio" -> File(context.filesDir, "audio")
+            "video" -> File(context.filesDir, "videos")
+            else -> context.filesDir
+        }
+        return try {
+            file.takeIf { it.canonicalPath.startsWith(root.canonicalPath) }
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun createImageUri(): Uri {
         val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())

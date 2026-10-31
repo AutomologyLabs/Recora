@@ -653,4 +653,20 @@
     <string name="gallery_tile_type_note">笔记</string>
     <string name="memory_detail_show_details">显示详情</string>
     <string name="gallery_search_active_filter">筛选：%1$s</string>
+    <string name="import_choice_title">添加 %1$d 张图片</string>
+    <string name="import_choice_group_title">合并为一条</string>
+    <string name="import_choice_group_desc">将所有图片保存在同一条记忆中</string>
+    <string name="import_choice_separate_title">分别创建</string>
+    <string name="import_choice_separate_desc">每张图片创建一条独立记忆</string>
+    <string name="import_choice_shared_note_hint">你添加的备注和标签会应用到每一条记忆。</string>
+    <string name="import_choice_add_to_current_title">添加到当前记忆</string>
+    <string name="import_choice_add_to_current_desc">将所有图片添加到正在编辑的记忆中</string>
+    <string name="import_choice_separate_new_title">创建独立记忆</string>
+    <string name="import_choice_separate_new_desc">为每张新图片创建一条独立记忆</string>
+    <string name="import_batch_imported">已导入 %1$d 条记忆</string>
+    <string name="import_batch_partial">成功 %1$d 条，失败 %2$d 条</string>
+    <string name="import_batch_failed_hint">部分图片导入失败，可以重试。</string>
+    <string name="import_batch_retry">重试失败项</string>
+    <string name="import_progress_staging">正在准备 %2$d 张图片中的第 %1$d 张</string>
+    <string name="import_failed_count">有 %1$d 张图片无法导入</string>
 </resources>

@@ -653,4 +653,20 @@
     <string name="gallery_tile_type_note">Note</string>
     <string name="memory_detail_show_details">Afficher les détails</string>
     <string name="gallery_search_active_filter">Filtre : %1$s</string>
+    <string name="import_choice_title">Ajouter %1$d images</string>
+    <string name="import_choice_group_title">Grouper</string>
+    <string name="import_choice_group_desc">Enregistrer toutes les images dans un seul souvenir</string>
+    <string name="import_choice_separate_title">Séparément</string>
+    <string name="import_choice_separate_desc">Créer un souvenir par image</string>
+    <string name="import_choice_shared_note_hint">La note et les étiquettes que vous ajoutez s\'appliquent à tous les souvenirs.</string>
+    <string name="import_choice_add_to_current_title">Ajouter à ce souvenir</string>
+    <string name="import_choice_add_to_current_desc">Ajouter toutes les images au souvenir en cours de modification</string>
+    <string name="import_choice_separate_new_title">Créer des souvenirs séparés</string>
+    <string name="import_choice_separate_new_desc">Créer un souvenir pour chacune des nouvelles images</string>
+    <string name="import_batch_imported">%1$d souvenirs importés</string>
+    <string name="import_batch_partial">%1$d importés, %2$d en échec</string>
+    <string name="import_batch_failed_hint">Certaines images n\'ont pas pu être importées. Vous pouvez réessayer.</string>
+    <string name="import_batch_retry">Réessayer les échecs</string>
+    <string name="import_progress_staging">Préparation de %1$d images sur %2$d</string>
+    <string name="import_failed_count">%1$d images n\'ont pas pu être importées</string>
 </resources>

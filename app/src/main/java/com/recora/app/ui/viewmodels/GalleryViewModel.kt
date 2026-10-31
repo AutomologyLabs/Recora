@@ -35,8 +35,24 @@ class GalleryViewModel @Inject constructor(
     private val settingsRepository: com.recora.app.data.repository.SettingsRepository,
     private val textEmbedder: MediaPipeTextEmbedder,
     private val gson: com.google.gson.Gson,
-    private val hiddenGate: com.recora.app.domain.HiddenGateController
+    private val hiddenGate: com.recora.app.domain.HiddenGateController,
+    private val pendingImportStore: com.recora.app.importer.PendingImportStore
 ) : ViewModel() {
+
+    /**
+     * Copies picked images into app-private storage so the selection survives
+     * the temporary picker URI grant.
+     */
+    suspend fun stageImportImages(uris: List<android.net.Uri>): com.recora.app.importer.StagedImport =
+        memoryRepository.stageImageUris(uris)
+
+    /**
+     * Keeps staged images available for the composer without putting a URI
+     * list into the navigation route.
+     */
+    suspend fun savePendingImport(uris: List<String>) {
+        pendingImportStore.put(uris)
+    }
 
     // Gallery grid density (pinch), persisted in Settings
     val gridColumnsFlow = settingsRepository.gridColumnsFlow

@@ -33,9 +33,9 @@ sealed class Screen(val route: String) {
         }
     }
 
-    object PostCapture : Screen("post_capture?imageUri={imageUri}&videoUris={videoUris}&audioUri={audioUri}&userText={userText}&bookmarkUrl={bookmarkUrl}&memoryId={memoryId}") {
-        fun createRoute(imageUri: String? = null, videoUris: String? = null, audioUri: String? = null, userText: String? = null, bookmarkUrl: String? = null, memoryId: Int? = null): String {
-            return "post_capture?imageUri=${imageUri ?: ""}&videoUris=${videoUris ?: ""}&audioUri=${audioUri ?: ""}&userText=${userText ?: ""}&bookmarkUrl=${bookmarkUrl ?: ""}&memoryId=${memoryId ?: ""}"
+    object PostCapture : Screen("post_capture?imageUri={imageUri}&videoUris={videoUris}&audioUri={audioUri}&userText={userText}&bookmarkUrl={bookmarkUrl}&memoryId={memoryId}&pendingImages={pendingImages}&importMode={importMode}") {
+        fun createRoute(imageUri: String? = null, videoUris: String? = null, audioUri: String? = null, userText: String? = null, bookmarkUrl: String? = null, memoryId: Int? = null, pendingImages: Int = 0, importMode: String? = null): String {
+            return "post_capture?imageUri=${imageUri ?: ""}&videoUris=${videoUris ?: ""}&audioUri=${audioUri ?: ""}&userText=${userText ?: ""}&bookmarkUrl=${bookmarkUrl ?: ""}&memoryId=${memoryId ?: ""}&pendingImages=${pendingImages}&importMode=${importMode ?: ""}"
         }
     }
 
@@ -84,6 +84,7 @@ fun AppNavigation(
     isOnboardingCompleted: Boolean = true,
     sharedImageUri: String? = null,
     sharedText: String? = null,
+    sharedPendingImages: Int = 0,
     shortcutAction: String? = null,
     navigateToRoute: String? = null
 ) {
@@ -123,6 +124,18 @@ fun AppNavigation(
                     userText = encodedText,
                     bookmarkUrl = bookmarkUrl
                 )
+            ) {
+                popUpTo(Screen.Gallery.route) { inclusive = false }
+            }
+        }
+    }
+
+    // Several shared images arrive through the pending import store and get
+    // the same organization choice as images picked inside the app.
+    LaunchedEffect(sharedPendingImages) {
+        if (sharedPendingImages > 0) {
+            navController.navigate(
+                Screen.PostCapture.createRoute(pendingImages = sharedPendingImages)
             ) {
                 popUpTo(Screen.Gallery.route) { inclusive = false }
             }
@@ -243,7 +256,9 @@ fun AppNavigation(
                 navArgument("audioUri") { type = NavType.StringType; nullable = true },
                 navArgument("userText") { type = NavType.StringType; nullable = true },
                 navArgument("bookmarkUrl") { type = NavType.StringType; nullable = true },
-                navArgument("memoryId") { type = NavType.StringType; nullable = true }
+                navArgument("memoryId") { type = NavType.StringType; nullable = true },
+                navArgument("pendingImages") { type = NavType.IntType; defaultValue = 0 },
+                navArgument("importMode") { type = NavType.StringType; nullable = true }
             )
         ) { backStackEntry ->
             val imageUri = backStackEntry.arguments?.getString("imageUri")?.takeIf { it.isNotEmpty() }
@@ -253,6 +268,8 @@ fun AppNavigation(
             val bookmarkUrl = backStackEntry.arguments?.getString("bookmarkUrl")?.takeIf { it.isNotEmpty() }
             val memoryIdStr = backStackEntry.arguments?.getString("memoryId")
             val memoryId = if (memoryIdStr.isNullOrEmpty()) null else memoryIdStr.toIntOrNull()
+            val pendingImages = backStackEntry.arguments?.getInt("pendingImages") ?: 0
+            val importMode = backStackEntry.arguments?.getString("importMode")?.takeIf { it.isNotEmpty() }
 
             PostCaptureScreen(
                 navController = navController,
@@ -261,7 +278,9 @@ fun AppNavigation(
                 initialAudioUri = audioUri,
                 initialUserText = userText,
                 initialBookmarkUrl = bookmarkUrl,
-                memoryId = memoryId
+                memoryId = memoryId,
+                pendingImages = pendingImages,
+                importMode = importMode
             )
         }
         // New route for opening URL sheet directly
