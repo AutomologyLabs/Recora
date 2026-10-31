@@ -2,6 +2,8 @@ package com.recora.app.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -175,6 +177,15 @@ fun GalleryScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
+    // Primary destinations live in a navigation drawer, not in a popup menu.
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val closeDrawer: (() -> Unit) -> Unit = { action ->
+        coroutineScope.launch {
+            drawerState.close()
+            action()
+        }
+    }
+
     // Reversible actions (trash, hide) offer a one-tap undo.
     val showUndo: (Int, () -> Unit) -> Unit = { messageRes, action ->
         coroutineScope.launch {
@@ -315,6 +326,20 @@ fun GalleryScreen(
         }
     }
 
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            GalleryDrawerContent(
+                selectedFilter = selectedFilter,
+                indexingFailed = indexingCounts.failed,
+                onSelectFilter = { filter -> closeDrawer { viewModel.onFilterSelected(filter) } },
+                onTasks = { closeDrawer { navController.navigate(Screen.TaskManager.createRoute()) } },
+                onActivityStats = { closeDrawer { showStatsSheet = true } },
+                onIndexingStatus = { closeDrawer { showIndexingSheet = true } },
+                onSettings = { closeDrawer { navController.navigate(Screen.Settings.route) } }
+            )
+        }
+    ) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
@@ -898,99 +923,21 @@ fun GalleryScreen(
                             
                         Spacer(modifier = Modifier.width(8.dp))
 
-                            // Overflow menu: Settings, Activity Stats, Trash,
-                            // and the PIN-protected Hidden view.
-                            var menuOpen by remember { mutableStateOf(false) }
-                            Box {
-                                IconButton(
-                                    onClick = { menuOpen = true },
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Menu,
-                                        contentDescription = stringResource(R.string.gallery_cd_menu),
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                                DropdownMenu(
-                                    expanded = menuOpen,
-                                    onDismissRequest = { menuOpen = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.nav_tasks)) },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.Checklist, contentDescription = null)
-                                        },
-                                        onClick = {
-                                            menuOpen = false
-                                            navController.navigate(Screen.TaskManager.createRoute())
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.gallery_cd_activity_stats)) },
-                                        leadingIcon = {
-                                            Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null)
-                                        },
-                                        onClick = {
-                                            menuOpen = false
-                                            showStatsSheet = true
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.gallery_filter_trash)) },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.DeleteOutline, contentDescription = null)
-                                        },
-                                        onClick = {
-                                            menuOpen = false
-                                            viewModel.onFilterSelected("Trash")
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.gallery_filter_hidden)) },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.VisibilityOff, contentDescription = null)
-                                        },
-                                        onClick = {
-                                            menuOpen = false
-                                            viewModel.onFilterSelected("Hidden")
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                if (indexingCounts.failed > 0) {
-                                                    stringResource(
-                                                        R.string.indexing_status_menu_failed,
-                                                        indexingCounts.failed
-                                                    )
-                                                } else {
-                                                    stringResource(R.string.indexing_status_title)
-                                                }
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.Insights, contentDescription = null)
-                                        },
-                                        onClick = {
-                                            menuOpen = false
-                                            showIndexingSheet = true
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.gallery_cd_settings)) },
-                                        leadingIcon = {
-                                            Icon(Icons.Default.Settings, contentDescription = null)
-                                        },
-                                        onClick = {
-                                            menuOpen = false
-                                            navController.navigate(Screen.Settings.route)
-                                        }
-                                    )
-                                }
+                            // Navigation drawer: Gallery, Tasks, Collections,
+                            // Activity Stats, Trash, Hidden, Indexing status
+                            // and Settings.
+                            IconButton(
+                                onClick = { coroutineScope.launch { drawerState.open() } },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                            ) {
+                                Icon(
+                                    Icons.Default.Menu,
+                                    contentDescription = stringResource(R.string.gallery_cd_open_navigation),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(24.dp)
+                                )
                             }
                         }
                     }
@@ -1240,7 +1187,98 @@ fun GalleryScreen(
             )
         }
     }
+    }
 }
+
+/**
+ * Primary destinations of the app.
+ *
+ * The hidden view keeps its gate: picking it only switches the filter, the
+ * gate still decides whether hidden memories are shown.
+ */
+@Composable
+private fun GalleryDrawerContent(
+    selectedFilter: String,
+    indexingFailed: Int,
+    onSelectFilter: (String) -> Unit,
+    onTasks: () -> Unit,
+    onActivityStats: () -> Unit,
+    onIndexingStatus: () -> Unit,
+    onSettings: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 12.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.gallery_brand),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 28.dp, end = 28.dp, bottom = 16.dp)
+        )
+
+        NavigationDrawerItem(
+            label = { Text(stringResource(R.string.nav_gallery)) },
+            selected = selectedFilter == "All",
+            icon = { Icon(Icons.Default.PhotoLibrary, contentDescription = null) },
+            onClick = { onSelectFilter("All") }
+        )
+        NavigationDrawerItem(
+            label = { Text(stringResource(R.string.nav_tasks)) },
+            selected = false,
+            icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
+            onClick = onTasks
+        )
+        NavigationDrawerItem(
+            label = { Text(stringResource(R.string.gallery_filter_collections)) },
+            selected = selectedFilter == "Collections",
+            icon = { Icon(Icons.Default.Folder, contentDescription = null) },
+            onClick = { onSelectFilter("Collections") }
+        )
+        NavigationDrawerItem(
+            label = { Text(stringResource(R.string.gallery_cd_activity_stats)) },
+            selected = false,
+            icon = { Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null) },
+            onClick = onActivityStats
+        )
+        NavigationDrawerItem(
+            label = { Text(stringResource(R.string.gallery_filter_trash)) },
+            selected = selectedFilter == "Trash",
+            icon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
+            onClick = { onSelectFilter("Trash") }
+        )
+        NavigationDrawerItem(
+            label = { Text(stringResource(R.string.gallery_filter_hidden)) },
+            selected = selectedFilter == "Hidden",
+            icon = { Icon(Icons.Default.VisibilityOff, contentDescription = null) },
+            onClick = { onSelectFilter("Hidden") }
+        )
+        NavigationDrawerItem(
+            label = {
+                Text(
+                    if (indexingFailed > 0) {
+                        stringResource(R.string.indexing_status_menu_failed, indexingFailed)
+                    } else {
+                        stringResource(R.string.indexing_status_title)
+                    }
+                )
+            },
+            selected = false,
+            icon = { Icon(Icons.Default.Insights, contentDescription = null) },
+            onClick = onIndexingStatus
+        )
+        NavigationDrawerItem(
+            label = { Text(stringResource(R.string.gallery_cd_settings)) },
+            selected = false,
+            icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+            onClick = onSettings
+        )
+    }
+}
+
 @Composable
 private fun MemoryOptionsSheet(
     memory: MemoryEntity,

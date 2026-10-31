@@ -668,4 +668,6 @@
     <string name="import_batch_retry">Retry failed</string>
     <string name="import_progress_staging">Preparing %1$d of %2$d images</string>
     <string name="import_failed_count">%1$d images could not be imported</string>
+    <string name="nav_gallery">Gallery</string>
+    <string name="gallery_cd_open_navigation">Open navigation menu</string>
 </resources>
