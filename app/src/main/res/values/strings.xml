@@ -652,4 +652,20 @@
     <string name="gallery_tile_type_note">Note</string>
     <string name="memory_detail_show_details">Show details</string>
     <string name="gallery_search_active_filter">Filter: %1$s</string>
+    <string name="import_choice_title">Add %1$d images</string>
+    <string name="import_choice_group_title">Group together</string>
+    <string name="import_choice_group_desc">Save all images in one memory</string>
+    <string name="import_choice_separate_title">Separately</string>
+    <string name="import_choice_separate_desc">Create one memory for each image</string>
+    <string name="import_choice_shared_note_hint">The note and tags you add apply to every memory.</string>
+    <string name="import_choice_add_to_current_title">Add to this memory</string>
+    <string name="import_choice_add_to_current_desc">Add all images to the memory you are editing</string>
+    <string name="import_choice_separate_new_title">Create separate memories</string>
+    <string name="import_choice_separate_new_desc">Create one memory for each of the new images</string>
+    <string name="import_batch_imported">Imported %1$d memories</string>
+    <string name="import_batch_partial">Imported %1$d, failed %2$d</string>
+    <string name="import_batch_failed_hint">Some images could not be imported. You can retry them.</string>
+    <string name="import_batch_retry">Retry failed</string>
+    <string name="import_progress_staging">Preparing %1$d of %2$d images</string>
+    <string name="import_failed_count">%1$d images could not be imported</string>
 </resources>

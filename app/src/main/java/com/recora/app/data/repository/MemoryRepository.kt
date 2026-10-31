@@ -25,6 +25,9 @@ import com.recora.app.domain.identity.ContentFingerprint
 import com.recora.app.domain.identity.ContentIdentityResolution
 import com.recora.app.domain.identity.ContentIdentityResolver
 import com.recora.app.domain.identity.TrackedContent
+import com.recora.app.importer.SeparateImportBatch
+import com.recora.app.importer.SeparateImportOutcome
+import com.recora.app.importer.StagedImport
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
@@ -266,6 +269,87 @@ class MemoryRepository @Inject constructor(
     } catch (e: Exception) {
         Log.e(TAG, "Failed to save pending memory", e)
         Result.failure(e)
+    }
+
+    /**
+     * Copies picked images into app-private storage so the selection survives
+     * the temporary picker URI grant and process death.
+     *
+     * The original capture time is kept on the staged file so the timeline
+     * still shows when the content was taken.
+     */
+    suspend fun stageImageUris(
+        uris: List<Uri>,
+        onProgress: (processed: Int, total: Int) -> Unit = { _, _ -> }
+    ): StagedImport {
+        val distinct = uris.distinct()
+        val staged = mutableListOf<String>()
+        var failed = 0
+        var processed = 0
+
+        for (uri in distinct) {
+            val copied = fileUtils.copyFileToInternalStorage(uri, "image")
+            if (copied == null) {
+                failed++
+            } else {
+                val sourceTimestamp = readSourceTimestamp(uri)
+                copied.path?.let { path ->
+                    File(path).takeIf { it.exists() }?.setLastModified(sourceTimestamp)
+                }
+                staged += copied.toString()
+            }
+            processed++
+            onProgress(processed, distinct.size)
+        }
+
+        return StagedImport(staged, failed)
+    }
+
+    /**
+     * Creates one independent memory per image.
+     *
+     * A single failing image does not abort the batch, and content that was
+     * already imported is skipped, so a repeated submission cannot create
+     * duplicate memories.
+     */
+    suspend fun savePendingMemoriesSeparately(
+        imageUris: List<String>,
+        userText: String?,
+        tags: List<String> = emptyList()
+    ): SeparateImportOutcome = SeparateImportBatch.run(
+        uris = imageUris,
+        saveOne = { uri ->
+            savePendingMemory(
+                imageUris = listOf(uri),
+                videoUris = emptyList(),
+                audioUri = null,
+                userText = userText,
+                bookmarkUrl = null,
+                tags = tags
+            )
+        },
+        isDuplicate = { uri -> isAlreadyImported(uri) }
+    )
+
+    /** True when a memory with the same content already exists. */
+    private suspend fun isAlreadyImported(uriString: String): Boolean {
+        val fingerprint = fingerprintOfFile(uriString) ?: return false
+        return memoryDao.getMemoriesBySourceFingerprint(fingerprint).isNotEmpty()
+    }
+
+    private fun fingerprintOfFile(uriString: String): String? = try {
+        val uri = Uri.parse(uriString)
+        if (uri.scheme != "file") {
+            null
+        } else {
+            uri.path?.let { path ->
+                File(path).takeIf { it.exists() }?.inputStream()?.use {
+                    ContentFingerprint.from(it).sha256
+                }
+            }
+        }
+    } catch (_: Exception) {
+        null
     }
 
     suspend fun processMemoryWithAI(

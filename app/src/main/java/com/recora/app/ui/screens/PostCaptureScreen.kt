@@ -32,10 +32,17 @@ import com.recora.app.R
 import com.recora.app.ui.components.HiddenGateLockedContent
 import com.recora.app.ui.components.canUseBiometricOrDeviceCredential
 import com.recora.app.ui.components.rememberBiometricPrompt
+import com.recora.app.ui.components.sheets.ImageImportChoiceSheet
+import com.recora.app.importer.ImportChoice
+import com.recora.app.importer.ImportMode
+import com.recora.app.importer.availableImportChoices
+import android.provider.MediaStore
 import com.recora.app.navigation.Screen
 import com.google.accompanist.flowlayout.FlowRow
 import com.recora.app.ui.viewmodels.MemoryCreationViewModel
 import com.recora.app.ui.viewmodels.MemoryCreationUiState
+import com.recora.app.ui.viewmodels.ImportBatchState
+import com.recora.app.ui.viewmodels.StagingState
 import com.recora.app.ui.viewmodels.MemoryUpdateViewModel
 import kotlinx.coroutines.launch
 import java.io.File
@@ -52,6 +59,8 @@ fun PostCaptureScreen(
     initialUserText: String? = null,
     initialBookmarkUrl: String? = null,
     memoryId: Int? = null,
+    pendingImages: Int = 0,
+    importMode: String? = null,
     openUrlSheet: Boolean = false,
     creationViewModel: MemoryCreationViewModel = hiltViewModel(),
     updateViewModel: MemoryUpdateViewModel = hiltViewModel()
@@ -108,11 +117,19 @@ fun PostCaptureScreen(
     val uiState by creationViewModel.uiState.collectAsState()
 
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState()
+    val importSheetState = rememberModalBottomSheetState()
     var showAddImageSheet by remember { mutableStateOf(false) }
     var showUrlSheet by remember { mutableStateOf(false) }
     var tempUrl by remember { mutableStateOf("") }
     var tempImageUri by remember { mutableStateOf<Uri?>(null) }
+
+    // Images picked inside the composer. More than one image asks how they
+    // should be organized; editing an existing memory never creates a batch.
+    var pendingAddUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var showImportChoiceSheet by remember { mutableStateOf(false) }
+    var importIntoExistingDraft by remember { mutableStateOf(false) }
 
     LaunchedEffect(openUrlSheet) {
         if (openUrlSheet) {
@@ -120,13 +137,44 @@ fun PostCaptureScreen(
         }
     }
 
+    val batchState by creationViewModel.batchState.collectAsState()
+    val stagingState by creationViewModel.stagingState.collectAsState()
+
+    // Adds staged images to the current draft.
+    val appendStagedImages: (List<String>) -> Unit = { staged ->
+        staged.forEach { creationViewModel.addDraftImageUri(it) }
+    }
+
     val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
+        contract = ActivityResultContracts.PickMultipleVisualMedia(
+            maxItems = MediaStore.getPickImagesMaxLimit()
+        )
     ) { uris: List<Uri> ->
-        uris.forEach { uri ->
-            creationViewModel.addDraftImageUri(uri.toString())
+        when {
+            uris.isEmpty() -> Unit // cancelled
+            uris.size == 1 || isEditMode -> {
+                // A single image, or an edit of an existing memory, is added
+                // to the current record without asking.
+                coroutineScope.launch {
+                    val staged = creationViewModel.stageImages(uris)
+                    appendStagedImages(staged.uris)
+                    if (staged.failedCount > 0) {
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.import_failed_count, staged.failedCount),
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+                showAddImageSheet = false
+            }
+            else -> {
+                pendingAddUris = uris
+                importIntoExistingDraft = draftImageUris.isNotEmpty()
+                showImportChoiceSheet = true
+                showAddImageSheet = false
+            }
         }
-        showAddImageSheet = false
     }
 
     val cameraLauncher = rememberLauncherForActivityResult(
@@ -160,8 +208,7 @@ fun PostCaptureScreen(
     }
 
     // Set initial draft values from navigation arguments
-    LaunchedEffect(initialImageUri, initialVideoUris, initialAudioUri, initialUserText, initialBookmarkUrl) {
-        if (initialImageUri != null && draftImageUris.isEmpty()) {
+    LaunchedEffect(initialImageUri, initialVideoUris, initialAudioUri, initialUserText, initialBookmarkUrl) {        if (initialImageUri != null && draftImageUris.isEmpty()) {
             initialImageUri.split(",").forEach { uri ->
                 if (uri.isNotBlank()) creationViewModel.addDraftImageUri(uri.trim())
             }
@@ -179,6 +226,27 @@ fun PostCaptureScreen(
                 initialUserText
             }
             creationViewModel.setDraftUserText(decodedText)
+        }
+    }
+
+    // A multi-image import arrives through the pending import store, so the
+    // navigation route only carries the image count. The user decides how
+    // the images are organized before they reach the composer.
+    var pendingImportImages by remember { mutableStateOf<List<String>>(emptyList()) }
+    var showPendingImportChoice by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pendingImages) {
+        if (pendingImages > 0 && draftImageUris.isEmpty()) {
+            val pending = creationViewModel.loadPendingImport()
+            if (pending.isNotEmpty()) {
+                pendingImportImages = pending
+                if (pending.size > 1) {
+                    showPendingImportChoice = true
+                } else {
+                    creationViewModel.addDraftImageUri(pending.first())
+                    creationViewModel.clearPendingImport()
+                }
+            }
         }
     }
 
@@ -215,6 +283,26 @@ fun PostCaptureScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(16.dp))
+
+            // Import progress. Copying images and creating memories takes a
+            // moment for large selections, so the work is shown while it runs.
+            val staging = stagingState as? StagingState.Running
+            if (staging != null) {
+                LinearProgressIndicator(
+                    progress = { staging.processed.toFloat() / staging.total.coerceAtLeast(1) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.import_progress_staging, staging.processed, staging.total),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+            } else if (batchState is ImportBatchState.Running) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             // Captured Content Display
             Column(
@@ -431,6 +519,46 @@ fun PostCaptureScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Result of a separate-memory import: how many memories were
+            // created and which images can be retried.
+            val finishedBatch = batchState as? ImportBatchState.Finished
+            if (finishedBatch != null && (finishedBatch.imported > 0 || finishedBatch.skipped > 0 || finishedBatch.failed.isNotEmpty())) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+                    )
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = if (finishedBatch.failed.isEmpty()) {
+                                stringResource(R.string.import_batch_imported, finishedBatch.imported + finishedBatch.skipped)
+                            } else {
+                                stringResource(
+                                    R.string.import_batch_partial,
+                                    finishedBatch.imported + finishedBatch.skipped,
+                                    finishedBatch.failed.size
+                                )
+                            },
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        if (finishedBatch.failed.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = stringResource(R.string.import_batch_failed_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            TextButton(onClick = { creationViewModel.retryFailedImports() }) {
+                                Text(stringResource(R.string.import_batch_retry))
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
             // Save Now Button
             Button(
                 onClick = {
@@ -484,11 +612,115 @@ fun PostCaptureScreen(
                 sheetState = sheetState
             ) {
                 AddImageSourceSheet(
-                    onGalleryClick = { imagePickerLauncher.launch("image/*") },
+                    onGalleryClick = {
+                        imagePickerLauncher.launch(
+                            androidx.activity.result.PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly
+                            )
+                        )
+                    },
                     onCameraClick = {
                         val newImageUri = createImageUri(context)
                         tempImageUri = newImageUri
                         cameraLauncher.launch(newImageUri)
+                    }
+                )
+            }
+        }
+
+        if (showPendingImportChoice) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    showPendingImportChoice = false
+                },
+                sheetState = importSheetState,
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                ImageImportChoiceSheet(
+                    imageCount = pendingImportImages.size,
+                    choices = availableImportChoices(isEditing = false),
+                    onSelect = { choice ->
+                        val pending = pendingImportImages
+                        showPendingImportChoice = false
+                        pendingImportImages = emptyList()
+                        appendStagedImages(pending)
+                        creationViewModel.setImportMode(
+                            if (choice == ImportChoice.SEPARATE) ImportMode.SEPARATE else ImportMode.GROUP
+                        )
+                        coroutineScope.launch { creationViewModel.clearPendingImport() }
+                    },
+                    onCancel = {
+                        showPendingImportChoice = false
+                        pendingImportImages = emptyList()
+                        // The staged copies are dropped, the draft stays as it was.
+                        coroutineScope.launch { creationViewModel.discardPendingImport() }
+                    }
+                )
+            }
+        }
+
+        if (showImportChoiceSheet) {
+            ModalBottomSheet(
+                onDismissRequest = {
+                    showImportChoiceSheet = false
+                    pendingAddUris = emptyList()
+                },
+                sheetState = importSheetState,
+                containerColor = MaterialTheme.colorScheme.surface
+            ) {
+                ImageImportChoiceSheet(
+                    imageCount = pendingAddUris.size,
+                    choices = availableImportChoices(isEditing = false),
+                    groupTitle = if (importIntoExistingDraft) {
+                        stringResource(R.string.import_choice_add_to_current_title)
+                    } else {
+                        stringResource(R.string.import_choice_group_title)
+                    },
+                    groupDescription = if (importIntoExistingDraft) {
+                        stringResource(R.string.import_choice_add_to_current_desc)
+                    } else {
+                        stringResource(R.string.import_choice_group_desc)
+                    },
+                    separateTitle = if (importIntoExistingDraft) {
+                        stringResource(R.string.import_choice_separate_new_title)
+                    } else {
+                        stringResource(R.string.import_choice_separate_title)
+                    },
+                    separateDescription = if (importIntoExistingDraft) {
+                        stringResource(R.string.import_choice_separate_new_desc)
+                    } else {
+                        stringResource(R.string.import_choice_separate_desc)
+                    },
+                    sharedNoteHint = !importIntoExistingDraft,
+                    onSelect = { choice ->
+                        val uris = pendingAddUris
+                        showImportChoiceSheet = false
+                        pendingAddUris = emptyList()
+                        coroutineScope.launch {
+                            val staged = creationViewModel.stageImages(uris)
+                            if (staged.uris.isEmpty()) return@launch
+                            if (staged.failedCount > 0) {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    context.getString(R.string.import_failed_count, staged.failedCount),
+                                    android.widget.Toast.LENGTH_LONG
+                                ).show()
+                            }
+                            if (choice == ImportChoice.SEPARATE && importIntoExistingDraft) {
+                                // The current draft stays untouched; the new
+                                // images become memories of their own.
+                                creationViewModel.importImagesSeparately(staged.uris)
+                            } else {
+                                appendStagedImages(staged.uris)
+                                creationViewModel.setImportMode(
+                                    if (choice == ImportChoice.SEPARATE) ImportMode.SEPARATE else ImportMode.GROUP
+                                )
+                            }
+                        }
+                    },
+                    onCancel = {
+                        showImportChoiceSheet = false
+                        pendingAddUris = emptyList()
                     }
                 )
             }

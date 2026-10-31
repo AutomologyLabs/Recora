@@ -653,4 +653,20 @@
     <string name="gallery_tile_type_note">メモ</string>
     <string name="memory_detail_show_details">詳細を表示</string>
     <string name="gallery_search_active_filter">フィルター: %1$s</string>
+    <string name="import_choice_title">%1$d 枚の画像を追加</string>
+    <string name="import_choice_group_title">まとめて</string>
+    <string name="import_choice_group_desc">すべての画像を 1 件のメモリーとして保存します</string>
+    <string name="import_choice_separate_title">個別に</string>
+    <string name="import_choice_separate_desc">画像ごとにメモリーを作成します</string>
+    <string name="import_choice_shared_note_hint">入力したメモとタグはすべてのメモリーに適用されます。</string>
+    <string name="import_choice_add_to_current_title">このメモリーに追加</string>
+    <string name="import_choice_add_to_current_desc">すべての画像を編集中のメモリーに追加します</string>
+    <string name="import_choice_separate_new_title">個別のメモリーを作成</string>
+    <string name="import_choice_separate_new_desc">新しい画像ごとにメモリーを作成します</string>
+    <string name="import_batch_imported">%1$d 件のメモリーをインポートしました</string>
+    <string name="import_batch_partial">%1$d 件成功、%2$d 件失敗</string>
+    <string name="import_batch_failed_hint">一部の画像をインポートできませんでした。再試行できます。</string>
+    <string name="import_batch_retry">失敗したものを再試行</string>
+    <string name="import_progress_staging">%2$d 枚中 %1$d 枚を準備中</string>
+    <string name="import_failed_count">%1$d 枚の画像をインポートできませんでした</string>
 </resources>

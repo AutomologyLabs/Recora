@@ -89,6 +89,7 @@ import androidx.compose.ui.draw.drawBehind
 import com.recora.app.ui.components.CollectionCard
 import com.recora.app.ui.components.sheets.CreateCollectionSheet
 import com.recora.app.ui.components.sheets.SelectCollectionSheet
+import android.provider.MediaStore
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -221,14 +222,53 @@ fun GalleryScreen(
         }
     }
 
-    val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            navController.navigate(Screen.PostCapture.createRoute(imageUri = uri.toString())) {
-                popUpTo(Screen.Gallery.route) { inclusive = false }
+    // Manual image import uses the system Photo Picker: it needs no broad
+    // media permission and can return many images in one operation.
+    var isStagingImport by remember { mutableStateOf(false) }
+
+    // Stages the picked images into app-private storage and opens the
+    // composer. A single image goes straight there; several images travel
+    // through the pending import store so routes never carry a URI list.
+    val startImport: (List<Uri>) -> Unit = { uris ->
+        if (uris.isNotEmpty() && !isStagingImport) {
+            coroutineScope.launch {
+                isStagingImport = true
+                try {
+                    val staged = viewModel.stageImportImages(uris)
+                    if (staged.uris.isEmpty()) {
+                        Unit
+                    } else if (staged.uris.size == 1) {
+                        navController.navigate(Screen.PostCapture.createRoute(imageUri = staged.uris.first())) {
+                            popUpTo(Screen.Gallery.route) { inclusive = false }
+                        }
+                    } else {
+                        viewModel.savePendingImport(staged.uris)
+                        navController.navigate(
+                            Screen.PostCapture.createRoute(pendingImages = staged.uris.size)
+                        ) {
+                            popUpTo(Screen.Gallery.route) { inclusive = false }
+                        }
+                    }
+                    // Images that could not be read are reported instead of
+                    // silently disappearing from the selection.
+                    if (staged.failedCount > 0) {
+                        snackbarHostState.showSnackbar(
+                            appContext.getString(R.string.import_failed_count, staged.failedCount)
+                        )
+                    }
+                } finally {
+                    isStagingImport = false
+                }
             }
         }
+    }
+
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(
+            maxItems = MediaStore.getPickImagesMaxLimit()
+        )
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) startImport(uris)
     }
 
     var showMemoryOptionsSheet by remember { mutableStateOf(false) }
@@ -286,22 +326,31 @@ fun GalleryScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            if (!selectionModeActive) {
-                if (selectedFilter == "Collections") {
-                    FloatingActionButton(
-                        onClick = { showCreateCollectionDialog = true },
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    ) {
-                        Icon(Icons.Default.CreateNewFolder, contentDescription = stringResource(R.string.gallery_cd_create_collection))
-                    }
-                } else {
-                    FloatingActionButton(
-                        onClick = { showBottomSheet = true },
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.gallery_cd_add_memory))
+            when {
+                // Copying the selection into app-private storage takes a
+                // moment for large selections, so it is shown as progress.
+                isStagingImport -> {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+                !selectionModeActive -> {
+                    if (selectedFilter == "Collections") {
+                        FloatingActionButton(
+                            onClick = { showCreateCollectionDialog = true },
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        ) {
+                            Icon(Icons.Default.CreateNewFolder, contentDescription = stringResource(R.string.gallery_cd_create_collection))
+                        }
+                    } else {
+                        FloatingActionButton(
+                            onClick = { showBottomSheet = true },
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.gallery_cd_add_memory))
+                        }
                     }
                 }
             }
@@ -1013,7 +1062,11 @@ fun GalleryScreen(
                     },
                     onUploadImage = {
                         coroutineScope.launch { sheetState.hide() }.invokeOnCompletion { showBottomSheet = false }
-                        imagePickerLauncher.launch("image/*")
+                        imagePickerLauncher.launch(
+                            androidx.activity.result.PickVisualMediaRequest(
+                                ActivityResultContracts.PickVisualMedia.ImageOnly
+                            )
+                        )
                     },
                     onTakePhoto = {
                         coroutineScope.launch { sheetState.hide() }.invokeOnCompletion { showBottomSheet = false }

@@ -653,4 +653,20 @@
     <string name="gallery_tile_type_note">Nota</string>
     <string name="memory_detail_show_details">Mostrar detalhes</string>
     <string name="gallery_search_active_filter">Filtro: %1$s</string>
+    <string name="import_choice_title">Adicionar %1$d imagens</string>
+    <string name="import_choice_group_title">Agrupar</string>
+    <string name="import_choice_group_desc">Salvar todas as imagens em uma memória</string>
+    <string name="import_choice_separate_title">Separadamente</string>
+    <string name="import_choice_separate_desc">Criar uma memória para cada imagem</string>
+    <string name="import_choice_shared_note_hint">A nota e as tags que você adicionar valem para todas as memórias.</string>
+    <string name="import_choice_add_to_current_title">Adicionar a esta memória</string>
+    <string name="import_choice_add_to_current_desc">Adicionar todas as imagens à memória que você está editando</string>
+    <string name="import_choice_separate_new_title">Criar memórias separadas</string>
+    <string name="import_choice_separate_new_desc">Criar uma memória para cada nova imagem</string>
+    <string name="import_batch_imported">%1$d memórias importadas</string>
+    <string name="import_batch_partial">%1$d importadas, %2$d com falha</string>
+    <string name="import_batch_failed_hint">Algumas imagens não puderam ser importadas. Você pode tentar de novo.</string>
+    <string name="import_batch_retry">Tentar novamente as que falharam</string>
+    <string name="import_progress_staging">Preparando %1$d de %2$d imagens</string>
+    <string name="import_failed_count">Não foi possível importar %1$d imagens</string>
 </resources>
