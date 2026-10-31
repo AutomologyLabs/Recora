@@ -60,6 +60,8 @@
 | Gestures over the search area could not scroll the results | Baseline §4.3 | Fixed in phase D (`c3e2617`): search controls became grid items |
 | Primary destinations lived in a transient popup | Baseline §4.4 | Fixed in phase E (`a6a593a`): Material 3 navigation drawer |
 | An abandoned multi-image import left its staged copies in app-private storage | Phase C review | Fixed in phase F: the composer discards the pending import before it closes (`PostCaptureScreen.leaveComposer`) |
+| The navigation drawer was drawn without a sheet, so it covered the whole screen and had no scrim to tap | Phase G device check (`GalleryDrawerNavigationTest`: the outside tap did not close the drawer) | Fixed in phase G: the drawer content sits in a `ModalDrawerSheet`, so the drawer is narrow and a tap on the scrim closes it |
+| The pinch-to-zoom detector multiplied Compose's `calculateZoom()`, which needs the pointer history of an event | Phase G device check (`GalleryPinchGestureTest`: the density did not change) | Fixed in phase G: the detector compares the distance between the fingers with the previous frame |
 
 ## 5. Known limitations (accepted, not fixed in this MVP)
 
