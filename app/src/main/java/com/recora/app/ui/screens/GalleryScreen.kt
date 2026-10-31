@@ -281,9 +281,6 @@ fun GalleryScreen(
     
     val heatMapData by viewModel.heatMapData.collectAsState()
 
-    // State to control Search Bar visibility (Drop Down)
-    var isSearchBarVisible by remember { mutableStateOf(true) }
-
     // Filters and the timeline zoom chips only appear while the search
     // field is being used (or a filter is already active), keeping the
     // home screen clean: search bar and memories, nothing else.
@@ -294,17 +291,12 @@ fun GalleryScreen(
     val localDensity = LocalDensity.current
     var headerHeightDp by remember { mutableStateOf(0.dp) }
 
-    // Scroll detection to toggle search bar visibility
-    // Update search bar visibility based on scroll
-    // Scroll detection to toggle search bar visibility efficiently
-    val shouldShowSearchBar by remember {
+    // The search controls scroll with the grid, so they are only reachable
+    // again by scrolling back to the top of the list.
+    val scrolledAwayFromTop by remember {
         derivedStateOf {
-            gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0
+            gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0
         }
-    }
-
-    LaunchedEffect(shouldShowSearchBar) {
-        isSearchBarVisible = shouldShowSearchBar
     }
 
     // Restore scroll position after a pinch column change so the
@@ -398,7 +390,6 @@ fun GalleryScreen(
             } else {
                 val isTrashView = selectedFilter == "Trash"
                 val isHiddenView = selectedFilter == "Hidden"
-                val timelineVisible = !isTrashView && !isHiddenView
                 // key(gridColumns) forces the grid to fully re-create and
                 // re-measure every tile when the column count changes,
                 // so aspectRatio(1f) computes the correct height for the
@@ -433,6 +424,239 @@ fun GalleryScreen(
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
 
+                    // The search controls live inside the scrolling grid, so
+                    // a vertical gesture over them scrolls the results.
+                    item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }, key = "search-controls") {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            // Collapsible Search Bar & Filters (Drop Down)
+                            AnimatedVisibility(
+                                visible = !selectionModeActive,
+                                enter = androidx.compose.animation.expandVertically() + fadeIn(),
+                                exit = androidx.compose.animation.shrinkVertically() + fadeOut()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 12.dp)
+                                ) {
+                                    // Search Bar
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp)
+                                    ) {
+                                        TextField(
+                                            value = searchText,
+                                            onValueChange = viewModel::onSearchTextChange,
+                                            interactionSource = searchInteractionSource,
+                                            modifier = Modifier.fillMaxWidth(),
+                                            placeholder = { Text(stringResource(R.string.gallery_search_placeholder), style = MaterialTheme.typography.bodyLarge) },
+                                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.gallery_cd_search)) },
+                                            trailingIcon = {
+                                                if (searchText.isNotEmpty()) {
+                                                    IconButton(
+                                                        onClick = { viewModel.clearSearchQuery() },
+                                                        modifier = Modifier.size(48.dp)
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Default.Close,
+                                                            contentDescription = stringResource(R.string.gallery_search_clear_query)
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                                imeAction = androidx.compose.ui.text.input.ImeAction.Search
+                                            ),
+                                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                                                onSearch = {
+                                                    viewModel.submitSearch(searchText)
+                                                }
+                                            ),
+                                            shape = RoundedCornerShape(24.dp),
+                                            colors = TextFieldDefaults.colors(
+                                                focusedIndicatorColor = Color.Transparent,
+                                                unfocusedIndicatorColor = Color.Transparent,
+                                                disabledIndicatorColor = Color.Transparent,
+                                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                            ),
+                                            singleLine = true
+                                        )
+                                    }
+
+                                    // Filters appear only while the search bar is in
+                                    // use, or when a filter beyond All is active so the
+                                    // current view stays indicated and one tap away
+                                    // from being cleared.
+                                    val filtersRelevant = searchFocused || selectedFilter != "All"
+                                    androidx.compose.animation.AnimatedVisibility(visible = filtersRelevant) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                                    ) {
+                                        val filters = listOf("All", "Images", "Notes", "Audio", "Bookmarks", "Collections", "Trash", "Hidden")
+                                        filters.forEach { filter ->
+                                                val isSelected = selectedFilter == filter
+                                                val filterLabel = when (filter) {
+                                                    "All" -> stringResource(R.string.gallery_filter_all)
+                                                    "Images" -> stringResource(R.string.gallery_filter_images)
+                                                    "Notes" -> stringResource(R.string.gallery_filter_notes)
+                                                    "Audio" -> stringResource(R.string.gallery_filter_audio)
+                                                    "Bookmarks" -> stringResource(R.string.gallery_filter_bookmarks)
+                                                    "Collections" -> stringResource(R.string.gallery_filter_collections)
+                                                    "Trash" -> stringResource(R.string.gallery_filter_trash)
+                                                    "Hidden" -> stringResource(R.string.gallery_filter_hidden)
+                                                    else -> filter
+                                                }
+                                                FilterChip(
+                                                    selected = isSelected,
+                                                    onClick = { viewModel.onFilterSelected(filter) },
+                                                    label = { Text(filterLabel) },
+                                                    colors = FilterChipDefaults.filterChipColors(
+                                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                                    ),
+                                                    border = FilterChipDefaults.filterChipBorder(
+                                                        enabled = true,
+                                                        selected = isSelected,
+                                                        borderColor = if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
+                                                    )
+                                                )
+                                        }
+                                    }
+                                    }
+
+                                    // Thin, non-blocking hint while a query resolves.
+                                    if (isSearching) {
+                                        androidx.compose.material3.LinearProgressIndicator(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp)
+                                                .height(2.dp),
+                                            color = MaterialTheme.colorScheme.primary,
+                                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                                        )
+                                    }
+
+                                    // Active query + filter, always visible and resettable.
+                                    if (hasActiveSearch) {
+                                        Row(
+                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = if (searchText.isBlank()) {
+                                                    stringResource(
+                                                        R.string.gallery_search_active_filter,
+                                                        galleryFilterLabel(selectedFilter)
+                                                    )
+                                                } else {
+                                                    stringResource(
+                                                        R.string.gallery_search_active_summary,
+                                                        searchText.trim(),
+                                                        galleryFilterLabel(selectedFilter)
+                                                    )
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(onClick = { viewModel.clearSearchAndFilters() }) {
+                                                Text(stringResource(R.string.gallery_search_reset))
+                                            }
+                                        }
+                                    }
+
+                                    // Recent searches: stored on device only, wipeable here.
+                                    if (searchFocused && searchText.isBlank() && recentQueries.isNotEmpty()) {
+                                        Row(
+                                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.gallery_recent_queries_title),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            TextButton(onClick = { viewModel.clearRecentQueries() }) {
+                                                Text(stringResource(R.string.gallery_recent_queries_clear))
+                                            }
+                                        }
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 16.dp)
+                                        ) {
+                                            recentQueries.forEach { query ->
+                                                AssistChip(
+                                                    onClick = {
+                                                        viewModel.onSearchTextChange(query)
+                                                    },
+                                                    label = { Text(query, maxLines = 1) },
+                                                    leadingIcon = {
+                                                        Icon(
+                                                            Icons.Default.History,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Timeline zoom: days / months / years sections; visible only
+                            // while the search flow is active so the home stays clean.
+                            if (searchFocused && !selectionModeActive && memories.isNotEmpty() && selectedFilter != "Collections" && selectedFilter != "Trash" && selectedFilter != "Hidden") {
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                                ) {
+                                    listOf(
+                                        TimelineZoom.DAYS to stringResource(R.string.timeline_zoom_days),
+                                        TimelineZoom.MONTHS to stringResource(R.string.timeline_zoom_months),
+                                        TimelineZoom.YEARS to stringResource(R.string.timeline_zoom_years)
+                                    ).forEach { (zoom, label) ->
+                                        FilterChip(
+                                            selected = timelineZoom == zoom,
+                                            onClick = { timelineZoom = zoom },
+                                            label = { Text(label) },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                            ),
+                                            border = FilterChipDefaults.filterChipBorder(
+                                                enabled = true,
+                                                selected = timelineZoom == zoom,
+                                                borderColor = if (timelineZoom == zoom) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
+                                            )
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = stringResource(R.string.gallery_pinch_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
                     if (isHiddenView && !hiddenUnlocked) {
                         // Never render hidden items while the gate is closed.
                         item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }, key = "hidden-locked") {
@@ -652,14 +876,17 @@ fun GalleryScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            // Search Icon (Visible when Search Bar is hidden)
+                            // Search Icon: appears once the user scrolled the
+                            // search controls out of view and brings them back.
                             AnimatedVisibility(
-                                visible = !isSearchBarVisible,
+                                visible = scrolledAwayFromTop,
                                 enter = fadeIn(),
                                 exit = fadeOut()
                             ) {
                                 IconButton(
-                                    onClick = { isSearchBarVisible = true }
+                                    onClick = {
+                                        coroutineScope.launch { gridState.animateScrollToItem(0) }
+                                    }
                                 ) {
                                     Icon(
                                         Icons.Default.Search,
@@ -769,233 +996,6 @@ fun GalleryScreen(
                     }
                 }
 
-                // Collapsible Search Bar & Filters (Drop Down)
-                AnimatedVisibility(
-                    visible = isSearchBarVisible && !selectionModeActive,
-                    enter = androidx.compose.animation.expandVertically() + fadeIn(),
-                    exit = androidx.compose.animation.shrinkVertically() + fadeOut()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
-                    ) {
-                        // Search Bar
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                        ) {
-                            TextField(
-                                value = searchText,
-                                onValueChange = viewModel::onSearchTextChange,
-                                interactionSource = searchInteractionSource,
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = { Text(stringResource(R.string.gallery_search_placeholder), style = MaterialTheme.typography.bodyLarge) },
-                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = stringResource(R.string.gallery_cd_search)) },
-                                trailingIcon = {
-                                    if (searchText.isNotEmpty()) {
-                                        IconButton(
-                                            onClick = { viewModel.clearSearchQuery() },
-                                            modifier = Modifier.size(48.dp)
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Close,
-                                                contentDescription = stringResource(R.string.gallery_search_clear_query)
-                                            )
-                                        }
-                                    }
-                                },
-                                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                                    imeAction = androidx.compose.ui.text.input.ImeAction.Search
-                                ),
-                                keyboardActions = androidx.compose.foundation.text.KeyboardActions(
-                                    onSearch = {
-                                        viewModel.submitSearch(searchText)
-                                    }
-                                ),
-                                shape = RoundedCornerShape(24.dp),
-                                colors = TextFieldDefaults.colors(
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent,
-                                    disabledIndicatorColor = Color.Transparent,
-                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                                ),
-                                singleLine = true
-                            )
-                        }
-
-                        // Filters appear only while the search bar is in
-                        // use, or when a filter beyond All is active so the
-                        // current view stays indicated and one tap away
-                        // from being cleared.
-                        val filtersRelevant = searchFocused || selectedFilter != "All"
-                        androidx.compose.animation.AnimatedVisibility(visible = filtersRelevant) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 4.dp)
-                        ) {
-                            val filters = listOf("All", "Images", "Notes", "Audio", "Bookmarks", "Collections", "Trash", "Hidden")
-                            filters.forEach { filter ->
-                                    val isSelected = selectedFilter == filter
-                                    val filterLabel = when (filter) {
-                                        "All" -> stringResource(R.string.gallery_filter_all)
-                                        "Images" -> stringResource(R.string.gallery_filter_images)
-                                        "Notes" -> stringResource(R.string.gallery_filter_notes)
-                                        "Audio" -> stringResource(R.string.gallery_filter_audio)
-                                        "Bookmarks" -> stringResource(R.string.gallery_filter_bookmarks)
-                                        "Collections" -> stringResource(R.string.gallery_filter_collections)
-                                        "Trash" -> stringResource(R.string.gallery_filter_trash)
-                                        "Hidden" -> stringResource(R.string.gallery_filter_hidden)
-                                        else -> filter
-                                    }
-                                    FilterChip(
-                                        selected = isSelected,
-                                        onClick = { viewModel.onFilterSelected(filter) },
-                                        label = { Text(filterLabel) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                        ),
-                                        border = FilterChipDefaults.filterChipBorder(
-                                            enabled = true,
-                                            selected = isSelected,
-                                            borderColor = if (isSelected) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
-                                        )
-                                    )
-                            }
-                        }
-                        }
-
-                        // Thin, non-blocking hint while a query resolves.
-                        if (isSearching) {
-                            androidx.compose.material3.LinearProgressIndicator(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                                    .height(2.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                            )
-                        }
-
-                        // Active query + filter, always visible and resettable.
-                        if (hasActiveSearch) {
-                            Row(
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = if (searchText.isBlank()) {
-                                        stringResource(
-                                            R.string.gallery_search_active_filter,
-                                            galleryFilterLabel(selectedFilter)
-                                        )
-                                    } else {
-                                        stringResource(
-                                            R.string.gallery_search_active_summary,
-                                            searchText.trim(),
-                                            galleryFilterLabel(selectedFilter)
-                                        )
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(onClick = { viewModel.clearSearchAndFilters() }) {
-                                    Text(stringResource(R.string.gallery_search_reset))
-                                }
-                            }
-                        }
-
-                        // Recent searches: stored on device only, wipeable here.
-                        if (searchFocused && searchText.isBlank() && recentQueries.isNotEmpty()) {
-                            Row(
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.gallery_recent_queries_title),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(onClick = { viewModel.clearRecentQueries() }) {
-                                    Text(stringResource(R.string.gallery_recent_queries_clear))
-                                }
-                            }
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp)
-                            ) {
-                                recentQueries.forEach { query ->
-                                    AssistChip(
-                                        onClick = {
-                                            viewModel.onSearchTextChange(query)
-                                        },
-                                        label = { Text(query, maxLines = 1) },
-                                        leadingIcon = {
-                                            Icon(
-                                                Icons.Default.History,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Timeline zoom: days / months / years sections; visible only
-                // while the search flow is active so the home stays clean.
-                if (searchFocused && !selectionModeActive && memories.isNotEmpty() && selectedFilter != "Collections" && selectedFilter != "Trash" && selectedFilter != "Hidden") {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                    ) {
-                        listOf(
-                            TimelineZoom.DAYS to stringResource(R.string.timeline_zoom_days),
-                            TimelineZoom.MONTHS to stringResource(R.string.timeline_zoom_months),
-                            TimelineZoom.YEARS to stringResource(R.string.timeline_zoom_years)
-                        ).forEach { (zoom, label) ->
-                            FilterChip(
-                                selected = timelineZoom == zoom,
-                                onClick = { timelineZoom = zoom },
-                                label = { Text(label) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = timelineZoom == zoom,
-                                    borderColor = if (timelineZoom == zoom) Color.Transparent else MaterialTheme.colorScheme.outlineVariant
-                                )
-                            )
-                        }
-                    }
-                    Text(
-                        text = stringResource(R.string.gallery_pinch_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp)
-                    )
-                }
             }
         }
 
@@ -1241,7 +1241,6 @@ fun GalleryScreen(
         }
     }
 }
-
 @Composable
 private fun MemoryOptionsSheet(
     memory: MemoryEntity,

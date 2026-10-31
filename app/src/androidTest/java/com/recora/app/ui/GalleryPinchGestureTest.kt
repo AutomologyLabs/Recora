@@ -8,31 +8,44 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Live gesture check: pinching out on the gallery grid steps the timeline
- * zoom from Days to Months (the "Today" section header becomes a month).
+ * Live gesture checks for the gallery grid:
+ * - pinching out steps the timeline zoom from Days to Months
+ * - a vertical swipe over the search area scrolls the results
  */
 @RunWith(AndroidJUnit4::class)
 class GalleryPinchGestureTest {
 
-    @Test
-    fun pinchOutSwitchesTimelineToMonths() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val device = UiDevice.getInstance(instrumentation)
-
+    private fun gallery(): UiDevice {
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        device.executeShellCommand("cmd statusbar collapse")
         device.executeShellCommand("am start -n com.recora.app/.MainActivity")
         device.wait(Until.hasObject(By.pkg("com.recora.app").depth(0)), 15_000)
         Thread.sleep(3_000)
         device.pressBack() // dismiss any first-launch permission dialog
         Thread.sleep(1_000)
+        return device
+    }
+
+    @Test
+    fun pinchOutSwitchesTimelineToMonths() {
+        val device = gallery()
 
         val hasTodayBefore = device.findObject(By.text("Today")) != null
 
-        injectPinchOut(instrumentation, cx = 540f, cy = 1300f, startHalf = 80f, endHalf = 460f)
+        injectPinchOut(
+            InstrumentationRegistry.getInstrumentation(),
+            cx = 540f,
+            cy = 1300f,
+            startHalf = 80f,
+            endHalf = 460f
+        )
         Thread.sleep(2_000)
 
         val todayGone = device.findObject(By.text("Today")) == null
@@ -41,6 +54,43 @@ class GalleryPinchGestureTest {
             "Pinch-out should switch the timeline to Months " +
                 "(todayBefore=$hasTodayBefore, todayGone=$todayGone, monthHeader=$hasMonthHeader)",
             todayGone || hasMonthHeader
+        )
+    }
+
+    /**
+     * The search controls are part of the scrolling grid, so a swipe that
+     * starts on the search field scrolls the results instead of being
+     * swallowed by the fixed header.
+     */
+    @Test
+    fun swipeOverSearchAreaScrollsTheResults() {
+        val device = gallery()
+
+        val search = device.wait(Until.findObject(By.desc("Search")), 5_000)
+        assertNotNull("The gallery must show the search field", search)
+        val before = search!!.visibleBounds
+
+        // Nothing to scroll in an empty gallery, so the check would be moot.
+        val hasContentBelow = device
+            .findObjects(By.clazz("android.widget.TextView"))
+            .any { it.visibleBounds.top > before.bottom && !it.text.isNullOrBlank() }
+        assumeTrue("The gallery has no content below the search field", hasContentBelow)
+
+        device.swipe(
+            before.centerX(),
+            before.centerY(),
+            before.centerX(),
+            before.centerY() - 700,
+            30
+        )
+        Thread.sleep(1_500)
+
+        val after = device.findObject(By.desc("Search"))
+        val scrolled = after == null || after.visibleBounds.top < before.top
+        assertTrue(
+            "A swipe over the search area must scroll the results " +
+                "(before=$before, after=${after?.visibleBounds})",
+            scrolled
         )
     }
 
