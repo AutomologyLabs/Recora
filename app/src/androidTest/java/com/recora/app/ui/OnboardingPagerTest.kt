@@ -14,6 +14,7 @@ import com.recora.app.ui.screens.OnboardingPager
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 
 /**
@@ -25,8 +26,12 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class OnboardingPagerTest {
 
+    private val composeRule = createComposeRule()
+
     @get:Rule
-    val composeRule = createComposeRule()
+    val rules: RuleChain = RuleChain
+        .outerRule(ForegroundAppRule())
+        .around(composeRule)
 
     private var completions = 0
 

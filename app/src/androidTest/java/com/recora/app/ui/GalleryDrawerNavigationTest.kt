@@ -61,6 +61,18 @@ class GalleryDrawerNavigationTest {
         return bounds.width() > 0 && bounds.height() > 0 && bounds.left >= 0
     }
 
+    /**
+     * The scrim is the narrow clickable strip next to the drawer sheet.
+     */
+    private fun scrim(device: UiDevice): UiObject2 =
+        device.findObjects(By.pkg("com.recora.app").clazz("android.view.View"))
+            .firstOrNull { node ->
+                val bounds = node.visibleBounds
+                bounds.width() in 1 until (device.displayWidth / 2) &&
+                    bounds.left > 0 && bounds.right >= device.displayWidth
+            }
+            ?: error("drawer scrim not found")
+
     @Test
     fun singleTapOpensDrawerAndTasksNavigates() {
         val device = device()
@@ -116,7 +128,7 @@ class GalleryDrawerNavigationTest {
         // Tapping outside closes the drawer without any action.
         drawerButton(device).click()
         assertTrue(device.wait(Until.hasObject(By.text("Tasks")), 3_000))
-        device.click(device.displayWidth - 20, device.displayHeight / 2)
+        scrim(device).click()
         assertTrue(
             "Outside tap must close the drawer",
             device.wait(Until.gone(By.text("Tasks")), 3_000)

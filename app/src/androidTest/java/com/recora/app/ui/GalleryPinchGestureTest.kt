@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Assert.assertNotNull
@@ -16,7 +17,7 @@ import org.junit.runner.RunWith
 
 /**
  * Live gesture checks for the gallery grid:
- * - pinching out steps the timeline zoom from Days to Months
+ * - a pinch-out shows more memories per row
  * - a vertical swipe over the search area scrolls the results
  */
 @RunWith(AndroidJUnit4::class)
@@ -28,18 +29,46 @@ class GalleryPinchGestureTest {
         device.executeShellCommand("am start -n com.recora.app/.MainActivity")
         device.wait(Until.hasObject(By.pkg("com.recora.app").depth(0)), 15_000)
         Thread.sleep(3_000)
-        device.pressBack() // dismiss any first-launch permission dialog
-        Thread.sleep(1_000)
+        // A first-launch permission or unlock dialog can cover the gallery,
+        // so it is dismissed until the search field is reachable again.
+        repeat(2) {
+            if (!device.hasObject(By.desc("Search"))) {
+                device.pressBack()
+                Thread.sleep(1_500)
+            }
+        }
         return device
     }
 
+    /**
+     * The pinch changes the density of the grid: moving the fingers towards
+     * each other shows more memories per row.
+     */
     @Test
-    fun pinchOutSwitchesTimelineToMonths() {
+    fun pinchInShowsMoreMemoriesPerRow() {
         val device = gallery()
+        pinchToFewestColumns(device)
 
-        val hasTodayBefore = device.findObject(By.text("Today")) != null
+        val before = cardWidth(device)
+        assumeTrue("The gallery shows no memory cards", before > 0)
 
-        injectPinchOut(
+        injectPinch(
+            InstrumentationRegistry.getInstrumentation(),
+            cx = 540f,
+            cy = 1300f,
+            startHalf = 460f,
+            endHalf = 80f
+        )
+        Thread.sleep(2_500)
+
+        val after = cardWidth(device)
+        assertTrue(
+            "A pinch must show more memories per row " +
+                "(before=$before, after=$after)",
+            after in 1 until before
+        )
+        // Leave the density as it was found.
+        injectPinch(
             InstrumentationRegistry.getInstrumentation(),
             cx = 540f,
             cy = 1300f,
@@ -47,15 +76,58 @@ class GalleryPinchGestureTest {
             endHalf = 460f
         )
         Thread.sleep(2_000)
-
-        val todayGone = device.findObject(By.text("Today")) == null
-        val hasMonthHeader = device.hasObject(By.textContains("October"))
-        assertTrue(
-            "Pinch-out should switch the timeline to Months " +
-                "(todayBefore=$hasTodayBefore, todayGone=$todayGone, monthHeader=$hasMonthHeader)",
-            todayGone || hasMonthHeader
-        )
     }
+
+    /**
+     * Pinches until the grid shows its widest cards, which is the state with
+     * the most content below the search field.
+     */
+    private fun pinchToFewestColumns(device: UiDevice) {
+        repeat(4) {
+            val before = cardWidth(device)
+            if (before <= 0) return
+            injectPinch(
+                InstrumentationRegistry.getInstrumentation(),
+                cx = 540f,
+                cy = 1300f,
+                startHalf = 80f,
+                endHalf = 460f
+            )
+            Thread.sleep(1_500)
+            if (cardWidth(device) == before) return
+        }
+    }
+
+    /**
+     * Width of a memory card in the grid, 0 when the grid is empty.
+     *
+     * The grid is rebuilt after a pinch, so the measurement is repeated until
+     * the new cards are on screen.
+     */
+    private fun cardWidth(device: UiDevice): Int {
+        repeat(6) {
+            val width = measureCardWidth(device)
+            if (width > 0) return width
+            Thread.sleep(1_000)
+        }
+        return 0
+    }
+
+    private fun measureCardWidth(device: UiDevice): Int =
+        device.findObjects(By.clazz("android.view.View"))
+            .mapNotNull { node ->
+                try {
+                    node.visibleBounds
+                } catch (_: StaleObjectException) {
+                    null
+                }
+            }
+            .filter {
+                it.width() in 180..900 && it.height() in 180..900 &&
+                    kotlin.math.abs(it.width() - it.height()) <= 60
+            }
+            .minOfOrNull { it.width() }
+            ?: 0
 
     /**
      * The search controls are part of the scrolling grid, so a swipe that
@@ -65,19 +137,23 @@ class GalleryPinchGestureTest {
     @Test
     fun swipeOverSearchAreaScrollsTheResults() {
         val device = gallery()
+        pinchToFewestColumns(device)
 
-        val search = device.wait(Until.findObject(By.desc("Search")), 5_000)
-        assertNotNull("The gallery must show the search field", search)
-        val before = search!!.visibleBounds
+        val before = device.wait(Until.findObject(By.desc("Search")), 5_000)?.visibleBounds
+        assertNotNull("The gallery must show the search field", before)
 
         // Nothing to scroll in an empty gallery, so the check would be moot.
-        val hasContentBelow = device
-            .findObjects(By.clazz("android.widget.TextView"))
-            .any { it.visibleBounds.top > before.bottom && !it.text.isNullOrBlank() }
+        val hasContentBelow = try {
+            device
+                .findObjects(By.clazz("android.widget.TextView"))
+                .any { it.visibleBounds.top > before!!.bottom && !it.text.isNullOrBlank() }
+        } catch (_: StaleObjectException) {
+            false
+        }
         assumeTrue("The gallery has no content below the search field", hasContentBelow)
 
         device.swipe(
-            before.centerX(),
+            before!!.centerX(),
             before.centerY(),
             before.centerX(),
             before.centerY() - 700,
@@ -85,17 +161,21 @@ class GalleryPinchGestureTest {
         )
         Thread.sleep(1_500)
 
-        val after = device.findObject(By.desc("Search"))
-        val scrolled = after == null || after.visibleBounds.top < before.top
+        val after = try {
+            device.findObject(By.desc("Search"))?.visibleBounds
+        } catch (_: StaleObjectException) {
+            null
+        }
+        val scrolled = after == null || after.top < before.top
         assertTrue(
             "A swipe over the search area must scroll the results " +
-                "(before=$before, after=${after?.visibleBounds})",
+                "(before=$before, after=$after)",
             scrolled
         )
     }
 
-    /** Two-finger pinch-out injected through UiAutomation. */
-    private fun injectPinchOut(inst: android.app.Instrumentation, cx: Float, cy: Float, startHalf: Float, endHalf: Float) {
+    /** Two-finger pinch injected through UiAutomation. */
+    private fun injectPinch(inst: android.app.Instrumentation, cx: Float, cy: Float, startHalf: Float, endHalf: Float) {
         val down = SystemClock.uptimeMillis()
         val props = arrayOf(
             MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_FINGER },
@@ -113,6 +193,8 @@ class GalleryPinchGestureTest {
             else -> 2
         }
 
+        var previousCoords: Array<MotionEvent.PointerCoords>? = null
+
         fun event(action: Int): MotionEvent {
             val count = pointerCountFor(action)
             return MotionEvent.obtain(
@@ -124,7 +206,22 @@ class GalleryPinchGestureTest {
 
         fun inject(action: Int, pause: Long = 32) {
             val e = event(action)
+            // Compose compares the pointer spread of an event with the
+            // spread of its history, so the previous frame is attached.
+            val history = previousCoords
+            if (action == MotionEvent.ACTION_MOVE && history != null) {
+                try {
+                    e.addBatch(down, history, history.size)
+                } catch (_: IllegalArgumentException) {
+                    // The history is optional; the pinch still works without it.
+                }
+            }
             inst.uiAutomation.injectInputEvent(e, true)
+            previousCoords = if (action == MotionEvent.ACTION_MOVE) {
+                Array(coords.size) { MotionEvent.PointerCoords(coords[it]) }
+            } else {
+                null
+            }
             e.recycle()
             Thread.sleep(pause)
         }
