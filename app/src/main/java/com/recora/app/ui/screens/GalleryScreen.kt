@@ -82,7 +82,6 @@ import java.time.ZoneId
 import java.util.Locale
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -329,15 +328,19 @@ fun GalleryScreen(
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            GalleryDrawerContent(
-                selectedFilter = selectedFilter,
-                indexingFailed = indexingCounts.failed,
-                onSelectFilter = { filter -> closeDrawer { viewModel.onFilterSelected(filter) } },
-                onTasks = { closeDrawer { navController.navigate(Screen.TaskManager.createRoute()) } },
-                onActivityStats = { closeDrawer { showStatsSheet = true } },
-                onIndexingStatus = { closeDrawer { showIndexingSheet = true } },
-                onSettings = { closeDrawer { navController.navigate(Screen.Settings.route) } }
-            )
+            // The sheet keeps the drawer narrow and leaves the rest of the
+            // screen as a scrim that closes the drawer when it is tapped.
+            ModalDrawerSheet {
+                GalleryDrawerContent(
+                    selectedFilter = selectedFilter,
+                    indexingFailed = indexingCounts.failed,
+                    onSelectFilter = { filter -> closeDrawer { viewModel.onFilterSelected(filter) } },
+                    onTasks = { closeDrawer { navController.navigate(Screen.TaskManager.createRoute()) } },
+                    onActivityStats = { closeDrawer { showStatsSheet = true } },
+                    onIndexingStatus = { closeDrawer { showIndexingSheet = true } },
+                    onSettings = { closeDrawer { navController.navigate(Screen.Settings.route) } }
+                )
+            }
         }
     ) {
     Scaffold(
@@ -1832,22 +1835,32 @@ private fun Modifier.pinchZoomDetector(
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
             var zoomAccumulator = 1f
-            var multiTouchSeen = false
+            var previousSpread = 0f
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                val pressedCount = event.changes.count { it.pressed }
-                if (pressedCount >= 2) {
-                    multiTouchSeen = true
-                    zoomAccumulator *= event.calculateZoom()
+                val pressed = event.changes.filter { it.pressed }
+                if (pressed.size >= 2) {
+                    // The distance between the fingers is compared with the
+                    // distance of the previous frame, which works for every
+                    // pointer event source.
+                    val spread = (pressed[0].position - pressed[1].position).getDistance()
+                    if (previousSpread > 0f && spread > 0f) {
+                        zoomAccumulator *= spread / previousSpread
+                    }
+                    previousSpread = spread
                     // Two fingers: the grid must not fight the pinch with a scroll.
                     event.changes.forEach { it.consume() }
                     if (zoomAccumulator > 1.75f) {
                         onZoomOut()
                         zoomAccumulator = 1f
+                        previousSpread = 0f
                     } else if (zoomAccumulator < 0.6f) {
                         onZoomIn()
                         zoomAccumulator = 1f
+                        previousSpread = 0f
                     }
+                } else {
+                    previousSpread = 0f
                 }
                 if (event.changes.none { it.pressed }) break
             }
