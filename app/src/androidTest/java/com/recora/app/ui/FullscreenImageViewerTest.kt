@@ -25,6 +25,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import java.io.File
 
@@ -36,8 +37,12 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class FullscreenImageViewerTest {
 
+    private val composeTestRule = createComposeRule()
+
     @get:Rule
-    val composeTestRule = createComposeRule()
+    val rules: RuleChain = RuleChain
+        .outerRule(ForegroundAppRule())
+        .around(composeTestRule)
 
     private var shownPage: ViewerPage? = null
     private var dismissCalls = 0
