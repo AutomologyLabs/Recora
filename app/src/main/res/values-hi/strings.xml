@@ -669,4 +669,6 @@
     <string name="import_batch_retry">विफल को फिर कोशिश करें</string>
     <string name="import_progress_staging">%2$d में से %1$d इमेज तैयार हो रही हैं</string>
     <string name="import_failed_count">%1$d इमेज इम्पोर्ट नहीं हो सकीं</string>
+    <string name="nav_gallery">गैलरी</string>
+    <string name="gallery_cd_open_navigation">नेविगेशन मेनू खोलें</string>
 </resources>

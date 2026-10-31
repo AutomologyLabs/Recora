@@ -669,4 +669,6 @@
     <string name="import_batch_retry">重试失败项</string>
     <string name="import_progress_staging">正在准备 %2$d 张图片中的第 %1$d 张</string>
     <string name="import_failed_count">有 %1$d 张图片无法导入</string>
+    <string name="nav_gallery">图库</string>
+    <string name="gallery_cd_open_navigation">打开导航菜单</string>
 </resources>
