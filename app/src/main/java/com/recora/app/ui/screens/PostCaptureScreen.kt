@@ -2,6 +2,7 @@ package com.recora.app.ui.screens
 
 import android.content.Context
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -140,6 +141,19 @@ fun PostCaptureScreen(
     val batchState by creationViewModel.batchState.collectAsState()
     val stagingState by creationViewModel.stagingState.collectAsState()
 
+    // Leaving before the import choice was made must not leave the staged
+    // copies behind, so the cleanup runs before the screen is closed.
+    val leaveComposer: (() -> Unit) -> Unit = { afterCleanup ->
+        coroutineScope.launch {
+            creationViewModel.discardPendingImport()
+            afterCleanup()
+        }
+    }
+
+    BackHandler {
+        leaveComposer { navController.popBackStack() }
+    }
+
     // Adds staged images to the current draft.
     val appendStagedImages: (List<String>) -> Unit = { staged ->
         staged.forEach { creationViewModel.addDraftImageUri(it) }
@@ -265,8 +279,10 @@ fun PostCaptureScreen(
                 title = { Text(if (isEditMode) stringResource(R.string.post_capture_edit_title) else stringResource(R.string.post_capture_new_title)) },
                 actions = {
                     IconButton(onClick = {
-                        navController.popBackStack(route = Screen.Gallery.route, inclusive = false)
-                        creationViewModel.resetState()
+                        leaveComposer {
+                            navController.popBackStack(route = Screen.Gallery.route, inclusive = false)
+                            creationViewModel.resetState()
+                        }
                     }) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close))
                     }
