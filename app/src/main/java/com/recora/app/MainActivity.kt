@@ -9,7 +9,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.lifecycle.lifecycleScope
 import com.recora.app.data.repository.MemoryRepository
 import com.recora.app.data.repository.SettingsRepository
@@ -33,7 +33,7 @@ class MainActivity : FragmentActivity() {
     lateinit var pendingImportStore: PendingImportStore
 
     // Number of staged images from a multi-image share, ready for the composer.
-    private var sharedPendingImages by mutableStateOf(0)
+    private var sharedPendingImages by mutableIntStateOf(0)
 
     override fun onResume() {
         super.onResume()
