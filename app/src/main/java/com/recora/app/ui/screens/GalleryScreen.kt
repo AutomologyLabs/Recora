@@ -1205,26 +1205,25 @@ private fun MemoryOptionsSheet(
                 }
             }
             else -> {
+                Button(
+                    onClick = { showDeleteMediaDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.gallery_button_delete_media))
+                }
+                Spacer(modifier = Modifier.height(8.dp))
 
-        Button(
-            onClick = { showDeleteMediaDialog = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.gallery_button_delete_media))
-        }
-        Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = { showDeleteFullMemoryDialog = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(stringResource(R.string.gallery_button_delete_full_memory))
+                }
+                Spacer(modifier = Modifier.height(16.dp))
 
-        Button(
-            onClick = { showDeleteFullMemoryDialog = true },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.gallery_button_delete_full_memory))
-        }
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.common_dismiss))
-        }
+                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.common_dismiss))
+                }
             }
         }
     }
