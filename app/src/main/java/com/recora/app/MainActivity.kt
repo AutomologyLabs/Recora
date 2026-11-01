@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import com.recora.app.data.repository.MemoryRepository
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.importer.PendingImportStore
+import com.recora.app.importer.sharedImageUris
 import com.recora.app.navigation.AppNavigation
 import com.recora.app.ui.theme.RecoraTheme
 import dagger.hilt.android.AndroidEntryPoint
@@ -128,12 +129,7 @@ class MainActivity : FragmentActivity() {
             // Several shared images go through the same staging and import
             // pipeline as images picked in the app.
             Intent.ACTION_SEND_MULTIPLE -> {
-                val uris = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
-                    ?.mapNotNull {
-                        com.recora.app.utils.InputGuard.sanitizeSharedImageUri(it, "$packageName.provider")
-                    }
-                    ?.map { it.toString() }
-                    .orEmpty()
+                val uris = sharedImageUris(intent, "$packageName.provider")
                 if (uris.isEmpty()) null else SharedData(imageUris = uris)
             }
             else -> null
