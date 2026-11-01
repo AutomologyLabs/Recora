@@ -94,4 +94,17 @@ class FileUtilsFingerprintTest {
             }
         }
     }
+
+    /**
+     * The photo picker hands out the media id instead of the name.
+     *
+     * The id is not a name, so it must never end up as one.
+     */
+    @Test
+    fun aMediaIdIsNotAName() {
+        assertTrue(isMediaId("1000402306.jpg"))
+        assertTrue(isMediaId("1000402306"))
+        assertFalse(isMediaId("imp_1.jpg"))
+        assertFalse(isMediaId("Screenshot_2026-11-01-12-00-00.png"))
+    }
 }
