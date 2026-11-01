@@ -2,6 +2,7 @@ package com.recora.app.utils
 
 import android.content.Context
 import android.net.Uri
+import android.provider.MediaStore
 import android.util.Log
 import com.recora.app.domain.identity.ContentFingerprint
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -23,6 +24,7 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "FileUtils"
 private const val MAX_IMAGE_DOWNLOAD_BYTES = 10L * 1024 * 1024 // 10 MB
+private val UNSAFE_FILE_CHARS = Regex("[\\\\/:*?\"<>|]")
 
 data class FingerprintedFile(val uri: Uri, val fingerprint: ContentFingerprint)
 
@@ -93,7 +95,11 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 }
                 val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
                 val uuid = java.util.UUID.randomUUID().toString().substring(0, 8)
-                val fileName = "${fileType.uppercase()}_${timeStamp}_${uuid}$fileExtension"
+                // The original name travels with the copy: it tells a
+                // screenshot from a photo, and the uuid keeps the name unique.
+                val originalStem = sourceStem(uri)
+                val namePart = originalStem?.let { "_$it" } ?: ""
+                val fileName = "${fileType.uppercase()}_${timeStamp}_${uuid}$namePart$fileExtension"
                 // One folder per media kind keeps app-private storage organized
                 val targetDir = when (fileType) {
                     "image" -> File(context.filesDir, "images")
@@ -136,6 +142,55 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
     }
 
     private data class CopyResult(val uri: Uri, val fingerprint: ContentFingerprint?)
+
+    /**
+     * The name of the source media without its extension.
+     *
+     * A picked file is copied into app storage before the memory exists, so
+     * the original name is the only proof left of what the media was.
+     */
+    private fun sourceStem(uri: Uri): String? = try {
+        val displayName = when (uri.scheme) {
+            "content" -> displayNameOf(uri) ?: displayNameFromMediaId(uri)
+            "file" -> uri.lastPathSegment
+            else -> null
+        }
+        displayName
+            ?.substringBeforeLast('.', displayName)
+            ?.replace(UNSAFE_FILE_CHARS, "_")
+            ?.trim()
+            ?.take(60)
+            ?.takeIf { it.isNotBlank() }
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The display name a provider reports for a media row. */
+    private fun displayNameOf(uri: Uri): String? =
+        context.contentResolver.query(
+            uri,
+            arrayOf(MediaStore.MediaColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            val index = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+            val name = if (index >= 0) cursor.getString(index) else null
+            // The photo picker reports the media id instead of the name.
+            name?.takeIf { it.any { char -> !char.isDigit() } }
+        }
+
+    /**
+     * The display name of a picked photo.
+     *
+     * The picker serves its own URI, which reports the media id; the name of
+     * that photo lives in the gallery row with the same id.
+     */
+    private fun displayNameFromMediaId(uri: Uri): String? {
+        val id = uri.lastPathSegment?.toLongOrNull() ?: return null
+        return displayNameOf(Uri.parse("${MediaStore.Images.Media.EXTERNAL_CONTENT_URI}/$id"))
+    }
 
     /**
      * Returns the app-private file for [uri] when it already is one, so the
