@@ -24,32 +24,12 @@ import javax.inject.Inject
 @HiltViewModel
 class MemoryDetailViewModel @Inject constructor(
     private val memoryRepository: MemoryRepository,
-    private val hiddenGate: com.recora.app.domain.HiddenGateController,
     private val settingsRepository: com.recora.app.data.repository.SettingsRepository,
     private val textEmbedder: com.recora.app.ai.MediaPipeTextEmbedder
 ) : ViewModel() {
 
     private val _memory = MutableStateFlow<MemoryEntity?>(null)
     val memory: StateFlow<MemoryEntity?> = _memory.asStateFlow()
-
-    // ==================== HIDDEN VIEW GATE ====================
-    // Deep links (recora://detail/{id}) can land on a hidden memory; the
-    // shared gate state enforces the same PIN / device-lock check here.
-
-    val hiddenUnlocked = hiddenGate.unlocked
-    val hiddenHasPin = hiddenGate.hasPin
-    val hiddenUseDeviceLock = hiddenGate.useDeviceLock
-
-    suspend fun refreshHiddenGate() {
-        hiddenGate.refresh()
-    }
-
-    fun checkHiddenPin(pin: String): Boolean = hiddenGate.verify(pin)
-
-    fun unlockHiddenWithDeviceLock() {
-        hiddenGate.unlockWithDeviceLock()
-    }
-
 
     val relatedMemories: StateFlow<List<MemoryEntity>> =
         combine(

@@ -20,10 +20,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import androidx.lifecycle.DefaultLifecycleObserver
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
-import com.recora.app.domain.HiddenGateController
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
@@ -47,9 +43,6 @@ class RecoraApplication : Application(), Configuration.Provider, ImageLoaderFact
     lateinit var memoryRepository: MemoryRepository
 
     @Inject
-    lateinit var hiddenGate: HiddenGateController
-
-    @Inject
     lateinit var crashReporter: com.recora.app.ai.ondevice.CrashReporter
 
     private val applicationScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -61,14 +54,6 @@ class RecoraApplication : Application(), Configuration.Provider, ImageLoaderFact
 
     override fun onCreate() {
         super.onCreate()
-
-        // Leaving the app locks the hidden-view gate everywhere, so a deep
-        // link from another app can never ride on an old unlock.
-        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStop(owner: LifecycleOwner) {
-                hiddenGate.lock()
-            }
-        })
 
         // Captures any uncaught exception to local storage as the process
         // dies; the Support button shares them with the diagnostic report.

@@ -155,7 +155,7 @@ class ScreenshotObserver @Inject constructor(
         // history that predates Recora's capture watching is never backfilled.
         val baselineSeconds = settingsRepository.captureBaselineSecondsFlow.first()
         val (selection, selectionArgs) = captureBackfillSelection(baselineSeconds)
-        val indexedBySource = memoryDao.getAllMemoriesIncludingHidden()
+        val indexedBySource = memoryDao.getAllMemories()
             .first()
             .mapNotNull { memory -> memory.originalMediaUri?.let { it to memory } }
             .toMap()
@@ -259,8 +259,7 @@ class ScreenshotObserver @Inject constructor(
     }
 
     private fun isScreenshotName(displayName: String): Boolean =
-        displayName.contains("screenshot", ignoreCase = true) &&
-            !displayName.contains("thumbnail", ignoreCase = true)
+        com.recora.app.domain.isScreenshotName(displayName)
 }
 
 /**

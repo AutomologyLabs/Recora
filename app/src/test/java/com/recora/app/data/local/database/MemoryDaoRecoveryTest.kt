@@ -44,7 +44,7 @@ class MemoryDaoRecoveryTest {
         val reclaimed = database.memoryDao().reclaimInterruptedProcessing()
 
         assertEquals(2, reclaimed)
-        val statuses = database.memoryDao().getAllMemoriesIncludingHidden()
+        val statuses = database.memoryDao().getAllMemories()
             .firstOrNull()
             .orEmpty()
             .associate { it.id to it.status }

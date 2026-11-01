@@ -36,25 +36,14 @@ class MemoryDaoVisibilityTest {
     }
 
     @Test
-    fun hiddenMemoriesQueryReturnsOnlyHiddenNotTrashed() = runBlocking {
-        insertMemory(id = 1, hidden = false)
-        insertMemory(id = 2, hidden = true)
-        insertMemory(id = 3, hidden = true, trashedAt = 5_000L)
-
-        val hidden = database.memoryDao().getHiddenMemories().first()
-
-        assertEquals(listOf(2), hidden.map { it.id })
-    }
-
-    @Test
-    fun creationTimestampsExcludeTrashedAndHidden() = runBlocking {
+    fun creationTimestampsExcludeTrashed() = runBlocking {
         insertMemory(id = 1)
-        insertMemory(id = 2, hidden = true)
+        insertMemory(id = 2)
         insertMemory(id = 3, trashedAt = 5_000L)
 
         val timestamps = database.memoryDao().getAllCreationTimestamps().first()
 
-        assertEquals(listOf(1L), timestamps)
+        assertEquals(listOf(1L, 2L), timestamps)
     }
 
     @Test
@@ -71,57 +60,38 @@ class MemoryDaoVisibilityTest {
     }
 
     @Test
-    fun pulseQueryExcludesHiddenAndTrashed() = runBlocking {
+    fun pulseQueryExcludesTrashed() = runBlocking {
         insertMemory(id = 1)
-        insertMemory(id = 2, hidden = true)
+        insertMemory(id = 2)
         insertMemory(id = 3, trashedAt = 5_000L)
         val dueDate = "2030-01-01"
-        database.taskDao().insertTask(
-            com.recora.app.data.local.entity.TaskEntity(
-                memoryId = 1,
-                title = "task one",
-                description = "",
-                dueDate = dueDate,
-                dueTime = null,
-                priority = "MEDIUM",
-                status = "PENDING",
-                type = "TODO"
+        listOf(
+            1 to "task one",
+            2 to "task two",
+            3 to "task three"
+        ).forEach { (memoryId, title) ->
+            database.taskDao().insertTask(
+                com.recora.app.data.local.entity.TaskEntity(
+                    memoryId = memoryId,
+                    title = title,
+                    description = "",
+                    dueDate = dueDate,
+                    dueTime = null,
+                    priority = "MEDIUM",
+                    status = "PENDING",
+                    type = "TODO"
+                )
             )
-        )
-        database.taskDao().insertTask(
-            com.recora.app.data.local.entity.TaskEntity(
-                memoryId = 2,
-                title = "task two",
-                description = "",
-                dueDate = dueDate,
-                dueTime = null,
-                priority = "MEDIUM",
-                status = "PENDING",
-                type = "TODO"
-            )
-        )
-        database.taskDao().insertTask(
-            com.recora.app.data.local.entity.TaskEntity(
-                memoryId = 3,
-                title = "task three",
-                description = "",
-                dueDate = dueDate,
-                dueTime = null,
-                priority = "MEDIUM",
-                status = "PENDING",
-                type = "TODO"
-            )
-        )
+        }
 
         val pulses: List<PulseMemory> = database.memoryDao().getPulseMemories(dueDate)
 
-        assertEquals(listOf(1), pulses.map { it.memory.id })
+        assertEquals(listOf(1, 2), pulses.map { it.memory.id })
         assertTrue(pulses.first().taskDueDate == dueDate)
     }
 
     private suspend fun insertMemory(
         id: Int,
-        hidden: Boolean = false,
         trashedAt: Long? = null,
         originalUri: String? = null
     ) {
@@ -138,7 +108,6 @@ class MemoryDaoVisibilityTest {
                 aiActions = null,
                 creationTimestamp = id.toLong(),
                 status = "COMPLETED",
-                isHidden = hidden,
                 trashedAt = trashedAt,
                 originalMediaUri = originalUri
             )

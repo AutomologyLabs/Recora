@@ -53,7 +53,6 @@ data class MemoryEntity(
     // Metadata
     val creationTimestamp: Long,
     val status: String, // e.g., "PENDING", "PROCESSING", "COMPLETED", "FAILED"
-    val isHidden: Boolean = false,
     
     // Legacy chat columns kept for schema/backup compatibility (chat feature
     // removed in DB v27). Not written by current business logic; v27 folds

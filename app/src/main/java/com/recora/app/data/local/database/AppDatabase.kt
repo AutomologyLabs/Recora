@@ -20,7 +20,7 @@ import com.recora.app.data.local.entity.MemoryCollectionCrossRef
         CollectionEntity::class,
         MemoryCollectionCrossRef::class
     ],
-    version = 27,
+    version = 28,
     exportSchema = true
 )
 @TypeConverters(TagListConverter::class, com.recora.app.data.local.converters.ActionListConverter::class, com.recora.app.data.local.converters.IntListConverter::class)
@@ -120,6 +120,15 @@ abstract class AppDatabase : RoomDatabase() {
                 // Child table first: it holds the FK to chats
                 database.execSQL("DROP TABLE IF EXISTS chat_messages")
                 database.execSQL("DROP TABLE IF EXISTS chats")
+            }
+        }
+
+        // The Hidden view was removed from the product. The flag is dropped,
+        // so a memory that was hidden before becomes a normal memory again
+        // instead of disappearing with the feature.
+        val MIGRATION_27_28 = object : androidx.room.migration.Migration(27, 28) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE memories DROP COLUMN isHidden")
             }
         }
 

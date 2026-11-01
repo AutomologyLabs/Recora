@@ -68,10 +68,6 @@ class MemoryRepository @Inject constructor(
         return memoryDao.getTrashedMemories()
     }
 
-    fun getHiddenMemories(): Flow<List<MemoryEntity>> {
-        return memoryDao.getHiddenMemories()
-    }
-
     fun getMemory(id: Int): Flow<MemoryEntity?> {
         return memoryDao.getMemoryById(id)
     }
@@ -389,12 +385,18 @@ class MemoryRepository @Inject constructor(
         return analysisResult.map { aiAnalysis ->
             val existingMemory = memoryDao.getMemoryById(memoryId).first() // Get the existing memory
             existingMemory?.let {
+                // The source knows what the media is; the enrichment only
+                // guesses, so a photo must not keep a screenshot label.
+                val isScreenshot = com.recora.app.domain.isScreenshotName(it.sourceName)
                 val updatedMemory = it.copy(
-                    aiTitle = aiAnalysis.title,
+                    aiTitle = com.recora.app.domain.correctedImageTitle(aiAnalysis.title, isScreenshot),
                     aiSummary = aiAnalysis.summary,
                     // Merge so metadata-derived seed tags (time, location) survive
                     // alongside the AI-generated content tags for search.
-                    aiTags = mergeTags(it.aiTags, aiAnalysis.tags),
+                    aiTags = com.recora.app.domain.correctedTags(
+                        mergeTags(it.aiTags, aiAnalysis.tags),
+                        isScreenshot
+                    ),
                     aiImageAnalysis = aiAnalysis.imageAnalysis,
                     aiAudioTranscription = aiAnalysis.audioTranscription,
                     aiActions = aiAnalysis.actions,
@@ -486,19 +488,11 @@ class MemoryRepository @Inject constructor(
     }
 
     suspend fun deletePermanently(memory: MemoryEntity) {
-        memory.imageUri?.let { uriString ->
-            val uri = Uri.parse(uriString)
-            if (uri.scheme == "file") { // Only delete app-internal files
-                fileUtils.deleteFile(uri)
-            }
-        }
-        memory.audioFilePath?.let { uriString ->
-            val uri = Uri.parse(uriString)
-            if (uri.scheme == "file") { // Only delete app-internal files
-                fileUtils.deleteFile(uri)
-            }
-        }
-        memory.videoFilePath?.let { uriString ->
+        // Every app-owned copy goes, not only the cover image: a grouped
+        // memory keeps its other images in imageUris.
+        val appOwnedFiles = ((memory.imageUris ?: listOfNotNull(memory.imageUri)) +
+            listOfNotNull(memory.audioFilePath, memory.videoFilePath)).distinct()
+        for (uriString in appOwnedFiles) {
             val uri = Uri.parse(uriString)
             if (uri.scheme == "file") { // Only delete app-internal files
                 fileUtils.deleteFile(uri)
@@ -574,44 +568,6 @@ class MemoryRepository @Inject constructor(
                 imageUri = updatedImageUri,
                 audioFilePath = updatedAudioFilePath
             )
-            memoryDao.updateMemory(updatedMemory)
-            WidgetRefreshManager.refreshWidget(context)
-        }
-    }
-
-    /**
-     * Permanently deletes every hidden memory. Used by the forgot-PIN reset.
-     * Only app-owned copies and rows are removed; the user's original media
-     * in the system gallery is never touched.
-     */
-    suspend fun purgeAllHiddenMemories(): Int {
-        val hidden = memoryDao.getHiddenMemories().first()
-        for (memory in hidden) {
-            memory.imageUris.orEmpty().forEach { uriString ->
-                Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
-            }
-            memory.imageUri?.let { uriString ->
-                Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
-            }
-            memory.audioFilePath?.let { uriString ->
-                Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
-            }
-            memory.videoFilePath?.let { uriString ->
-                Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
-            }
-            memoryDao.deleteMemory(memory)
-        }
-        if (hidden.isNotEmpty()) {
-            Log.d(TAG, "Purged ${hidden.size} hidden memories")
-            WidgetRefreshManager.refreshWidget(context)
-        }
-        return hidden.size
-    }
-
-    suspend fun hideMemory(memoryId: Int, hide: Boolean) {
-        val existingMemory = memoryDao.getMemoryById(memoryId).first()
-        existingMemory?.let { memory ->
-            val updatedMemory = memory.copy(isHidden = hide)
             memoryDao.updateMemory(updatedMemory)
             WidgetRefreshManager.refreshWidget(context)
         }

@@ -45,11 +45,7 @@ import androidx.navigation.NavController
 import com.recora.app.R
 import com.recora.app.navigation.Screen
 import com.recora.app.ui.components.MemoryCard
-import com.recora.app.ui.components.canUseBiometricOrDeviceCredential
-import com.recora.app.ui.components.rememberBiometricPrompt
 import com.recora.app.ui.components.memoryPlaceholderGradient
-import com.recora.app.ui.components.HiddenPinSetupDialog
-import com.recora.app.ui.components.HiddenPinVerifyDialog
 import com.recora.app.ui.viewmodels.GalleryViewModel
 import com.recora.app.data.local.entity.MemoryEntity
 import kotlinx.coroutines.launch
@@ -112,7 +108,7 @@ fun GalleryScreen(
     val localModelReady by viewModel.localModelReady.collectAsState()
     var timelineZoom by rememberSaveable { mutableStateOf(TimelineZoom.DAYS) }
     val sections = remember(memories, timelineZoom, selectedFilter) {
-        if (selectedFilter == "Trash" || selectedFilter == "Hidden") emptyList()
+        if (selectedFilter == "Trash") emptyList()
         else groupMemoriesByZoom(
             memories,
             timelineZoom,
@@ -137,39 +133,7 @@ fun GalleryScreen(
         }
     }
 
-    // ==================== HIDDEN VIEW GATE ====================
-    val hiddenHasPin by viewModel.hiddenHasPin.collectAsState()
-    val hiddenUnlocked by viewModel.hiddenUnlocked.collectAsState()
-    val hiddenUseDeviceLock by viewModel.hiddenUseDeviceLock.collectAsState()
     val appContext = androidx.compose.ui.platform.LocalContext.current
-    val deviceLockAvailable = remember(appContext) { canUseBiometricOrDeviceCredential(appContext) }
-    val promptDeviceLock = rememberBiometricPrompt { viewModel.unlockHiddenWithDeviceLock() }
-    val deviceLockTitle = stringResource(R.string.hidden_pin_use_device_lock)
-
-    fun launchDeviceLock() {
-        promptDeviceLock(deviceLockTitle)
-    }
-
-    // Leaving the Hidden view re-locks it; entering refreshes the stored PIN
-    // state so a freshly set or cleared PIN is always reflected.
-    LaunchedEffect(selectedFilter) {
-        if (selectedFilter == "Hidden") {
-            viewModel.refreshHiddenPinState()
-        } else {
-            viewModel.lockHidden()
-        }
-    }
-
-    val showHiddenGate = selectedFilter == "Hidden" && !hiddenUnlocked
-    var showForgotPinConfirm by remember { mutableStateOf(false) }
-
-    // When the user prefers device-lock auth, fire the system prompt the
-    // moment the gate appears instead of showing a PIN field.
-    LaunchedEffect(showHiddenGate, hiddenUseDeviceLock) {
-        if (showHiddenGate && hiddenUseDeviceLock && deviceLockAvailable) {
-            launchDeviceLock()
-        }
-    }
 
     val sheetState = rememberModalBottomSheetState()
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -218,6 +182,7 @@ fun GalleryScreen(
             // Since we don't know which specific memory caused it in the batch,
             // simplest specific retry or continue batch would be needed.
             // For now, re-triggering batch delete handles remaining selected items.
+            viewModel.retryPendingPermanentDelete()
             viewModel.deleteSelectedMemories()
         } else {
             viewModel.clearPendingDeletionIntent()
@@ -417,7 +382,6 @@ fun GalleryScreen(
                 }
             } else {
                 val isTrashView = selectedFilter == "Trash"
-                val isHiddenView = selectedFilter == "Hidden"
                 // key(gridColumns) forces the grid to fully re-create and
                 // re-measure every tile when the column count changes,
                 // so aspectRatio(1f) computes the correct height for the
@@ -526,7 +490,7 @@ fun GalleryScreen(
                                             .fillMaxWidth()
                                             .padding(horizontal = 16.dp, vertical = 4.dp)
                                     ) {
-                                        val filters = listOf("All", "Images", "Notes", "Audio", "Bookmarks", "Collections", "Trash", "Hidden")
+                                        val filters = listOf("All", "Images", "Notes", "Audio", "Bookmarks", "Collections", "Trash")
                                         filters.forEach { filter ->
                                                 val isSelected = selectedFilter == filter
                                                 val filterLabel = when (filter) {
@@ -537,7 +501,6 @@ fun GalleryScreen(
                                                     "Bookmarks" -> stringResource(R.string.gallery_filter_bookmarks)
                                                     "Collections" -> stringResource(R.string.gallery_filter_collections)
                                                     "Trash" -> stringResource(R.string.gallery_filter_trash)
-                                                    "Hidden" -> stringResource(R.string.gallery_filter_hidden)
                                                     else -> filter
                                                 }
                                                 FilterChip(
@@ -648,7 +611,7 @@ fun GalleryScreen(
 
                             // Timeline zoom: days / months / years sections; visible only
                             // while the search flow is active so the home stays clean.
-                            if (searchFocused && !selectionModeActive && memories.isNotEmpty() && selectedFilter != "Collections" && selectedFilter != "Trash" && selectedFilter != "Hidden") {
+                            if (searchFocused && !selectionModeActive && memories.isNotEmpty() && selectedFilter != "Collections" && selectedFilter != "Trash") {
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier
@@ -685,28 +648,17 @@ fun GalleryScreen(
                             }
                         }
                     }
-                    if (isHiddenView && !hiddenUnlocked) {
-                        // Never render hidden items while the gate is closed.
-                        item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }, key = "hidden-locked") {
-                            GalleryEmptyState(
-                                icon = Icons.Default.Lock,
-                                message = stringResource(R.string.hidden_locked_placeholder)
-                            )
-                        }
-                    } else if (isTrashView || isHiddenView) {
+                    if (isTrashView) {
                         item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }, key = "view-banner") {
                             ViewBanner(
-                                text = stringResource(
-                                    if (isTrashView) R.string.gallery_trash_banner
-                                    else R.string.gallery_hidden_banner
-                                ),
-                                icon = if (isTrashView) Icons.Default.DeleteOutline else Icons.Default.VisibilityOff
+                                text = stringResource(R.string.gallery_trash_banner),
+                                icon = Icons.Default.DeleteOutline
                             )
                         }
                     }
 
                     // Highlight Section
-                    if (highlightTag != null && highlightMemories.isNotEmpty() && !isTrashView && !isHiddenView && searchText.isBlank()) {
+                    if (highlightTag != null && highlightMemories.isNotEmpty() && !isTrashView && searchText.isBlank()) {
                         item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }) {
                             highlightMemories.firstOrNull()?.let { highlightMemory ->
                                 HighlightMemoryCard(
@@ -737,7 +689,7 @@ fun GalleryScreen(
 
                     if (memories.isEmpty()) {
                         item(span = { GridItemSpan(gridColumns.coerceIn(2, 5)) }, key = "empty-state") {
-                            if (!isTrashView && !isHiddenView && hasActiveSearch) {
+                            if (!isTrashView && hasActiveSearch) {
                                 GallerySearchEmptyState(
                                     query = searchText.trim(),
                                     filterLabel = galleryFilterLabel(selectedFilter),
@@ -747,23 +699,16 @@ fun GalleryScreen(
                                 )
                             } else {
                                 GalleryEmptyState(
-                                    icon = when {
-                                        isTrashView -> Icons.Default.DeleteOutline
-                                        isHiddenView -> Icons.Default.VisibilityOff
-                                        else -> Icons.Default.PhotoLibrary
-                                    },
+                                    icon = if (isTrashView) Icons.Default.DeleteOutline else Icons.Default.PhotoLibrary,
                                     message = stringResource(
-                                        when {
-                                            isTrashView -> R.string.gallery_trash_empty
-                                            isHiddenView -> R.string.gallery_hidden_empty
-                                            else -> R.string.gallery_empty_memories
-                                        }
+                                        if (isTrashView) R.string.gallery_trash_empty
+                                        else R.string.gallery_empty_memories
                                     )
                                 )
                             }
                         }
                     } else if (sections.isEmpty()) {
-                        // Trash and Hidden have no timeline sections; render flat.
+                        // The trash has no timeline sections; render flat.
                         items(memories, key = { it.id }) { memory ->
                             MemoryGridCard(
                                 memory = memory,
@@ -777,7 +722,6 @@ fun GalleryScreen(
                                 navController = navController,
                                 viewerContext = { memoryId -> galleryViewerContext(memoryId) },
                                 isTrashView = isTrashView,
-                                isHiddenView = isHiddenView,
                                 onOpenOptions = { memoryForOptions ->
                                     selectedMemoryForOptions = memoryForOptions
                                     showMemoryOptionsSheet = true
@@ -812,7 +756,6 @@ fun GalleryScreen(
                                     navController = navController,
                                     viewerContext = { memoryId -> galleryViewerContext(memoryId) },
                                     isTrashView = isTrashView,
-                                    isHiddenView = isHiddenView,
                                     onOpenOptions = { memoryForOptions ->
                                         selectedMemoryForOptions = memoryForOptions
                                         showMemoryOptionsSheet = true
@@ -927,7 +870,7 @@ fun GalleryScreen(
                         Spacer(modifier = Modifier.width(8.dp))
 
                             // Navigation drawer: Gallery, Tasks, Collections,
-                            // Activity Stats, Trash, Hidden, Indexing status
+                            // Activity Stats, Trash, Indexing status
                             // and Settings.
                             IconButton(
                                 onClick = { coroutineScope.launch { drawerState.open() } },
@@ -1089,7 +1032,6 @@ fun GalleryScreen(
                         viewModel = viewModel,
                         navController = navController,
                         isTrashView = selectedFilter == "Trash",
-                        isHiddenView = selectedFilter == "Hidden",
                         onShowUndo = showUndo
                     )
                 }
@@ -1120,84 +1062,12 @@ fun GalleryScreen(
                 }
             )
         }
-
-        // Hidden view gate. Shown whenever the Hidden filter is active while
-        // the view is locked. First visit offers PIN setup; later visits ask
-        // for the PIN, offer device-lock auth, and the forgot-PIN reset.
-        if (showHiddenGate) {
-            if (hiddenHasPin) {
-                HiddenPinVerifyDialog(
-                    onDismiss = { viewModel.onFilterSelected("All") },
-                    onVerify = { pin ->
-                        if (viewModel.checkHiddenPin(pin)) null
-                        else appContext.getString(R.string.hidden_pin_wrong)
-                    },
-                    onUseDeviceLock = {
-                        if (deviceLockAvailable) launchDeviceLock()
-                    },
-                    deviceLockAvailable = deviceLockAvailable,
-                    onForgot = { showForgotPinConfirm = true }
-                )
-            } else if (deviceLockAvailable) {
-                // Device lock is set up: skip the PIN dialog entirely and
-                // authenticate directly with fingerprint/face/PIN.
-                LaunchedEffect(Unit) {
-                    viewModel.setHiddenUseDeviceLock(true)
-                    launchDeviceLock()
-                }
-            } else {
-                HiddenPinSetupDialog(
-                    onDismiss = { viewModel.onFilterSelected("All") },
-                    onSave = { pin, confirm ->
-                        when (viewModel.setHiddenPin(pin, confirm)) {
-                            "format" -> appContext.getString(R.string.hidden_pin_error_format)
-                            "mismatch" -> appContext.getString(R.string.hidden_pin_error_mismatch)
-                            else -> null
-                        }
-                    },
-                    onUseDeviceLock = { },
-                    deviceLockAvailable = deviceLockAvailable
-                )
-            }
-        }
-
-        if (showForgotPinConfirm) {
-            AlertDialog(
-                onDismissRequest = { showForgotPinConfirm = false },
-                title = { Text(stringResource(R.string.hidden_pin_forgot)) },
-                text = { Text(stringResource(R.string.hidden_pin_forgot_warning)) },
-                confirmButton = {
-                    Button(onClick = {
-                        showForgotPinConfirm = false
-                        coroutineScope.launch {
-                            viewModel.forgotHiddenPin()
-                            android.widget.Toast.makeText(
-                                appContext,
-                                appContext.getString(R.string.hidden_pin_forgot_done),
-                                android.widget.Toast.LENGTH_LONG
-                            ).show()
-                        }
-                        viewModel.onFilterSelected("All")
-                    }) {
-                        Text(stringResource(R.string.common_delete))
-                    }
-                },
-                dismissButton = {
-                    Button(onClick = { showForgotPinConfirm = false }) {
-                        Text(stringResource(R.string.common_cancel))
-                    }
-                }
-            )
-        }
     }
     }
 }
 
 /**
  * Primary destinations of the app.
- *
- * The hidden view keeps its gate: picking it only switches the filter, the
- * gate still decides whether hidden memories are shown.
  */
 @Composable
 private fun GalleryDrawerContent(
@@ -1254,12 +1124,6 @@ private fun GalleryDrawerContent(
             onClick = { onSelectFilter("Trash") }
         )
         NavigationDrawerItem(
-            label = { Text(stringResource(R.string.gallery_filter_hidden)) },
-            selected = selectedFilter == "Hidden",
-            icon = { Icon(Icons.Default.VisibilityOff, contentDescription = null) },
-            onClick = { onSelectFilter("Hidden") }
-        )
-        NavigationDrawerItem(
             label = {
                 Text(
                     if (indexingFailed > 0) {
@@ -1289,12 +1153,10 @@ private fun MemoryOptionsSheet(
     viewModel: GalleryViewModel,
     navController: NavController,
     isTrashView: Boolean = false,
-    isHiddenView: Boolean = false,
     onShowUndo: (Int, () -> Unit) -> Unit = { _, _ -> }
 ) {
     var showDeleteMediaDialog by remember { mutableStateOf(false) }
     var showDeleteFullMemoryDialog by remember { mutableStateOf(false) }
-    var showHideMemoryPrompt by remember { mutableStateOf(false) } // For after media deletion
 
     Column(
         modifier = Modifier
@@ -1342,36 +1204,6 @@ private fun MemoryOptionsSheet(
                     Text(stringResource(R.string.common_dismiss))
                 }
             }
-            isHiddenView -> {
-                Button(
-                    onClick = {
-                        viewModel.unhideMemory(memory.id)
-                        onDismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.gallery_button_unhide))
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Button(
-                    onClick = {
-                        viewModel.deleteFullMemory(memory.id)
-                        onDismiss()
-                        onShowUndo(R.string.gallery_moved_to_trash) {
-                            viewModel.restoreFromTrash(memory.id)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(stringResource(R.string.gallery_button_move_to_trash))
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.common_dismiss))
-                }
-            }
             else -> {
 
         Button(
@@ -1387,23 +1219,6 @@ private fun MemoryOptionsSheet(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(stringResource(R.string.gallery_button_delete_full_memory))
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Button(
-            onClick = {
-                viewModel.hideMemory(memory.id)
-                // Leaving selection mode on after the item vanishes keeps a
-                // stale "1 selected" bar over the gallery.
-                viewModel.clearSelection()
-                onDismiss()
-                onShowUndo(R.string.gallery_memory_hidden) {
-                    viewModel.unhideMemory(memory.id)
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(stringResource(R.string.gallery_button_hide_memory))
         }
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -1421,13 +1236,17 @@ private fun MemoryOptionsSheet(
             onDismiss = { showDeleteMediaDialog = false },
             onConfirm = { deleteImage, deleteAudio ->
                 viewModel.deleteMedia(memory.id, deleteImage, deleteAudio)
-                // Check if all media is deleted to prompt for hiding
-                if ((deleteImage && memory.imageUri != null) && (deleteAudio && memory.audioFilePath != null)) {
-                    showHideMemoryPrompt = true
-                } else if (deleteImage && memory.imageUri != null && memory.audioFilePath == null) {
-                    showHideMemoryPrompt = true
-                } else if (deleteAudio && memory.audioFilePath != null && memory.imageUri == null) {
-                    showHideMemoryPrompt = true
+                // A memory without any media left has nothing to show, so it
+                // goes to the trash instead of staying in the gallery.
+                val imageGone = deleteImage && memory.imageUri != null
+                val audioGone = deleteAudio && memory.audioFilePath != null
+                val noMediaLeft = (imageGone && (audioGone || memory.audioFilePath == null)) ||
+                    (audioGone && memory.imageUri == null)
+                if (noMediaLeft) {
+                    viewModel.deleteFullMemory(memory.id)
+                    onShowUndo(R.string.gallery_moved_to_trash) {
+                        viewModel.restoreFromTrash(memory.id)
+                    }
                 }
                 showDeleteMediaDialog = false
                 onDismiss()
@@ -1438,19 +1257,44 @@ private fun MemoryOptionsSheet(
     if (showDeleteFullMemoryDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteFullMemoryDialog = false },
-            title = { Text(stringResource(R.string.gallery_dialog_confirm_delete_title)) },
-            text = { Text(stringResource(R.string.gallery_dialog_confirm_single_delete_body)) },
+            title = {
+                Text(
+                    stringResource(
+                        if (isTrashView) R.string.gallery_dialog_confirm_permanent_delete_title
+                        else R.string.gallery_dialog_confirm_delete_title
+                    )
+                )
+            },
+            text = {
+                Text(
+                    stringResource(
+                        if (isTrashView) R.string.gallery_dialog_confirm_permanent_delete_body
+                        else R.string.gallery_dialog_confirm_single_delete_body
+                    )
+                )
+            },
             confirmButton = {
                 Button(onClick = {
-                    viewModel.deleteFullMemory(memory.id)
-                    viewModel.clearSelection()
+                    if (isTrashView) {
+                        // A trashed memory is deleted for good; the undo
+                        // would put it back into the trash.
+                        viewModel.deletePermanently(memory.id)
+                    } else {
+                        viewModel.deleteFullMemory(memory.id)
+                        viewModel.clearSelection()
+                        onShowUndo(R.string.gallery_moved_to_trash) {
+                            viewModel.restoreFromTrash(memory.id)
+                        }
+                    }
                     showDeleteFullMemoryDialog = false
                     onDismiss()
-                    onShowUndo(R.string.gallery_moved_to_trash) {
-                        viewModel.restoreFromTrash(memory.id)
-                    }
                 }) {
-                    Text(stringResource(R.string.common_delete))
+                    Text(
+                        stringResource(
+                            if (isTrashView) R.string.gallery_button_delete_permanently
+                            else R.string.common_delete
+                        )
+                    )
                 }
             },
             dismissButton = {
@@ -1461,30 +1305,6 @@ private fun MemoryOptionsSheet(
         )
     }
 
-    if (showHideMemoryPrompt) {
-        AlertDialog(
-            onDismissRequest = { showHideMemoryPrompt = false },
-            title = { Text(stringResource(R.string.gallery_dialog_hide_title)) },
-            text = { Text(stringResource(R.string.gallery_dialog_hide_body)) },
-            confirmButton = {
-                Button(onClick = {
-                    viewModel.hideMemory(memory.id)
-                    showHideMemoryPrompt = false
-                    onDismiss()
-                    onShowUndo(R.string.gallery_memory_hidden) {
-                        viewModel.unhideMemory(memory.id)
-                    }
-                }) {
-                    Text(stringResource(R.string.gallery_button_hide))
-                }
-            },
-            dismissButton = {
-                Button(onClick = { showHideMemoryPrompt = false }) {
-                    Text(stringResource(R.string.gallery_button_keep_visible))
-                }
-            }
-        )
-    }
 }
 
 @Composable
@@ -1641,7 +1461,6 @@ private fun MemoryGridCard(
     navController: NavController,
     viewerContext: (Int) -> com.recora.app.domain.ViewerContext,
     isTrashView: Boolean = false,
-    isHiddenView: Boolean = false,
     onOpenOptions: (MemoryEntity) -> Unit = { }
 ) {
     val isSelected = selectedMemoryIds.contains(memory.id)
@@ -1651,16 +1470,16 @@ private fun MemoryGridCard(
         onClick = { clickedMemory ->
             when {
                 selectionModeActive -> onToggleSelection(clickedMemory.id)
-                isTrashView || isHiddenView -> onOpenOptions(clickedMemory)
+                isTrashView -> onOpenOptions(clickedMemory)
                 else -> navController.navigate(
                     Screen.Detail.createRoute(clickedMemory.id, viewerContext(clickedMemory.id))
                 )
             }
         },
         onLongClick = { longPressedMemory ->
-            if (!selectionModeActive && !isTrashView && !isHiddenView) {
+            if (!selectionModeActive && !isTrashView) {
                 onLongPressSelect(longPressedMemory.id)
-            } else if (isTrashView || isHiddenView) {
+            } else if (isTrashView) {
                 onOpenOptions(longPressedMemory)
             }
         }
@@ -1712,7 +1531,6 @@ private fun galleryFilterLabel(filter: String): String = when (filter) {
     "Bookmarks" -> stringResource(R.string.gallery_filter_bookmarks)
     "Collections" -> stringResource(R.string.gallery_filter_collections)
     "Trash" -> stringResource(R.string.gallery_filter_trash)
-    "Hidden" -> stringResource(R.string.gallery_filter_hidden)
     else -> filter
 }
 

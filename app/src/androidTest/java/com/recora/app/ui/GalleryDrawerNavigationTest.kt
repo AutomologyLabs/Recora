@@ -87,7 +87,7 @@ class GalleryDrawerNavigationTest {
         assertTrue(isOnScreen(device, "Tasks"))
         assertTrue(isOnScreen(device, "Collections"))
         assertTrue(isOnScreen(device, "Trash"))
-        assertTrue(isOnScreen(device, "Hidden"))
+        assertFalse("The Hidden destination must be gone", isOnScreen(device, "Hidden"))
         assertTrue(isOnScreen(device, "Settings"))
 
         // One tap on Tasks must navigate to the tasks screen.
