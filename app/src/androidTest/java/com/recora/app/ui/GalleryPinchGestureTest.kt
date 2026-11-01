@@ -23,14 +23,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class GalleryPinchGestureTest {
 
+    private companion object {
+        /** Memories that fill the grid well past the bottom of the screen. */
+        const val MEMORY_COUNT = 40
+    }
+
     private fun gallery(): UiDevice {
         val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         device.executeShellCommand("cmd statusbar collapse")
         device.executeShellCommand("am start -n com.recora.app/.MainActivity")
         device.wait(Until.hasObject(By.pkg("com.recora.app").depth(0)), 15_000)
         Thread.sleep(3_000)
-        // A first-launch permission or unlock dialog can cover the gallery,
-        // so it is dismissed until the search field is reachable again.
+        // A first-launch onboarding or permission dialog can cover the
+        // gallery, so it is dismissed until the search field is reachable.
+        device.findObject(By.text("Skip"))?.click()
+        Thread.sleep(2_000)
         repeat(2) {
             if (!device.hasObject(By.desc("Search"))) {
                 device.pressBack()
@@ -41,12 +48,33 @@ class GalleryPinchGestureTest {
     }
 
     /**
+     * The gallery with enough memories to scroll.
+     *
+     * The memories are added while the gallery is open, so the grid is longer
+     * than the screen and a scroll has something to move.
+     */
+    private fun galleryWithContent(): UiDevice {
+        // The gallery is opened first, so the app has created its database
+        // before the memories are written into it.
+        val device = gallery()
+        ImportTestSupport.seedMemories(
+            InstrumentationRegistry.getInstrumentation().targetContext,
+            MEMORY_COUNT
+        )
+        // The app watches its database, so the new memories show up without
+        // restarting it. The app is not stopped here, because the test runs
+        // in the app's process and would be killed with it.
+        Thread.sleep(3_000)
+        return device
+    }
+
+    /**
      * The pinch changes the density of the grid: moving the fingers towards
      * each other shows more memories per row.
      */
     @Test
     fun pinchInShowsMoreMemoriesPerRow() {
-        val device = gallery()
+        val device = galleryWithContent()
         pinchToFewestColumns(device)
 
         val before = cardWidth(device)
@@ -136,7 +164,7 @@ class GalleryPinchGestureTest {
      */
     @Test
     fun swipeOverSearchAreaScrollsTheResults() {
-        val device = gallery()
+        val device = galleryWithContent()
         pinchToFewestColumns(device)
 
         val before = device.wait(Until.findObject(By.desc("Search")), 5_000)?.visibleBounds
