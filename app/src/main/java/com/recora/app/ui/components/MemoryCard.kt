@@ -176,14 +176,6 @@ fun MemoryCard(
                             modifier = Modifier.size(16.dp)
                         )
                     }
-                    if (memory.isHidden) {
-                        Icon(
-                            imageVector = Icons.Outlined.VisibilityOff,
-                            contentDescription = stringResource(R.string.gallery_filter_hidden),
-                            tint = Color.White.copy(alpha = 0.7f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
                     if (memory.status == "PENDING") {
                         Icon(
                             imageVector = Icons.Default.HourglassEmpty,

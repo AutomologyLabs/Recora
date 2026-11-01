@@ -81,20 +81,20 @@ class ViewerNeighbourQueryTest {
     }
 
     @Test
-    fun galleryNeighboursSkipTrashedAndHiddenMemories() = runBlocking {
+    fun galleryNeighboursSkipTrashedMemories() = runBlocking {
         insertMemory(1, 100L)
-        insertMemory(2, 200L, hidden = true)
+        insertMemory(2, 200L)
         insertMemory(3, 300L, trashedAt = 5_000L)
         insertMemory(4, 400L)
 
         assertEquals(
-            listOf(4),
+            listOf(4, 2),
             database.memoryDao().getMemoryIdsBefore(timestamp = 100L, id = 1, limit = 10)
         )
-        // The hidden and the trashed memory are older than the anchor, so
-        // they would be in the list if they were not skipped.
+        // The trashed memory is newer than the anchor, so it would be in the
+        // list if it were not skipped.
         assertEquals(
-            listOf(1),
+            listOf(2, 1),
             database.memoryDao().getMemoryIdsAfter(timestamp = 400L, id = 4, limit = 10)
         )
     }
@@ -125,24 +125,24 @@ class ViewerNeighbourQueryTest {
     fun collectionListAndCollectionNeighboursAgree() = runBlocking {
         val collectionId = createCollection("Receipts")
         insertMemory(1, 100L)
-        insertMemory(2, 200L, hidden = true)
+        insertMemory(2, 200L)
         insertMemory(3, 300L, trashedAt = 5_000L)
         insertMemory(4, 400L)
         listOf(1, 2, 3, 4).forEach { addToCollection(it, collectionId) }
 
-        // A trashed or hidden memory is not part of the collection list, and
-        // the viewer must not page into it either.
+        // A trashed memory is not part of the collection list, and the
+        // viewer must not page into it either.
         val collection = database.collectionDao().getMemoriesForCollection(collectionId).first().map { it.id }
-        assertEquals(listOf(4, 1), collection)
+        assertEquals(listOf(4, 2, 1), collection)
 
         assertEquals(
-            listOf(4),
+            listOf(4, 2),
             database.collectionDao().getCollectionMemoryIdsBefore(collectionId, 100L, 1, 10)
         )
-        // The hidden and the trashed memory are older than the anchor, so
-        // they would be in the list if they were not skipped.
+        // The trashed memory is newer than the anchor, so it would be in the
+        // list if it were not skipped.
         assertEquals(
-            listOf(1),
+            listOf(2, 1),
             database.collectionDao().getCollectionMemoryIdsAfter(collectionId, 400L, 4, 10)
         )
     }
@@ -172,7 +172,6 @@ class ViewerNeighbourQueryTest {
     private suspend fun insertMemory(
         id: Int,
         timestamp: Long,
-        hidden: Boolean = false,
         trashedAt: Long? = null
     ) {
         database.memoryDao().insertMemory(
@@ -189,7 +188,6 @@ class ViewerNeighbourQueryTest {
                 aiActions = null,
                 creationTimestamp = timestamp,
                 status = "COMPLETED",
-                isHidden = hidden,
                 trashedAt = trashedAt
             )
         )

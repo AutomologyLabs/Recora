@@ -30,9 +30,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.recora.app.R
-import com.recora.app.ui.components.HiddenGateLockedContent
-import com.recora.app.ui.components.canUseBiometricOrDeviceCredential
-import com.recora.app.ui.components.rememberBiometricPrompt
 import com.recora.app.ui.components.sheets.ImageImportChoiceSheet
 import com.recora.app.importer.ImportChoice
 import com.recora.app.importer.ImportMode
@@ -68,47 +65,6 @@ fun PostCaptureScreen(
 ) {
     val isEditMode = memoryId != null
     val memory by updateViewModel.memory.collectAsState()
-
-    // ==================== HIDDEN VIEW GATE ====================
-    // The recora://post-capture-edit deep link can land on a hidden memory;
-    // nothing from it renders until the same PIN or device-lock check used
-    // by the gallery has passed.
-    val hiddenUnlocked by updateViewModel.hiddenUnlocked.collectAsState()
-    val hiddenHasPin by updateViewModel.hiddenHasPin.collectAsState()
-    val hiddenUseDeviceLock by updateViewModel.hiddenUseDeviceLock.collectAsState()
-    val needsHiddenGate = isEditMode && memory?.isHidden == true && !hiddenUnlocked
-
-    LaunchedEffect(memory?.isHidden == true) {
-        if (memory?.isHidden == true) updateViewModel.refreshHiddenGate()
-    }
-
-    val gateContext = LocalContext.current
-    val gateDeviceLockAvailable = remember(gateContext) { canUseBiometricOrDeviceCredential(gateContext) }
-    val promptDeviceLock = rememberBiometricPrompt { updateViewModel.unlockHiddenWithDeviceLock() }
-    val deviceLockTitle = stringResource(R.string.hidden_pin_use_device_lock)
-    LaunchedEffect(needsHiddenGate, hiddenUseDeviceLock) {
-        if (needsHiddenGate && hiddenUseDeviceLock && gateDeviceLockAvailable) {
-            promptDeviceLock(deviceLockTitle)
-        }
-    }
-
-    if (needsHiddenGate) {
-        val appContext = LocalContext.current
-        HiddenGateLockedContent(
-            hasPin = hiddenHasPin,
-            deviceLockAvailable = gateDeviceLockAvailable,
-            onDismiss = { navController.navigateUp() },
-            onVerify = { pin ->
-                if (updateViewModel.checkHiddenPin(pin)) null
-                else appContext.getString(R.string.hidden_pin_wrong)
-            },
-            onSetup = { _, _ -> appContext.getString(R.string.hidden_pin_wrong) },
-            onUseDeviceLock = {
-                promptDeviceLock(deviceLockTitle)
-            }
-        )
-        return
-    }
 
     val draftImageUris by creationViewModel.draftImageUris.collectAsState()
     val draftAudioUri by creationViewModel.draftAudioUri.collectAsState()

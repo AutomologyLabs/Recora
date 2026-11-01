@@ -51,8 +51,8 @@ object ImportTestSupport {
                 db.execSQL(
                     "insert into memories " +
                         "(userText, imageUri, imageUris, isAutoCapture, " +
-                        "creationTimestamp, status, isHidden, type) " +
-                        "values (?, ?, ?, 0, ?, 'COMPLETED', 0, 'MEMORY')",
+                        "creationTimestamp, status, type) " +
+                        "values (?, ?, ?, 0, ?, 'COMPLETED', 'MEMORY')",
                     arrayOf<Any>(
                         "seeded memory ${index + 1}",
                         image,

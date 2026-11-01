@@ -25,20 +25,14 @@ interface MemoryDao {
     @Delete
     suspend fun deleteMemory(memory: MemoryEntity)
 
-    @Query("SELECT * FROM memories WHERE isHidden = 0 AND trashedAt IS NULL ORDER BY creationTimestamp DESC, id DESC")
-    fun getAllMemories(): Flow<List<MemoryEntity>>
-
     @Query("SELECT * FROM memories WHERE trashedAt IS NULL ORDER BY creationTimestamp DESC, id DESC")
-    fun getAllMemoriesIncludingHidden(): Flow<List<MemoryEntity>>
+    fun getAllMemories(): Flow<List<MemoryEntity>>
 
     @Query("SELECT * FROM memories ORDER BY creationTimestamp DESC")
     fun getAllMemoriesForExport(): Flow<List<MemoryEntity>>
 
     @Query("SELECT * FROM memories WHERE trashedAt IS NOT NULL ORDER BY trashedAt DESC")
     fun getTrashedMemories(): Flow<List<MemoryEntity>>
-
-    @Query("SELECT * FROM memories WHERE isHidden = 1 AND trashedAt IS NULL ORDER BY creationTimestamp DESC, id DESC")
-    fun getHiddenMemories(): Flow<List<MemoryEntity>>
 
     /**
      * Ids of the live memories that come before the given one in gallery
@@ -47,7 +41,7 @@ interface MemoryDao {
      */
     @Query("""
         SELECT id FROM memories
-        WHERE isHidden = 0 AND trashedAt IS NULL
+        WHERE trashedAt IS NULL
           AND (creationTimestamp > :timestamp OR (creationTimestamp = :timestamp AND id > :id))
         ORDER BY creationTimestamp DESC, id DESC
         LIMIT :limit
@@ -59,7 +53,7 @@ interface MemoryDao {
      */
     @Query("""
         SELECT id FROM memories
-        WHERE isHidden = 0 AND trashedAt IS NULL
+        WHERE trashedAt IS NULL
           AND (creationTimestamp < :timestamp OR (creationTimestamp = :timestamp AND id < :id))
         ORDER BY creationTimestamp DESC, id DESC
         LIMIT :limit
@@ -90,7 +84,7 @@ interface MemoryDao {
     @Query("SELECT * FROM memories WHERE id = :id")
     fun getMemoryById(id: Int): Flow<MemoryEntity?>
 
-    @Query("SELECT * FROM memories WHERE id IN (:ids) AND isHidden = 0 AND trashedAt IS NULL")
+    @Query("SELECT * FROM memories WHERE id IN (:ids) AND trashedAt IS NULL")
     fun getMemoriesByIds(ids: List<Int>): Flow<List<MemoryEntity>>
 
     @Query("SELECT * FROM memories WHERE originalMediaUri = :uri")
@@ -111,14 +105,13 @@ interface MemoryDao {
         INNER JOIN tasks as t ON m.id = t.memoryId
         WHERE t.dueDate >= :currentDate
         AND t.isCompleted = 0
-        AND m.isHidden = 0
         AND m.trashedAt IS NULL
         ORDER BY t.dueDate ASC, t.dueTime ASC
         LIMIT 10
     """)
     suspend fun getPulseMemories(currentDate: String): List<com.recora.app.data.local.model.PulseMemory>
 
-    @Query("SELECT creationTimestamp FROM memories WHERE isHidden = 0 AND trashedAt IS NULL")
+    @Query("SELECT creationTimestamp FROM memories WHERE trashedAt IS NULL")
     fun getAllCreationTimestamps(): Flow<List<Long>>
 }
 

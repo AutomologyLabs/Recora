@@ -50,12 +50,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.recora.app.R
-import com.recora.app.ui.components.canUseBiometricOrDeviceCredential
-import com.recora.app.ui.components.rememberBiometricPrompt
 import com.recora.app.data.local.entity.MemoryEntity
 import com.recora.app.data.remote.dto.ActionDto
 import com.recora.app.ui.components.AudioPlayer
-import com.recora.app.ui.components.HiddenGateLockedContent
 import com.recora.app.ui.components.FullscreenImageViewer
 import com.recora.app.ui.components.MarkdownText
 import com.recora.app.ui.components.sheets.AddTaskSheet
@@ -114,50 +111,6 @@ fun MemoryDetailScreen(
     val audioCurrentTime by viewModel.audioCurrentTime.collectAsState()
     val audioTotalTime by viewModel.audioTotalTime.collectAsState()
     val context = LocalContext.current
-
-    // ==================== HIDDEN VIEW GATE ====================
-    // Deep links (recora://detail/{id}) can land directly on a hidden
-    // memory. Nothing from the memory renders until the same PIN or
-    // device-lock check used by the gallery has passed.
-    val hiddenUnlocked by viewModel.hiddenUnlocked.collectAsState()
-    val hiddenHasPin by viewModel.hiddenHasPin.collectAsState()
-    val hiddenUseDeviceLock by viewModel.hiddenUseDeviceLock.collectAsState()
-    val needsHiddenGate = memory?.isHidden == true && !hiddenUnlocked
-
-    LaunchedEffect(memory?.isHidden == true) {
-        if (memory?.isHidden == true) viewModel.refreshHiddenGate()
-    }
-
-    val deviceLockAvailable = remember(context) { canUseBiometricOrDeviceCredential(context) }
-    val promptDeviceLock = rememberBiometricPrompt { viewModel.unlockHiddenWithDeviceLock() }
-    val deviceLockTitle = stringResource(R.string.hidden_pin_use_device_lock)
-    LaunchedEffect(needsHiddenGate, hiddenUseDeviceLock) {
-        if (needsHiddenGate && hiddenUseDeviceLock && deviceLockAvailable) {
-            promptDeviceLock(deviceLockTitle)
-        }
-    }
-
-    if (needsHiddenGate) {
-        // When no PIN is set and device lock is available, authenticate
-        // directly with biometric instead of showing any PIN dialog.
-        if (!hiddenHasPin && deviceLockAvailable) {
-            LaunchedEffect(Unit) { promptDeviceLock(deviceLockTitle) }
-        }
-        HiddenGateLockedContent(
-            hasPin = hiddenHasPin || deviceLockAvailable,
-            deviceLockAvailable = deviceLockAvailable,
-            onDismiss = { navController.navigateUp() },
-            onVerify = { pin ->
-                if (viewModel.checkHiddenPin(pin)) null
-                else context.getString(R.string.hidden_pin_wrong)
-            },
-            onSetup = { _, _ -> context.getString(R.string.hidden_pin_wrong) },
-            onUseDeviceLock = {
-                promptDeviceLock(deviceLockTitle)
-            }
-        )
-        return
-    }
 
     val pendingDeletionIntent by viewModel.pendingDeletionIntent.collectAsState()
     val deletionComplete by viewModel.deletionComplete.collectAsState()

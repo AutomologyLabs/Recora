@@ -9,7 +9,6 @@ import com.recora.app.search.HybridSearchEngine
 import com.recora.app.search.LexicalSearchEngine
 import com.recora.app.search.toIndexedContent
 import com.recora.app.ai.MediaPipeTextEmbedder
-import com.recora.app.utils.PinHasher
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -35,7 +34,6 @@ class GalleryViewModel @Inject constructor(
     private val settingsRepository: com.recora.app.data.repository.SettingsRepository,
     private val textEmbedder: MediaPipeTextEmbedder,
     private val gson: com.google.gson.Gson,
-    private val hiddenGate: com.recora.app.domain.HiddenGateController,
     private val pendingImportStore: com.recora.app.importer.PendingImportStore
 ) : ViewModel() {
 
@@ -105,7 +103,10 @@ class GalleryViewModel @Inject constructor(
 
     private val _pendingDeletionIntent = MutableStateFlow<android.app.PendingIntent?>(null)
     val pendingDeletionIntent = _pendingDeletionIntent.asStateFlow()
-    
+
+    /** The permanent delete that waits for the consent of the system dialog. */
+    private val _pendingPermanentDeleteId = MutableStateFlow<Int?>(null)
+
     // Heatmap Data derived from timestamps
     // We fetch Flow<List<Long>> and convert to Map<LocalDate, Int>
     val heatMapData: StateFlow<Map<java.time.LocalDate, Int>> = memoryRepository.getAllCreationTimestamps()
@@ -138,13 +139,6 @@ class GalleryViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
-    val hiddenMemories: StateFlow<List<MemoryEntity>> = memoryRepository.getHiddenMemories()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
-
     private val _memories = memoryRepository.getMemories()
 
     @OptIn(FlowPreview::class)
@@ -155,9 +149,8 @@ class GalleryViewModel @Inject constructor(
         _searchText.debounce { if (it.isBlank()) 0L else 250L },
         _memories,
         _selectedFilter,
-        trashedMemories,
-        hiddenMemories
-    ) { text, allMemories, filter, trashed, hidden ->
+        trashedMemories
+    ) { text, allMemories, filter, trashed ->
         val filteredBySearch = if (text.isBlank()) {
             allMemories
         } else {
@@ -185,7 +178,6 @@ class GalleryViewModel @Inject constructor(
             "Audio" -> filteredBySearch.filter { it.audioFilePath != null }
             "Bookmarks" -> filteredBySearch.filter { it.bookmarkUrl != null }
             "Trash" -> trashed
-            "Hidden" -> hidden
             "Collections" -> emptyList() // Handled by UI to show collection list
             "All" -> filteredBySearch
             else -> filteredBySearch // Should not happen with defined filters
@@ -386,97 +378,33 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    fun unhideMemory(memoryId: Int) {
-        viewModelScope.launch {
-            memoryRepository.hideMemory(memoryId, false)
-        }
-    }
-
-    // ==================== HIDDEN VIEW GATE ====================
-
-    // Gate state lives in the shared HiddenGateController so the detail deep
-    // link and the post-capture edit flow enforce exactly the same check.
-    val hiddenHasPin = hiddenGate.hasPin
-
-    val hiddenUseDeviceLock: StateFlow<Boolean> = settingsRepository.hiddenUseDeviceLockFlow
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    val hiddenUnlocked = hiddenGate.unlocked
-
-    /** Re-reads the PIN state from storage; call when the gate opens. */
-    suspend fun refreshHiddenPinState() {
-        hiddenGate.refresh()
-    }
-
-    /**
-     * Creates the Hidden PIN. Returns null on success or a message key when
-     * validation fails: "format" for a non 6 digit pin, "mismatch" when the
-     * confirmation does not match.
-     */
-    fun setHiddenPin(pin: String, confirm: String): String? {
-        if (!PinHasher.isValidPin(pin)) return "format"
-        if (pin != confirm) return "mismatch"
-        val salt = PinHasher.newSalt()
-        val hash = PinHasher.hash(pin, salt)
-        viewModelScope.launch {
-            settingsRepository.saveHiddenPin(salt, hash)
-            hiddenGate.pinSaved(salt, hash)
-        }
-        return null
-    }
-
-    /** Checks an entered PIN. Unlocks the view when it matches. */
-    fun checkHiddenPin(pin: String): Boolean = hiddenGate.verify(pin)
-
-    /** The device lock confirmed the user; unlock without the PIN. */
-    fun unlockHiddenWithDeviceLock() {
-        hiddenGate.unlockWithDeviceLock()
-    }
-
-    fun setHiddenUseDeviceLock(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setHiddenUseDeviceLock(enabled)
-            if (enabled) hiddenGate.unlockWithDeviceLock()
-        }
-    }
-
-    fun lockHidden() {
-        hiddenGate.lock()
-    }
-
-    /**
-     * Forgot-PIN reset: permanently deletes every hidden item and clears the
-     * PIN so the next visit starts over. Returns how many items were purged.
-     */
-    suspend fun forgotHiddenPin(): Int {
-        settingsRepository.clearHiddenPin()
-        hiddenGate.pinCleared()
-        val purged = memoryRepository.purgeAllHiddenMemories()
-        return purged
-    }
-
     fun deletePermanently(memoryId: Int) {
         viewModelScope.launch {
             try {
                 val memoryToDelete = memoryRepository.getMemory(memoryId).first()
                 memoryToDelete?.let { memoryRepository.deletePermanently(it) }
+                _pendingPermanentDeleteId.value = null
             } catch (e: Exception) {
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
                     e is android.app.RecoverableSecurityException) {
+                    // The original in the system gallery needs the user's
+                    // consent; the delete is repeated once it is granted.
+                    _pendingPermanentDeleteId.value = memoryId
                     _pendingDeletionIntent.value = e.userAction.actionIntent
                 }
             }
         }
     }
 
-    fun clearPendingDeletionIntent() {
-        _pendingDeletionIntent.value = null
+    /** Repeats the permanent delete that waited for the user's consent. */
+    fun retryPendingPermanentDelete() {
+        val memoryId = _pendingPermanentDeleteId.value ?: return
+        deletePermanently(memoryId)
     }
 
-    fun hideMemory(memoryId: Int) {
-        viewModelScope.launch {
-            memoryRepository.hideMemory(memoryId, true)
-        }
+    fun clearPendingDeletionIntent() {
+        _pendingDeletionIntent.value = null
+        _pendingPermanentDeleteId.value = null
     }
 
     init {

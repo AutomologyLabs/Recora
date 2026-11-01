@@ -25,7 +25,7 @@ interface CollectionDao {
         SELECT memories.* FROM memories 
         INNER JOIN memory_collection_cross_ref ON memories.id = memory_collection_cross_ref.memoryId 
         WHERE memory_collection_cross_ref.collectionId = :collectionId
-          AND memories.trashedAt IS NULL AND memories.isHidden = 0
+          AND memories.trashedAt IS NULL
         ORDER BY creationTimestamp DESC, id DESC
     """)
     fun getMemoriesForCollection(collectionId: Int): Flow<List<MemoryEntity>>
@@ -37,7 +37,7 @@ interface CollectionDao {
     @Query("""
         SELECT m.id FROM memories m
         INNER JOIN memory_collection_cross_ref c ON m.id = c.memoryId
-        WHERE c.collectionId = :collectionId AND m.trashedAt IS NULL AND m.isHidden = 0
+        WHERE c.collectionId = :collectionId AND m.trashedAt IS NULL
           AND (m.creationTimestamp > :timestamp OR (m.creationTimestamp = :timestamp AND m.id > :id))
         ORDER BY m.creationTimestamp DESC, m.id DESC
         LIMIT :limit
@@ -53,7 +53,7 @@ interface CollectionDao {
     @Query("""
         SELECT m.id FROM memories m
         INNER JOIN memory_collection_cross_ref c ON m.id = c.memoryId
-        WHERE c.collectionId = :collectionId AND m.trashedAt IS NULL AND m.isHidden = 0
+        WHERE c.collectionId = :collectionId AND m.trashedAt IS NULL
           AND (m.creationTimestamp < :timestamp OR (m.creationTimestamp = :timestamp AND m.id < :id))
         ORDER BY m.creationTimestamp DESC, m.id DESC
         LIMIT :limit

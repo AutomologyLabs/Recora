@@ -295,13 +295,12 @@ class BackupRepository @Inject constructor(
             var memoriesImported = 0
 
             for (memory in parsedMemories) {
-                // Gson bypasses Kotlin defaults, so string/boolean non-null fields
-                // (status, type, isHidden) arrive as null from hand-edited or truncated
+                // Gson bypasses Kotlin defaults, so the string non-null fields
+                // (status, type) arrive as null from hand-edited or truncated
                 // backups and would hit Room NOT NULL constraints. Normalize them;
                 // primitive Long timestamps default to 0 from Gson and are harmless.
                 val normalized = memory.copy(
                     type = memory.type ?: "MEMORY",
-                    isHidden = memory.isHidden ?: false,
                     status = memory.status ?: "PENDING"
                 )
                 val rewritten = rewriteMemoryAssetPaths(normalized, importedAssetPaths).copy(id = 0)

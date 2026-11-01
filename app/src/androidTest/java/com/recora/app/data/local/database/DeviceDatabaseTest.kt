@@ -44,7 +44,7 @@ class DeviceDatabaseTest {
 
     @Test
     fun databaseOpensAtCurrentVersionAndPersistsMemory() = runBlocking {
-        assertEquals(27, database.openHelper.readableDatabase.version)
+        assertEquals(28, database.openHelper.readableDatabase.version)
 
         database.memoryDao().insertMemory(
             MemoryEntity(
