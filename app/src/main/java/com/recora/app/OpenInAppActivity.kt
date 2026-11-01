@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
 import com.recora.app.data.repository.SettingsRepository
+import com.recora.app.importer.sharedImageUris
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -46,11 +47,7 @@ class OpenInAppActivity : ComponentActivity() {
      * images picked inside the app.
      */
     private fun forwardMultipleImages() {
-        val uris = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
-            ?.mapNotNull {
-                com.recora.app.utils.InputGuard.sanitizeSharedImageUri(it, "$packageName.provider")
-            }
-            .orEmpty()
+        val uris = sharedImageUris(intent, "$packageName.provider")
 
         if (uris.isEmpty()) {
             finish()
@@ -60,7 +57,7 @@ class OpenInAppActivity : ComponentActivity() {
         val mainIntent = Intent(this, MainActivity::class.java).apply {
             action = Intent.ACTION_SEND_MULTIPLE
             type = intent.type
-            putExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            putExtra(Intent.EXTRA_STREAM, ArrayList(uris.map { Uri.parse(it) }))
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
 

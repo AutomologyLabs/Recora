@@ -25,6 +25,7 @@ import com.recora.app.domain.identity.ContentFingerprint
 import com.recora.app.domain.identity.ContentIdentityResolution
 import com.recora.app.domain.identity.ContentIdentityResolver
 import com.recora.app.domain.identity.TrackedContent
+import com.recora.app.importer.ImageStaging
 import com.recora.app.importer.SeparateImportBatch
 import com.recora.app.importer.SeparateImportOutcome
 import com.recora.app.importer.StagedImport
@@ -281,28 +282,17 @@ class MemoryRepository @Inject constructor(
     suspend fun stageImageUris(
         uris: List<Uri>,
         onProgress: (processed: Int, total: Int) -> Unit = { _, _ -> }
-    ): StagedImport {
-        val distinct = uris.distinct()
-        val staged = mutableListOf<String>()
-        var failed = 0
-        var processed = 0
-
-        for (uri in distinct) {
-            val copied = fileUtils.copyFileToInternalStorage(uri, "image")
-            if (copied == null) {
-                failed++
-            } else {
-                val sourceTimestamp = readSourceTimestamp(uri)
-                copied.path?.let { path ->
-                    File(path).takeIf { it.exists() }?.setLastModified(sourceTimestamp)
-                }
-                staged += copied.toString()
+    ): StagedImport = ImageStaging.run(uris, onProgress) { uri ->
+        val copied = fileUtils.copyFileToInternalStorage(uri, "image")
+        if (copied == null) {
+            null
+        } else {
+            val sourceTimestamp = readSourceTimestamp(uri)
+            copied.path?.let { path ->
+                File(path).takeIf { it.exists() }?.setLastModified(sourceTimestamp)
             }
-            processed++
-            onProgress(processed, distinct.size)
+            copied.toString()
         }
-
-        return StagedImport(staged, failed)
     }
 
     /**
