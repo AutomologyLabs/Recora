@@ -656,6 +656,77 @@ assistant: the RTX 4090 cost 1499 dollars', 123470, 'COMPLETED', 0, 0, 'CHAT'),
         }
     }
 
+    @Test
+    fun migration27To28RepairsTheScreenshotLabelsOfTheExistingMemories() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(TEST_DATABASE_NAME)
+        try {
+            createDatabaseFromSchema(
+                context,
+                version = 27,
+                insertSql = """INSERT INTO memories
+                    (id, userText, sourceName, aiTags, aiTitle, creationTimestamp, status, isHidden, isAutoCapture, type)
+                    VALUES
+                    (310, 'a photo', 'IMG_20261101_120000.jpg',
+                        '["screenshot","receipt"]', 'Screenshot of a receipt',
+                        123510, 'COMPLETED', 0, 0, 'MEMORY'),
+                    (311, 'a photo with the photo label', 'IMG_20261101_120100.jpg',
+                        '["screenshot","photo"]', 'Screenshot',
+                        123511, 'COMPLETED', 0, 0, 'MEMORY'),
+                    (312, 'a screenshot', 'Screenshot_2026-11-01-12-00-00.png',
+                        '["screenshot"]', 'Screenshot',
+                        123512, 'COMPLETED', 0, 0, 'MEMORY'),
+                    (313, 'a memory without a source', NULL,
+                        '["screenshot"]', 'Screenshot',
+                        123513, 'COMPLETED', 0, 0, 'MEMORY')"""
+            )
+
+            val roomDatabase = Room.databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                TEST_DATABASE_NAME
+            ).addMigrations(AppDatabase.MIGRATION_27_28).build()
+            try {
+                val database = roomDatabase.openHelper.writableDatabase
+                database.query("SELECT id, aiTags, aiTitle FROM memories ORDER BY id").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals(310, cursor.getInt(0))
+                    assertEquals(listOf("receipt", "photo"), tagsOf(cursor.getString(1)))
+                    assertEquals("Photo of a receipt", cursor.getString(2))
+
+                    assertTrue(cursor.moveToNext())
+                    assertEquals(311, cursor.getInt(0))
+                    assertEquals(listOf("photo"), tagsOf(cursor.getString(1)))
+                    assertEquals("Photo", cursor.getString(2))
+
+                    // A real screenshot keeps its label.
+                    assertTrue(cursor.moveToNext())
+                    assertEquals(312, cursor.getInt(0))
+                    assertEquals(listOf("screenshot"), tagsOf(cursor.getString(1)))
+                    assertEquals("Screenshot", cursor.getString(2))
+
+                    // Without a source name nothing is proven, so nothing changes.
+                    assertTrue(cursor.moveToNext())
+                    assertEquals(313, cursor.getInt(0))
+                    assertEquals(listOf("screenshot"), tagsOf(cursor.getString(1)))
+                    assertEquals("Screenshot", cursor.getString(2))
+                    assertFalse(cursor.moveToNext())
+                }
+            } finally {
+                roomDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
+    /** The tags of a memory, as the list the app stores them in. */
+    private fun tagsOf(stored: String?): List<String> {
+        if (stored.isNullOrBlank()) return emptyList()
+        val type = object : com.google.gson.reflect.TypeToken<List<String>>() {}.type
+        return com.google.gson.Gson().fromJson<List<String>>(stored, type) ?: emptyList()
+    }
+
     private fun createDatabaseWithExtraRows(
         context: Context,
         version: Int,
