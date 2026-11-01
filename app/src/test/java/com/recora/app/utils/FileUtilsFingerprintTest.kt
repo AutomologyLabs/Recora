@@ -6,6 +6,8 @@ import com.recora.app.domain.identity.ContentFingerprint
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,6 +44,53 @@ class FileUtilsFingerprintTest {
             } finally {
                 source.delete()
                 copiedFile?.delete()
+            }
+        }
+    }
+
+    /**
+     * A copy keeps the name of its source.
+     *
+     * The name is the only proof of what the media was, so a picked
+     * screenshot must stay a screenshot after the copy.
+     */
+    @Test
+    fun theCopyKeepsTheNameOfTheSource() {
+        runBlocking {
+            val context = RuntimeEnvironment.getApplication()
+            val screenshot = File(context.cacheDir, "Screenshot_2026-11-01-12-00-00.jpg")
+            val photo = File(context.cacheDir, "IMG_20261101_120000.jpg")
+            var copiedScreenshot: File? = null
+            var copiedPhoto: File? = null
+            try {
+                screenshot.writeBytes(byteArrayOf(1, 2, 3))
+                photo.writeBytes(byteArrayOf(4, 5, 6))
+
+                copiedScreenshot = File(
+                    requireNotNull(
+                        FileUtils(context).copyFileToInternalStorage(
+                            Uri.fromFile(screenshot),
+                            "image"
+                        )
+                    ).path!!
+                )
+                copiedPhoto = File(
+                    requireNotNull(
+                        FileUtils(context).copyFileToInternalStorage(
+                            Uri.fromFile(photo),
+                            "image"
+                        )
+                    ).path!!
+                )
+
+                assertTrue(copiedScreenshot.name.contains("Screenshot_2026-11-01-12-00-00"))
+                assertTrue(copiedPhoto.name.contains("IMG_20261101_120000"))
+                assertFalse(copiedPhoto.name.contains("screenshot", ignoreCase = true))
+            } finally {
+                screenshot.delete()
+                photo.delete()
+                copiedScreenshot?.delete()
+                copiedPhoto?.delete()
             }
         }
     }
