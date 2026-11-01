@@ -129,8 +129,60 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_27_28 = object : androidx.room.migration.Migration(27, 28) {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE memories DROP COLUMN isHidden")
+                // The source of the media decides whether it is a screenshot.
+                // The memories that were enriched before that rule existed
+                // keep the wrong label, so it is repaired here.
+                database.execSQL(
+                    """
+                    UPDATE memories
+                    SET aiTags = (
+                        SELECT json_group_array(value) FROM (
+                            SELECT value FROM json_each(memories.aiTags)
+                            WHERE lower(value) <> 'screenshot'
+                            UNION ALL
+                            SELECT 'photo'
+                            WHERE NOT EXISTS (
+                                SELECT 1 FROM json_each(memories.aiTags)
+                                WHERE lower(value) = 'photo'
+                            )
+                        )
+                    )
+                    WHERE aiTags IS NOT NULL
+                      AND json_valid(aiTags)
+                      AND $NOT_A_SCREENSHOT
+                      AND EXISTS (
+                          SELECT 1 FROM json_each(memories.aiTags)
+                          WHERE lower(value) = 'screenshot'
+                      )
+                    """.trimIndent()
+                )
+                database.execSQL(
+                    """
+                    UPDATE memories
+                    SET aiTitle = CASE
+                        WHEN lower(aiTitle) = 'screenshot' THEN 'Photo'
+                        WHEN lower(aiTitle) LIKE 'screenshot %' THEN 'Photo' || substr(aiTitle, 11)
+                        ELSE aiTitle
+                    END
+                    WHERE aiTitle IS NOT NULL
+                      AND (lower(aiTitle) = 'screenshot' OR lower(aiTitle) LIKE 'screenshot %')
+                      AND $NOT_A_SCREENSHOT
+                    """.trimIndent()
+                )
             }
         }
+
+        /**
+         * The source of a memory proves that it is not a screenshot.
+         *
+         * A memory without a source name stays as it is: nothing proves
+         * anything about it.
+         */
+        private const val NOT_A_SCREENSHOT =
+            "sourceName IS NOT NULL AND NOT (" +
+                "lower(sourceName) LIKE '%screenshot%' AND " +
+                "lower(sourceName) NOT LIKE '%thumbnail%'" +
+                ")"
 
         val MIGRATION_14_15 = object : androidx.room.migration.Migration(14, 15) {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
