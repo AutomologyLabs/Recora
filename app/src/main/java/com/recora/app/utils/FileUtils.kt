@@ -26,6 +26,18 @@ private const val TAG = "FileUtils"
 private const val MAX_IMAGE_DOWNLOAD_BYTES = 10L * 1024 * 1024 // 10 MB
 private val UNSAFE_FILE_CHARS = Regex("[\\\\/:*?\"<>|]")
 
+/**
+ * The photo picker reports the media id with the extension of the file.
+ *
+ * The id is not a name: the name of that photo lives in the gallery row with
+ * the same id.
+ */
+internal fun isMediaId(name: String): Boolean {
+    val trimmed = name.trim()
+    val stem = trimmed.substringBeforeLast('.', trimmed)
+    return stem.isNotBlank() && stem.all { it.isDigit() }
+}
+
 data class FingerprintedFile(val uri: Uri, val fingerprint: ContentFingerprint)
 
 @Singleton
@@ -151,16 +163,16 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
      */
     private fun sourceStem(uri: Uri): String? = try {
         val displayName = when (uri.scheme) {
-            "content" -> displayNameOf(uri) ?: displayNameFromMediaId(uri)
+            "content" -> displayNameOf(uri)?.takeIf { !isMediaId(it) } ?: displayNameFromMediaId(uri)
             "file" -> uri.lastPathSegment
             else -> null
         }
-        displayName
-            ?.substringBeforeLast('.', displayName)
+        val stem = displayName?.trim()?.let { it.substringBeforeLast('.', it) }
+        stem
             ?.replace(UNSAFE_FILE_CHARS, "_")
             ?.trim()
             ?.take(60)
-            ?.takeIf { it.isNotBlank() }
+            ?.takeIf { it.isNotBlank() && !isMediaId(it) }
     } catch (_: Exception) {
         null
     }
@@ -176,9 +188,7 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
         )?.use { cursor ->
             if (!cursor.moveToFirst()) return@use null
             val index = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
-            val name = if (index >= 0) cursor.getString(index) else null
-            // The photo picker reports the media id instead of the name.
-            name?.takeIf { it.any { char -> !char.isDigit() } }
+            if (index >= 0) cursor.getString(index) else null
         }
 
     /**
