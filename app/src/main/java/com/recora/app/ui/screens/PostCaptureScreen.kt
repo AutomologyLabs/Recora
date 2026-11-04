@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -74,6 +75,7 @@ fun PostCaptureScreen(
     val uiState by creationViewModel.uiState.collectAsState()
 
     val context = LocalContext.current
+    val appResources = LocalResources.current
     val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState()
     val importSheetState = rememberModalBottomSheetState()
@@ -131,7 +133,7 @@ fun PostCaptureScreen(
                     if (staged.failedCount > 0) {
                         android.widget.Toast.makeText(
                             context,
-                            context.getString(R.string.import_failed_count, staged.failedCount),
+                            appResources.getString(R.string.import_failed_count, staged.failedCount),
                             android.widget.Toast.LENGTH_LONG
                         ).show()
                     }
@@ -674,7 +676,7 @@ fun PostCaptureScreen(
                             if (staged.failedCount > 0) {
                                 android.widget.Toast.makeText(
                                     context,
-                                    context.getString(R.string.import_failed_count, staged.failedCount),
+                                    appResources.getString(R.string.import_failed_count, staged.failedCount),
                                     android.widget.Toast.LENGTH_LONG
                                 ).show()
                             }

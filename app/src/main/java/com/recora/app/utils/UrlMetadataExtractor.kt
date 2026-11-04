@@ -28,7 +28,7 @@ class UrlMetadataExtractor @Inject constructor() {
                 if (!safeResponse.response.isSuccessful) {
                     return@withContext UrlMetadata(url, null, null, null, null)
                 }
-                val body = safeResponse.response.body ?: return@withContext UrlMetadata(url, null, null, null, null)
+                val body = safeResponse.response.body
                 if (body.contentLength() > MAX_METADATA_BYTES) {
                     return@withContext UrlMetadata(url, null, null, null, null)
                 }

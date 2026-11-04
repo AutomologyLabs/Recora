@@ -8,7 +8,7 @@ This project includes Android implementation derived from third-party MIT-licens
 
 ## Build
 
-The project uses Gradle 8.13, JDK 17, and Android SDK 36. Run `./gradlew` from the project root after configuring `JAVA_HOME` and `ANDROID_HOME` for those tools.
+The project uses Gradle 9.8.2, JDK 17 or newer (JDK 21 recommended), and Android SDK 37 (compileSdk 37, targetSdk 36). Run `./gradlew` from the project root after configuring `JAVA_HOME` and `ANDROID_HOME` for those tools.
 
 Unit tests: `./gradlew :app:testDebugUnitTest`. Lint: `./gradlew :app:lintDebug` (must be error-free). Release builds for all three ABIs: `./gradlew :app:assembleRelease`.
 

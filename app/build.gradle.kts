@@ -3,7 +3,6 @@ import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
@@ -18,7 +17,7 @@ if (localPropertiesFile.exists()) {
 
 android {
     namespace = "com.recora.app"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.recora.app"
@@ -43,6 +42,7 @@ android {
         resources {
             excludes += "META-INF/INDEX.LIST"
             excludes += "META-INF/DEPENDENCIES"
+            excludes += "META-INF/NOTICE.md"
         }
     }
 
@@ -83,10 +83,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
         // No desugaring: minSdk 35 has every JDK API the app uses natively.
     }
-    kotlinOptions {
-        jvmTarget = "17"
-        javaParameters = true
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -100,9 +96,16 @@ android {
     }
     sourceSets {
         // qa inherits release-only resources like the network security config
-        getByName("qa").res.srcDir("src/release/res")
-        getByName("test").resources.srcDir("$projectDir/schemas")
-        getByName("test").resources.srcDir(rootProject.file("docs/benchmark"))
+        getByName("qa").res.directories += "src/release/res"
+        getByName("test").resources.directories += "$projectDir/schemas"
+        getByName("test").resources.directories += rootProject.file("docs/benchmark").path
+    }
+}
+
+// AGP 9 built-in Kotlin: jvmTarget follows compileOptions.targetCompatibility.
+kotlin {
+    compilerOptions {
+        javaParameters.set(true)
     }
 }
 
@@ -114,15 +117,9 @@ ksp {
 
 configurations.all {
     exclude(group = "org.jetbrains", module = "annotations-java5")
+    // Glance ships protobuf-javalite; the full protobuf-java runtime from the
+    // Google GenAI SDK provides the same classes.
     exclude(group = "com.google.protobuf", module = "protobuf-javalite")
-    resolutionStrategy.eachDependency {
-        if (requested.group == "com.squareup.okhttp3") {
-            useVersion("4.12.0")
-        }
-        if (requested.group == "com.google.protobuf") {
-            useVersion("3.25.8")
-        }
-    }
 }
 
 dependencies {
@@ -185,20 +182,20 @@ dependencies {
     implementation(libs.coil.compose)
 
     // EXIF GPS lookup for capture metadata tags
-    implementation("androidx.exifinterface:exifinterface:1.3.7")
+    implementation(libs.androidx.exifinterface)
 
     // Accompanist Flow Layouts
-    implementation("com.google.accompanist:accompanist-flowlayout:0.32.0")
+    implementation(libs.accompanist.flowlayout)
 
     // Markwon for Markdown rendering
-    implementation("io.noties.markwon:core:4.6.2") {
+    implementation(libs.markwon.core) {
         exclude(group = "org.jetbrains", module = "annotations-java5")
     }
-    implementation("io.noties.markwon:image:4.6.2")
-    implementation("io.noties.markwon:syntax-highlight:4.6.2")
+    implementation(libs.markwon.image)
+    implementation(libs.markwon.syntax.highlight)
 
     // DataStore
-    implementation("androidx.datastore:datastore-preferences:1.0.0")
+    implementation(libs.androidx.datastore.preferences)
 
     // Jsoup for URL metadata extraction
     implementation(libs.jsoup)
@@ -212,7 +209,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation(libs.mockwebserver)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

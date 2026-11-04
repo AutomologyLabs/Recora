@@ -1,40 +1,44 @@
 [versions]
-agp = "8.12.3"
-kotlin = "2.2.21"
-ksp = "2.2.21-2.0.5"
-coreKtx = "1.17.0"
+agp = "9.5.0"
+kotlin = "2.4.21"
+ksp = "2.3.13"
+coreKtx = "1.19.1"
 junit = "4.13.2"
 junitVersion = "1.3.0"
 espressoCore = "3.7.0"
-lifecycleRuntimeKtx = "2.9.4"
-activityCompose = "1.11.0"
+lifecycleRuntimeKtx = "2.11.0"
+activityCompose = "1.13.0"
 biometric = "1.1.0"
-composeBom = "2024.09.00"
-materialIconsExtended = "1.6.8"
-hilt = "2.57.2"
-hiltNavigationCompose = "1.2.0"
-room = "2.7.2"
-robolectric = "4.14.1"
-navigationCompose = "2.8.0-beta06"
-securityCrypto = "1.1.0-alpha06"
-googleGenai = "1.27.0"
-gson = "2.10.1"
-jackson = "2.21.7"
-jsoup = "1.23.2"
-coil = "2.6.0"
-accompanistFlowlayout = "0.32.0"
-hiltWork = "1.3.0"
-hiltWorkCompiler = "1.3.0"
-work = "2.10.0"
+composeBom = "2026.09.00"
+materialIconsExtended = "1.7.8"
+hilt = "2.60.1"
+hiltNavigationCompose = "1.4.0"
+room = "2.8.5"
+robolectric = "4.17"
+navigationCompose = "2.10.2"
+securityCrypto = "1.1.0"
+googleGenai = "1.80.0"
+gson = "2.15.0"
+jackson = "2.22.4"
+jsoup = "1.24.1"
+coil = "2.7.0"
+accompanistFlowlayout = "0.36.0"
+hiltWork = "1.4.0"
+hiltWorkCompiler = "1.4.0"
+work = "2.12.0"
 groqSdk = "1.0.4"
-okhttp = "4.12.0"
-litertlm = "0.16.1"
-mediapipeTasksText = "0.10.29"
+okhttp = "5.5.1"
+litertlm = "0.19.0"
+mediapipeTasksText = "1.2.2"
 mlkitTextRecognition = "16.0.1"
 mlkitImageLabeling = "17.0.9"
-vosk = "0.3.47"
-coroutinesPlayServices = "1.8.1"
-glance = "1.1.0"
+vosk = "0.3.75"
+coroutinesPlayServices = "1.11.0"
+glance = "1.2.0"
+exifinterface = "1.4.2"
+datastore = "1.3.0"
+uiautomator = "2.4.0"
+markwon = "4.6.2"
 
 
 
@@ -55,13 +59,15 @@ androidx-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
-androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version = "2.3.0" }
+androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version.ref = "materialIconsExtended" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose"}
 androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
 androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version.ref = "glance" }
 androidx-glance-material3 = { group = "androidx.glance", name = "glance-material3", version.ref = "glance" }
+androidx-exifinterface = { group = "androidx.exifinterface", name = "exifinterface", version.ref = "exifinterface" }
+androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
 hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
@@ -84,20 +90,25 @@ groq-sdk = { group = "io.github.debajitkumarphukan", name = "groq-java-sdk", ver
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 okhttp-sse = { group = "com.squareup.okhttp3", name = "okhttp-sse", version.ref = "okhttp" }
+mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
 litertlm-android = { group = "com.google.ai.edge.litertlm", name = "litertlm-android", version.ref = "litertlm" }
 mediapipe-tasks-text = { group = "com.google.mediapipe", name = "tasks-text", version.ref = "mediapipeTasksText" }
 mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
 mlkit-image-labeling = { group = "com.google.mlkit", name = "image-labeling", version.ref = "mlkitImageLabeling" }
-mlkit-text-recognition-devanagari = { group = "com.google.mlkit", name = "text-recognition-devanagari", version = "16.0.1" }
+mlkit-text-recognition-devanagari = { group = "com.google.mlkit", name = "text-recognition-devanagari", version.ref = "mlkitTextRecognition" }
 vosk-android = { group = "com.alphacephei", name = "vosk-android", version.ref = "vosk" }
 kotlinx-coroutines-play-services = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-play-services", version.ref = "coroutinesPlayServices" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
+markwon-core = { group = "io.noties.markwon", name = "core", version.ref = "markwon" }
+markwon-image = { group = "io.noties.markwon", name = "image", version.ref = "markwon" }
+markwon-syntax-highlight = { group = "io.noties.markwon", name = "syntax-highlight", version.ref = "markwon" }
 
 
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
-ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+# Version comes from the root buildscript classpath so AGP's built-in Kotlin
+# and KSP stay on the same compiler line.
+ksp = { id = "com.google.devtools.ksp" }

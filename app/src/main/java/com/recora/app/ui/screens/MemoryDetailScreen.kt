@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -65,7 +66,6 @@ import com.google.accompanist.flowlayout.FlowMainAxisAlignment
 import com.google.accompanist.flowlayout.FlowRow
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import kotlin.math.roundToInt
 
 import androidx.compose.ui.geometry.Offset
@@ -278,6 +278,7 @@ fun MemoryDetailContent(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val locale = LocalResources.current.configuration.locales[0]
     val safeImageUris = (memory.imageUris ?: listOfNotNull(memory.imageUri))
         .mapNotNull { safeAppImagePath(context.filesDir, it) }
     // The viewer pages through every image of every memory in the bounded
@@ -536,7 +537,7 @@ fun MemoryDetailContent(
                             Text(
                                 text = stringResource(
                                     R.string.memory_detail_original_date,
-                                    SimpleDateFormat("MMMM dd, yyyy", Locale.getDefault())
+                                    SimpleDateFormat("MMMM dd, yyyy", locale)
                                         .format(Date(originalDate))
                                 ),
                                 style = MaterialTheme.typography.labelLarge,
@@ -546,7 +547,7 @@ fun MemoryDetailContent(
                         Text(
                             text = stringResource(
                                 R.string.memory_detail_saved_date,
-                                SimpleDateFormat("MMMM dd, yyyy • hh:mm a", Locale.getDefault())
+                                SimpleDateFormat("MMMM dd, yyyy • hh:mm a", locale)
                                     .format(Date(memory.creationTimestamp))
                             ),
                             style = MaterialTheme.typography.labelLarge,
