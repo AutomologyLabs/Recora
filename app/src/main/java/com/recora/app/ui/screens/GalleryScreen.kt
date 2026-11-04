@@ -46,6 +46,7 @@ import com.recora.app.R
 import com.recora.app.navigation.Screen
 import com.recora.app.ui.components.MemoryCard
 import com.recora.app.ui.components.memoryPlaceholderGradient
+import com.recora.app.ui.components.rememberTapHaptics
 import com.recora.app.ui.viewmodels.GalleryViewModel
 import com.recora.app.data.local.entity.MemoryEntity
 import kotlinx.coroutines.launch
@@ -96,6 +97,7 @@ fun GalleryScreen(
     openAddSheet: Boolean = false
 ) {
     val collections by viewModel.collections.collectAsState()
+    val tapHaptics = rememberTapHaptics()
     val memories by viewModel.memories.collectAsState()
     val searchText by viewModel.searchText.collectAsState()
     val selectedFilter by viewModel.selectedFilter.collectAsState()
@@ -322,7 +324,10 @@ fun GalleryScreen(
                 !selectionModeActive -> {
                     if (selectedFilter == "Collections") {
                         FloatingActionButton(
-                            onClick = { showCreateCollectionDialog = true },
+                            onClick = {
+                                tapHaptics()
+                                showCreateCollectionDialog = true
+                            },
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         ) {
@@ -330,7 +335,10 @@ fun GalleryScreen(
                         }
                     } else {
                         FloatingActionButton(
-                            onClick = { showBottomSheet = true },
+                            onClick = {
+                                tapHaptics()
+                                showBottomSheet = true
+                            },
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ) {
@@ -505,7 +513,10 @@ fun GalleryScreen(
                                                 }
                                                 FilterChip(
                                                     selected = isSelected,
-                                                    onClick = { viewModel.onFilterSelected(filter) },
+                                                    onClick = {
+                                                        tapHaptics()
+                                                        viewModel.onFilterSelected(filter)
+                                                    },
                                                     label = { Text(filterLabel) },
                                                     colors = FilterChipDefaults.filterChipColors(
                                                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -873,7 +884,10 @@ fun GalleryScreen(
                             // Activity Stats, Trash, Indexing status
                             // and Settings.
                             IconButton(
-                                onClick = { coroutineScope.launch { drawerState.open() } },
+                                onClick = {
+                                    tapHaptics()
+                                    coroutineScope.launch { drawerState.open() }
+                                },
                                 modifier = Modifier
                                     .size(48.dp)
                                     .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
@@ -1079,6 +1093,7 @@ private fun GalleryDrawerContent(
     onIndexingStatus: () -> Unit,
     onSettings: () -> Unit
 ) {
+    val tapHaptics = rememberTapHaptics()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1097,31 +1112,46 @@ private fun GalleryDrawerContent(
             label = { Text(stringResource(R.string.nav_gallery)) },
             selected = selectedFilter == "All",
             icon = { Icon(Icons.Default.PhotoLibrary, contentDescription = null) },
-            onClick = { onSelectFilter("All") }
+            onClick = {
+                tapHaptics()
+                onSelectFilter("All")
+            }
         )
         NavigationDrawerItem(
             label = { Text(stringResource(R.string.nav_tasks)) },
             selected = false,
             icon = { Icon(Icons.Default.Checklist, contentDescription = null) },
-            onClick = onTasks
+            onClick = {
+                tapHaptics()
+                onTasks()
+            }
         )
         NavigationDrawerItem(
             label = { Text(stringResource(R.string.gallery_filter_collections)) },
             selected = selectedFilter == "Collections",
             icon = { Icon(Icons.Default.Folder, contentDescription = null) },
-            onClick = { onSelectFilter("Collections") }
+            onClick = {
+                tapHaptics()
+                onSelectFilter("Collections")
+            }
         )
         NavigationDrawerItem(
             label = { Text(stringResource(R.string.gallery_cd_activity_stats)) },
             selected = false,
             icon = { Icon(Icons.AutoMirrored.Filled.TrendingUp, contentDescription = null) },
-            onClick = onActivityStats
+            onClick = {
+                tapHaptics()
+                onActivityStats()
+            }
         )
         NavigationDrawerItem(
             label = { Text(stringResource(R.string.gallery_filter_trash)) },
             selected = selectedFilter == "Trash",
             icon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
-            onClick = { onSelectFilter("Trash") }
+            onClick = {
+                tapHaptics()
+                onSelectFilter("Trash")
+            }
         )
         NavigationDrawerItem(
             label = {
@@ -1135,13 +1165,19 @@ private fun GalleryDrawerContent(
             },
             selected = false,
             icon = { Icon(Icons.Default.Insights, contentDescription = null) },
-            onClick = onIndexingStatus
+            onClick = {
+                tapHaptics()
+                onIndexingStatus()
+            }
         )
         NavigationDrawerItem(
             label = { Text(stringResource(R.string.gallery_cd_settings)) },
             selected = false,
             icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-            onClick = onSettings
+            onClick = {
+                tapHaptics()
+                onSettings()
+            }
         )
     }
 }

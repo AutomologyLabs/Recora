@@ -68,6 +68,7 @@ fun GalleryTile(
     onLongClick: (MemoryEntity) -> Unit
 ) {
     val context = LocalContext.current
+    val tapHaptics = rememberTapHaptics()
     val imagePath = safeAppImagePath(context.filesDir, memory.imageUri ?: memory.bookmarkImageUrl)
     val hasPhoto = imagePath != null
 
@@ -123,7 +124,10 @@ fun GalleryTile(
             .padding(inset)
             .clip(RoundedCornerShape(corner))
             .combinedClickable(
-                onClick = { onClick(memory) },
+                onClick = {
+                    tapHaptics()
+                    onClick(memory)
+                },
                 onLongClick = { onLongClick(memory) }
             )
     ) {

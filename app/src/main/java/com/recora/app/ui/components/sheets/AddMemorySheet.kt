@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.recora.app.R
+import com.recora.app.ui.components.rememberTapHaptics
 
 @Composable
 fun AddMemorySheet(
@@ -25,6 +26,7 @@ fun AddMemorySheet(
     onRecordAudio: () -> Unit,
     onSaveBookmark: () -> Unit
 ) {
+    val tapHaptics = rememberTapHaptics()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -51,7 +53,10 @@ fun AddMemorySheet(
         ) {
             items.forEach { (label, icon, action) ->
                 Card(
-                    onClick = action,
+                    onClick = {
+                        tapHaptics()
+                        action()
+                    },
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                     ),

@@ -31,6 +31,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.recora.app.R
+import com.recora.app.ui.components.rememberTapHaptics
 import com.recora.app.ui.components.sheets.ImageImportChoiceSheet
 import com.recora.app.importer.ImportChoice
 import com.recora.app.importer.ImportMode
@@ -76,6 +77,7 @@ fun PostCaptureScreen(
 
     val context = LocalContext.current
     val appResources = LocalResources.current
+    val tapHaptics = rememberTapHaptics()
     val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState()
     val importSheetState = rememberModalBottomSheetState()
@@ -237,6 +239,7 @@ fun PostCaptureScreen(
                 title = { Text(if (isEditMode) stringResource(R.string.post_capture_edit_title) else stringResource(R.string.post_capture_new_title)) },
                 actions = {
                     IconButton(onClick = {
+                        tapHaptics()
                         leaveComposer {
                             navController.popBackStack(route = Screen.Gallery.route, inclusive = false)
                             creationViewModel.resetState()
@@ -411,7 +414,10 @@ fun PostCaptureScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = { navController.navigate(Screen.AudioCapture.createRoute(imageUri = draftImageUris.firstOrNull(), audioUri = draftAudioUri, userText = draftUserText, bookmarkUrl = draftBookmarkUrl, memoryId = memoryId)) },
+                    onClick = {
+                        tapHaptics()
+                        navController.navigate(Screen.AudioCapture.createRoute(imageUri = draftImageUris.firstOrNull(), audioUri = draftAudioUri, userText = draftUserText, bookmarkUrl = draftBookmarkUrl, memoryId = memoryId))
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), contentColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(24.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -422,7 +428,10 @@ fun PostCaptureScreen(
                     Text(stringResource(R.string.post_capture_label_audio))
                 }
                 Button(
-                    onClick = { navController.navigate(Screen.TextInput.createRoute(imageUri = draftImageUris.firstOrNull(), audioUri = draftAudioUri, userText = draftUserText, bookmarkUrl = draftBookmarkUrl, memoryId = memoryId)) },
+                    onClick = {
+                        tapHaptics()
+                        navController.navigate(Screen.TextInput.createRoute(imageUri = draftImageUris.firstOrNull(), audioUri = draftAudioUri, userText = draftUserText, bookmarkUrl = draftBookmarkUrl, memoryId = memoryId))
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), contentColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(24.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
@@ -432,7 +441,10 @@ fun PostCaptureScreen(
                     Text(stringResource(R.string.post_capture_label_text))
                 }
                 Button(
-                    onClick = { showUrlSheet = true },
+                    onClick = {
+                        tapHaptics()
+                        showUrlSheet = true
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f), contentColor = MaterialTheme.colorScheme.primary),
                     shape = RoundedCornerShape(24.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
@@ -536,6 +548,7 @@ fun PostCaptureScreen(
             // Save Now Button
             Button(
                 onClick = {
+                    tapHaptics()
                     if (isEditMode) {
                         memory?.let { existingMemory ->
                             val updatedMemory = existingMemory.copy(
@@ -777,10 +790,14 @@ private fun AddImageSourceSheet(
     onGalleryClick: () -> Unit,
     onCameraClick: () -> Unit
 ) {
+    val tapHaptics = rememberTapHaptics()
     Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
         Text(stringResource(R.string.post_capture_sheet_add_image), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 16.dp))
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onGalleryClick).padding(vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().clickable {
+                tapHaptics()
+                onGalleryClick()
+            }.padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.Image, contentDescription = stringResource(R.string.post_capture_choose_gallery))
@@ -788,7 +805,10 @@ private fun AddImageSourceSheet(
             Text(stringResource(R.string.post_capture_choose_gallery), style = MaterialTheme.typography.bodyLarge)
         }
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onCameraClick).padding(vertical = 16.dp),
+            modifier = Modifier.fillMaxWidth().clickable {
+                tapHaptics()
+                onCameraClick()
+            }.padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Default.PhotoCamera, contentDescription = stringResource(R.string.post_capture_take_picture))

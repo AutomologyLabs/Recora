@@ -18,10 +18,14 @@ fun CollectionCard(
     description: String,
     onClick: () -> Unit
 ) {
+    val tapHaptics = rememberTapHaptics()
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable {
+                tapHaptics()
+                onClick()
+            },
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),
