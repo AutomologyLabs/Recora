@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -430,6 +431,7 @@ fun CalendarStrip(
     onDateSelected: (LocalDate) -> Unit
 ) {
     val today = LocalDate.now()
+    val locale = LocalResources.current.configuration.locales[0]
     val days = (0..6).map { today.plusDays(it.toLong()) }
 
     LazyRow(
@@ -451,7 +453,7 @@ fun CalendarStrip(
                     .padding(vertical = 16.dp)
             ) {
                 Text(
-                    text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault()).uppercase(),
+                    text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale).uppercase(),
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.Bold,
                     color = contentColor.copy(alpha = 0.7f)

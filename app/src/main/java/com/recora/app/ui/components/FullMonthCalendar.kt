@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -25,7 +26,6 @@ import com.recora.app.R
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
-import java.util.Locale
 
 @Composable
 fun FullMonthCalendar(
@@ -35,6 +35,7 @@ fun FullMonthCalendar(
     onDismiss: () -> Unit
 ) {
     var currentMonth by remember { mutableStateOf(YearMonth.from(selectedDate)) }
+    val locale = LocalResources.current.configuration.locales[0]
 
     Column(
         modifier = Modifier
@@ -53,7 +54,7 @@ fun FullMonthCalendar(
             }
             
             Text(
-                text = "${currentMonth.month.getDisplayName(TextStyle.FULL, Locale.getDefault())} ${currentMonth.year}",
+                text = "${currentMonth.month.getDisplayName(TextStyle.FULL, locale)} ${currentMonth.year}",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface

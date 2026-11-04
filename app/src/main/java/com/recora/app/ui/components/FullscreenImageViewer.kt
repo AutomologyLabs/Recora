@@ -46,6 +46,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -486,6 +487,7 @@ private fun ViewerDetailsPanel(
     onOpenDetails: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val locale = LocalResources.current.configuration.locales[0]
     val statusLabel = when (details.status) {
         "PENDING" -> stringResource(R.string.indexing_status_queued)
         "PROCESSING" -> stringResource(R.string.indexing_status_processing)
@@ -528,7 +530,7 @@ private fun ViewerDetailsPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = SimpleDateFormat("MMM dd, yyyy", Locale.getDefault())
+                    text = SimpleDateFormat("MMM dd, yyyy", locale)
                         .format(Date(details.timestamp)),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -558,7 +560,7 @@ private fun ViewerDetailsPanel(
                 Text(
                     text = stringResource(
                         R.string.memory_detail_original_date,
-                        SimpleDateFormat("MMMM dd, yyyy", Locale.getDefault()).format(Date(original))
+                        SimpleDateFormat("MMMM dd, yyyy", locale).format(Date(original))
                     ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant

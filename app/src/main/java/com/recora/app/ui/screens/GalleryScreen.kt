@@ -133,7 +133,7 @@ fun GalleryScreen(
         }
     }
 
-    val appContext = androidx.compose.ui.platform.LocalContext.current
+    val appResources = androidx.compose.ui.platform.LocalResources.current
 
     val sheetState = rememberModalBottomSheetState()
     var showBottomSheet by remember { mutableStateOf(false) }
@@ -153,8 +153,8 @@ fun GalleryScreen(
     val showUndo: (Int, () -> Unit) -> Unit = { messageRes, action ->
         coroutineScope.launch {
             val result = snackbarHostState.showSnackbar(
-                message = appContext.getString(messageRes),
-                actionLabel = appContext.getString(R.string.common_undo),
+                message = appResources.getString(messageRes),
+                actionLabel = appResources.getString(R.string.common_undo),
                 duration = SnackbarDuration.Short
             )
             if (result == SnackbarResult.ActionPerformed) {
@@ -228,7 +228,7 @@ fun GalleryScreen(
                     // silently disappearing from the selection.
                     if (staged.failedCount > 0) {
                         snackbarHostState.showSnackbar(
-                            appContext.getString(R.string.import_failed_count, staged.failedCount)
+                            appResources.getString(R.string.import_failed_count, staged.failedCount)
                         )
                     }
                 } finally {

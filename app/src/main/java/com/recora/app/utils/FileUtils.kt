@@ -280,7 +280,7 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 executePublicGet(imageUrl).use { safeResponse ->
                     val response = safeResponse.response
                     if (!response.isSuccessful) return@withContext null
-                    val body = response.body ?: return@withContext null
+                    val body = response.body
                     val contentType = body.contentType()?.toString()
                     if (contentType != null && !contentType.startsWith("image/", ignoreCase = true)) {
                         return@withContext null

@@ -58,6 +58,11 @@
 # exist on Android and is never loaded at runtime there.
 -dontwarn java.beans.**
 
+# google-auth (pulled in by google-genai) logs through SLF4J when it is on the
+# classpath and falls back to java.util.logging when it is not, so the missing
+# SLF4J classes must not fail the build.
+-dontwarn org.slf4j.**
+
 # Vosk speech recognition reaches its native core through JNA reflection
 -keep class org.vosk.** { *; }
 -keep class com.sun.jna.** { *; }
