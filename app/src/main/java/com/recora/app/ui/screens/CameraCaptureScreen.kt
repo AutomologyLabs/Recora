@@ -41,6 +41,7 @@ import androidx.core.content.FileProvider
 import androidx.navigation.NavController
 import com.recora.app.R
 import com.recora.app.navigation.Screen
+import com.recora.app.ui.components.rememberTapHaptics
 import java.io.File
 import java.util.Objects
 
@@ -48,6 +49,7 @@ import java.util.Objects
 @Composable
 fun CameraCaptureScreen(navController: NavController) {
     val context = LocalContext.current
+    val tapHaptics = rememberTapHaptics()
     var hasPermission by remember { mutableStateOf(false) }
     var captureCount by remember { mutableStateOf(0) }
     var batchImages by remember { mutableStateOf(listOf<String>()) }
@@ -129,7 +131,10 @@ fun CameraCaptureScreen(navController: NavController) {
             TopAppBar(
                 title = { Text(stringResource(R.string.camera_title)) },
                 navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
+                    IconButton(onClick = {
+                        tapHaptics()
+                        navController.popBackStack()
+                    }) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close))
                     }
                 }
@@ -153,12 +158,14 @@ fun CameraCaptureScreen(navController: NavController) {
                     Text(stringResource(R.string.camera_captured_count, captureCount))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = {
+                            tapHaptics()
                             pendingPhotoUri = createImageUri(context)
                         }) {
                             Icon(Icons.Default.Circle, contentDescription = null)
                             Text(" " + stringResource(R.string.camera_take_photo))
                         }
                         Button(onClick = {
+                            tapHaptics()
                             if (androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
                                 pendingVideoUri = createVideoUri(context)
                             } else {
@@ -169,7 +176,10 @@ fun CameraCaptureScreen(navController: NavController) {
                             Text(" " + stringResource(R.string.camera_record_video))
                         }
                     }
-                    Button(onClick = { finishBatch() }, enabled = captureCount > 0) {
+                    Button(onClick = {
+                        tapHaptics()
+                        finishBatch()
+                    }, enabled = captureCount > 0) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null)
                         Text(" " + stringResource(R.string.camera_done))
                     }

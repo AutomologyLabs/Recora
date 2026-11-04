@@ -43,6 +43,7 @@ fun MemoryCard(
     onLongClick: (MemoryEntity) -> Unit
 ) {
     val context = LocalContext.current
+    val tapHaptics = rememberTapHaptics()
     val imagePath = safeAppImagePath(context.filesDir, memory.imageUri ?: memory.bookmarkImageUrl)
     val randomGradientBrush = remember(memory.id) {
         memoryPlaceholderGradient(memory.id)
@@ -52,7 +53,10 @@ fun MemoryCard(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
-                onClick = { onClick(memory) },
+                onClick = {
+                    tapHaptics()
+                    onClick(memory)
+                },
                 onLongClick = { onLongClick(memory) }
             )
             .then(

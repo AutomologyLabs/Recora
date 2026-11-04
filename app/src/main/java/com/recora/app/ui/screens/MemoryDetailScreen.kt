@@ -56,6 +56,7 @@ import com.recora.app.data.remote.dto.ActionDto
 import com.recora.app.ui.components.AudioPlayer
 import com.recora.app.ui.components.FullscreenImageViewer
 import com.recora.app.ui.components.MarkdownText
+import com.recora.app.ui.components.rememberTapHaptics
 import com.recora.app.ui.components.sheets.AddTaskSheet
 import com.recora.app.domain.toViewerDetails
 import com.recora.app.ui.viewmodels.MemoryDetailViewModel
@@ -111,6 +112,7 @@ fun MemoryDetailScreen(
     val audioCurrentTime by viewModel.audioCurrentTime.collectAsState()
     val audioTotalTime by viewModel.audioTotalTime.collectAsState()
     val context = LocalContext.current
+    val tapHaptics = rememberTapHaptics()
 
     val pendingDeletionIntent by viewModel.pendingDeletionIntent.collectAsState()
     val deletionComplete by viewModel.deletionComplete.collectAsState()
@@ -178,6 +180,7 @@ fun MemoryDetailScreen(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = {
+                    tapHaptics()
                     memory?.let { shareMemory(it) }
                 },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -279,6 +282,7 @@ fun MemoryDetailContent(
 ) {
     val context = LocalContext.current
     val locale = LocalResources.current.configuration.locales[0]
+    val tapHaptics = rememberTapHaptics()
     val safeImageUris = (memory.imageUris ?: listOfNotNull(memory.imageUri))
         .mapNotNull { safeAppImagePath(context.filesDir, it) }
     // The viewer pages through every image of every memory in the bounded
@@ -568,7 +572,10 @@ fun MemoryDetailContent(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             OutlinedButton(
-                                onClick = { onShare(memory) },
+                                onClick = {
+                                    tapHaptics()
+                                    onShare(memory)
+                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
@@ -582,7 +589,10 @@ fun MemoryDetailContent(
                                 Text(stringResource(R.string.common_share))
                             }
                             OutlinedButton(
-                                onClick = { onEdit(memory) },
+                                onClick = {
+                                    tapHaptics()
+                                    onEdit(memory)
+                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
@@ -633,6 +643,7 @@ fun MemoryDetailContent(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     TextButton(
                                         onClick = {
+                                            tapHaptics()
                                             clipboardManager.setText(
                                                 androidx.compose.ui.text.AnnotatedString(memory.ocrText)
                                             )
@@ -882,7 +893,10 @@ fun MemoryDetailContent(
                     // Manual Reminder Button
                     item {
                         OutlinedButton(
-                            onClick = { showAddTaskSheet = true },
+                            onClick = {
+                                tapHaptics()
+                                showAddTaskSheet = true
+                            },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.Add, contentDescription = stringResource(R.string.memory_detail_add_manual_reminder), modifier = Modifier.size(18.dp))
@@ -907,7 +921,10 @@ fun MemoryDetailContent(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             IconButton(
-                onClick = onNavigateUp,
+                onClick = {
+                    tapHaptics()
+                    onNavigateUp()
+                },
                 colors = IconButtonDefaults.iconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
                     contentColor = MaterialTheme.colorScheme.onSurface
@@ -917,7 +934,10 @@ fun MemoryDetailContent(
             }
 
             IconButton(
-                onClick = { onEdit(memory) },
+                onClick = {
+                    tapHaptics()
+                    onEdit(memory)
+                },
                 colors = IconButtonDefaults.iconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
                     contentColor = MaterialTheme.colorScheme.onSurface

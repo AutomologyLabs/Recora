@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import com.recora.app.ui.components.rememberTapHaptics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,6 +54,7 @@ fun AudioCaptureScreen(
     viewModel: AudioCaptureViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val tapHaptics = rememberTapHaptics()
     val isRecording by viewModel.isRecording.collectAsState()
     val recordingTime by viewModel.recordingTime.collectAsState()
     val amplitudes by viewModel.amplitudes.collectAsState()
@@ -124,6 +126,7 @@ fun AudioCaptureScreen(
                 title = { },
                 navigationIcon = {
                     IconButton(onClick = {
+                        tapHaptics()
                         if (isRecording) viewModel.stopRecording()
                         navController.popBackStack()
                     }) {
@@ -216,6 +219,7 @@ fun AudioCaptureScreen(
                 
                 FloatingActionButton(
                     onClick = {
+                        tapHaptics()
                         if (hasPermission) {
                             if (isRecording) {
                                 viewModel.stopRecording()

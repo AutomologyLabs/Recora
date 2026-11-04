@@ -52,11 +52,11 @@ import com.recora.app.R
 import com.recora.app.data.local.entity.TaskEntity
 import com.recora.app.ui.components.sheets.AddTaskSheet
 import com.recora.app.ui.components.FullMonthCalendar
+import com.recora.app.ui.components.rememberTapHaptics
 import com.recora.app.ui.viewmodels.TaskViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
 
 import com.recora.app.ui.components.sheets.UnapprovedTasksSheet
 
@@ -511,11 +511,15 @@ fun SectionHeader(
 
 @Composable
 fun EventCard(event: TaskEntity, onClick: () -> Unit) {
+    val tapHaptics = rememberTapHaptics()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 24.dp, vertical = 8.dp)
-            .clickable { onClick() }
+            .clickable {
+                tapHaptics()
+                onClick()
+            }
     ) {
         // Time Column
         Column(
@@ -567,6 +571,7 @@ fun EventCard(event: TaskEntity, onClick: () -> Unit) {
 fun TodoCard(task: TaskEntity, onClick: () -> Unit, onToggle: () -> Unit) {
     val isCompleted = task.isCompleted
     val alpha by animateFloatAsState(targetValue = if (isCompleted) 0.5f else 1f)
+    val tapHaptics = rememberTapHaptics()
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -576,7 +581,10 @@ fun TodoCard(task: TaskEntity, onClick: () -> Unit, onToggle: () -> Unit) {
             .alpha(alpha)
             .clip(RoundedCornerShape(24.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f))
-            .clickable { onClick() } // Open details on card click
+            .clickable {
+                tapHaptics()
+                onClick()
+            } // Open details on card click
             .padding(16.dp)
     ) {
         // Checkbox Area
