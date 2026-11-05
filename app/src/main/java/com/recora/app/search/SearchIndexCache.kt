@@ -20,12 +20,10 @@ class SearchIndexCache @Inject constructor(
 
     private data class Entry(
         val source: SearchSource,
-        val document: PreparedDocument,
+        /** Null until the text of the memory was prepared. */
+        val document: PreparedDocument?,
         val vector: FloatArray?
     )
-
-    /** The fingerprint of a stored embedding: cheap, and enough to notice a new one. */
-    private data class Fingerprint(val hash: Int, val length: Int)
 
     private val entries = HashMap<String, Entry>()
     private var version = 0L
@@ -43,16 +41,21 @@ class SearchIndexCache @Inject constructor(
         for (source in sources) {
             live.add(source.id)
             val existing = entries[source.id]
-            if (existing == null || !sameContent(existing.source, source)) {
-                entries[source.id] = Entry(
-                    source = source,
-                    document = LexicalSearchEngine.prepare(
-                        id = source.id,
-                        title = source.title,
-                        body = source.body,
-                        kind = source.kind
-                    ),
-                    vector = decode(source.embedding)
+            if (existing == null) {
+                entries[source.id] = prepare(source)
+                changed = true
+                continue
+            }
+            // The text and the embedding are compared on their own: the
+            // detail screen may have decoded the embedding of a memory whose
+            // text was never prepared.
+            val textChanged = existing.document == null || !sameText(existing.source, source)
+            val embeddingChanged = existing.source.embedding != source.embedding
+            if (textChanged || embeddingChanged) {
+                entries[source.id] = prepare(
+                    source,
+                    document = if (textChanged) null else existing.document,
+                    vector = if (embeddingChanged) null else existing.vector
                 )
                 changed = true
             }
@@ -78,17 +81,33 @@ class SearchIndexCache @Inject constructor(
     @Synchronized
     fun embedding(id: String, embeddingJson: String?): FloatArray? {
         val existing = entries[id]
-        if (existing != null && fingerprint(existing.source.embedding) == fingerprint(embeddingJson)) {
+        if (existing != null && existing.source.embedding == embeddingJson) {
             return existing.vector
         }
         val vector = decode(embeddingJson)
         val source = (existing?.source ?: SearchSource(id, null, null, null, embeddingJson))
             .copy(embedding = embeddingJson)
-        val document = existing?.document
-            ?: LexicalSearchEngine.prepare(id = id, title = null, body = null, kind = null)
-        entries[id] = Entry(source = source, document = document, vector = vector)
+        entries[id] = Entry(source = source, document = existing?.document, vector = vector)
+        // The ranking of a query may use this vector, so the index changed.
+        version++
         return vector
     }
+
+    /** A memory with its prepared words and its decoded embedding. */
+    private fun prepare(
+        source: SearchSource,
+        document: PreparedDocument? = null,
+        vector: FloatArray? = null
+    ): Entry = Entry(
+        source = source,
+        document = document ?: LexicalSearchEngine.prepare(
+            id = source.id,
+            title = source.title,
+            body = source.body,
+            kind = source.kind
+        ),
+        vector = vector ?: decode(source.embedding)
+    )
 
     private fun decode(json: String?): FloatArray? {
         if (json.isNullOrBlank()) return null
@@ -99,14 +118,10 @@ class SearchIndexCache @Inject constructor(
         }
     }
 
-    private fun sameContent(a: SearchSource, b: SearchSource): Boolean =
+    private fun sameText(a: SearchSource, b: SearchSource): Boolean =
         a.title == b.title &&
             a.body == b.body &&
-            a.kind == b.kind &&
-            fingerprint(a.embedding) == fingerprint(b.embedding)
-
-    private fun fingerprint(json: String?): Fingerprint? =
-        json?.let { Fingerprint(it.hashCode(), it.length) }
+            a.kind == b.kind
 }
 
 /** The prepared search data of the library at one point in time. */

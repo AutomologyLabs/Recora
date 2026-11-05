@@ -613,6 +613,10 @@ class MemoryRepository @Inject constructor(
      * unmounted volume never trashes memories.
      */
     suspend fun trashMemoriesWithMissingSources(): Int {
+        // Without the media permission the collection only shows the photos
+        // the user picked, so a source that is missing from it is not a
+        // deleted source: nothing may be trashed.
+        if (!hasFullMediaAccess()) return 0
         val live = memoryDao.getLiveMemoriesWithMediaStoreSources()
         if (live.isEmpty()) return 0
         val references = live.map { it.id to it.originalMediaUri }
@@ -651,9 +655,13 @@ class MemoryRepository @Inject constructor(
      * one sweep per capture.
      */
     suspend fun reconcileMissingSources(force: Boolean = false): Int = sourceSweepLock.withLock {
-        val due = sourceSweepThrottle.shouldRun(System.currentTimeMillis())
-        if (!force && !due) return@withLock 0
-        trashMemoriesWithMissingSources()
+        val now = System.currentTimeMillis()
+        if (!force && !sourceSweepThrottle.shouldRun(now)) return@withLock 0
+        val trashed = trashMemoriesWithMissingSources()
+        // The window starts after the sweep: a sweep that failed does not
+        // hold back the next one.
+        sourceSweepThrottle.markRun(now)
+        return@withLock trashed
     }
 
     /**
@@ -667,10 +675,23 @@ class MemoryRepository @Inject constructor(
         val existing = memory.thumbnailUri
         if (existing != null && fileUtils.fileExists(Uri.parse(existing))) return memory
         val thumbnail = fileUtils.createThumbnail(Uri.parse(imageUri)) ?: return memory
-        val updated = memory.copy(thumbnailUri = thumbnail.toString())
-        memoryDao.updateMemory(updated)
-        return updated
+        // Only the preview column is written: the row may have been changed
+        // by another worker while the preview was generated.
+        memoryDao.updateThumbnailUri(memory.id, thumbnail.toString())
+        return memory.copy(thumbnailUri = thumbnail.toString())
     }
+
+    /**
+     * True when the app may read the whole gallery.
+     *
+     * The selected-photos permission only shows the photos the user picked,
+     * so it is not enough to tell a deleted capture from a hidden one.
+     */
+    private fun hasFullMediaAccess(): Boolean =
+        androidx.core.content.ContextCompat.checkSelfPermission(
+            context,
+            android.Manifest.permission.READ_MEDIA_IMAGES
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
 
     /**
      * The ids of a batch that are still in the collection.

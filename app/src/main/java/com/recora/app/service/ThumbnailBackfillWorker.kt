@@ -34,11 +34,15 @@ class ThumbnailBackfillWorker @AssistedInject constructor(
 
         var created = 0
         pending.forEach { reference ->
-            val memory = memoryDao.getMemoryById(reference.id).first() ?: return@forEach
-            val before = memory.thumbnailUri
-            val updated = memoryRepository.ensureThumbnail(memory)
-            if (updated.thumbnailUri != null && updated.thumbnailUri != before) {
-                created++
+            // One memory that cannot be read must not stop the whole
+            // library: the next one is still worth a preview.
+            runCatching {
+                val memory = memoryDao.getMemoryById(reference.id).first() ?: return@runCatching
+                val before = memory.thumbnailUri
+                val updated = memoryRepository.ensureThumbnail(memory)
+                if (updated.thumbnailUri != null && updated.thumbnailUri != before) created++
+            }.onFailure {
+                Log.w(TAG, "Preview skipped for memory ${reference.id}: ${it.message}")
             }
         }
         Log.d(TAG, "Created $created gallery previews")

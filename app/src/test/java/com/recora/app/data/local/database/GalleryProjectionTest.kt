@@ -149,6 +149,21 @@ class GalleryProjectionTest {
         assertEquals(listOf(1), missing.map { it.id })
     }
 
+    @Test
+    fun writingThePreviewKeepsTheOtherColumns() = runBlocking {
+        insertMemory(id = 1, thumbnailUri = null)
+
+        // The preview is written while the memory may already have been
+        // enriched: only the preview column may change.
+        database.memoryDao().updateThumbnailUri(1, "file:///thumbnails/a.jpg")
+
+        val memory = database.memoryDao().getMemoryById(1).first()
+        assertEquals("file:///thumbnails/a.jpg", memory?.thumbnailUri)
+        assertEquals("read from the image", memory?.ocrText)
+        assertEquals("[1.0,2.0]", memory?.embedding)
+        assertEquals("an old chat export", memory?.chatExport)
+    }
+
     private suspend fun insertMemory(
         id: Int,
         trashedAt: Long? = null,

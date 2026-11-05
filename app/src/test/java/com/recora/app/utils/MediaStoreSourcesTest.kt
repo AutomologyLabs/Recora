@@ -67,6 +67,7 @@ class MediaStoreSourcesTest {
 
         // The first sweep of a group of captures runs.
         assertTrue(throttle.shouldRun(1_000L))
+        throttle.markRun(1_000L)
         // The next capture of the same group must not start another sweep.
         assertTrue(!throttle.shouldRun(1_001L))
         assertTrue(!throttle.shouldRun(30_000L))
