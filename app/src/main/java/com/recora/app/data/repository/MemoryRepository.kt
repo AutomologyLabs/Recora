@@ -490,6 +490,7 @@ class MemoryRepository @Inject constructor(
             memory.videoFilePath?.let { uriString ->
                 Uri.parse(uriString).takeIf { it.scheme == "file" }?.let(fileUtils::deleteFile)
             }
+            fileUtils.deleteThumbnail(memory.thumbnailUri)
             memoryDao.deleteMemory(memory)
         }
         if (expired.isNotEmpty()) {
@@ -509,6 +510,8 @@ class MemoryRepository @Inject constructor(
                 fileUtils.deleteFile(uri)
             }
         }
+        // The preview of a memory that is gone for good goes with it.
+        fileUtils.deleteThumbnail(memory.thumbnailUri)
         
         // Synchronized Deletion Logic
         try {
@@ -558,13 +561,16 @@ class MemoryRepository @Inject constructor(
         existingMemory?.let { memory ->
             var updatedImageUri = memory.imageUri
             var updatedAudioFilePath = memory.audioFilePath
+            var updatedThumbnailUri = memory.thumbnailUri
 
             if (deleteImage && memory.imageUri != null) {
                 val uri = Uri.parse(memory.imageUri)
                 if (uri.scheme == "file") { // Only delete app-internal files
                     fileUtils.deleteFile(uri)
                 }
+                fileUtils.deleteThumbnail(memory.thumbnailUri)
                 updatedImageUri = null
+                updatedThumbnailUri = null
             }
 
             if (deleteAudio && memory.audioFilePath != null) {
@@ -577,7 +583,8 @@ class MemoryRepository @Inject constructor(
 
             val updatedMemory = memory.copy(
                 imageUri = updatedImageUri,
-                audioFilePath = updatedAudioFilePath
+                audioFilePath = updatedAudioFilePath,
+                thumbnailUri = updatedThumbnailUri
             )
             memoryDao.updateMemory(updatedMemory)
             WidgetRefreshManager.refreshWidget(context)
@@ -623,6 +630,50 @@ class MemoryRepository @Inject constructor(
             // on transient failures.
             false
         }
+    }
+
+    /**
+     * Makes sure the memory has a thumbnail for the gallery and returns the
+     * current row.
+     *
+     * The full-size image stays where it is: the viewer shows the original.
+     */
+    suspend fun ensureThumbnail(memory: MemoryEntity): MemoryEntity {
+        val imageUri = memory.imageUri ?: return memory
+        val existing = memory.thumbnailUri
+        if (existing != null && fileUtils.fileExists(Uri.parse(existing))) return memory
+        val thumbnail = fileUtils.createThumbnail(Uri.parse(imageUri)) ?: return memory
+        val updated = memory.copy(thumbnailUri = thumbnail.toString())
+        memoryDao.updateMemory(updated)
+        return updated
+    }
+
+    /**
+     * The ids of a batch that are still in the collection.
+     *
+     * Null means the collection could not be read - a missing permission, an
+     * unmounted volume or a MediaStore failure - and nothing may be trashed
+     * because of it.
+     */
+    private fun existingMediaStoreIds(collectionUri: String, ids: List<Long>): Set<Long>? = try {
+        val selection = "${MediaStore.MediaColumns._ID} IN (${ids.joinToString(",") { "?" }})"
+        val args = ids.map { it.toString() }.toTypedArray()
+        context.contentResolver.query(
+            Uri.parse(collectionUri),
+            arrayOf(MediaStore.MediaColumns._ID),
+            selection,
+            args,
+            null
+        )?.use { cursor ->
+            val idIndex = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            val found = HashSet<Long>()
+            while (cursor.moveToNext()) {
+                found.add(cursor.getLong(idIndex))
+            }
+            found
+        }
+    } catch (_: Exception) {
+        null
     }
     
     suspend fun createTask(task: com.recora.app.data.local.entity.TaskEntity): Long {

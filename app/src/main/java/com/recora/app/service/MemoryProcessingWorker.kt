@@ -83,7 +83,8 @@ class MemoryProcessingWorker @AssistedInject constructor(
             val imageUri = Uri.parse(imageUriString)
             memoryRepository.createMemoryFromUri(imageUri)
             // Captures deleted from the system gallery right after being taken
-            // (or before this run) must not linger as readable memories.
+            // must not linger as readable memories. The sweep is throttled, so
+            // a burst of captures starts one sweep, not one per capture.
             runCatching { memoryRepository.trashMemoriesWithMissingSources() }
                 .onFailure { Log.w(TAG, "Source reconciliation skipped: ${it.message}") }
             return Result.success()
@@ -94,7 +95,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
         runCatching { memoryRepository.trashMemoriesWithMissingSources() }
             .onFailure { Log.w(TAG, "Source reconciliation skipped: ${it.message}") }
 
-        val pendingMemories = memoryDao.getAllMemories().first().filter { it.status == "PENDING" || it.status == "FAILED" }
+        val pendingMemories = memoryDao.getPendingMemories()
         if (pendingMemories.isEmpty()) {
             Log.d(TAG, "No pending memories to process")
             return Result.success()
@@ -113,7 +114,11 @@ class MemoryProcessingWorker @AssistedInject constructor(
 
             // Use imageUris if available, otherwise fallback to single imageUri wrapped in list
             val imagesToProcess = memory.imageUris ?: listOfNotNull(memory.imageUri)
-            val freshMemory = memoryDao.getMemoryById(memory.id).first() ?: memory
+            var freshMemory = memoryDao.getMemoryById(memory.id).first() ?: memory
+
+            // The gallery shows a small preview, so the memory gets one before
+            // the heavy work starts. The full-size image stays for the viewer.
+            freshMemory = memoryRepository.ensureThumbnail(freshMemory)
 
             // Local OCR runs first so searchable text survives without network or AI
             val primaryImage = imagesToProcess.firstOrNull()

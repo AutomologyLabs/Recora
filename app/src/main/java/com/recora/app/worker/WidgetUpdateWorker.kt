@@ -63,7 +63,7 @@ class WidgetUpdateWorker @AssistedInject constructor(
                     id = memory.id,
                     title = memory.aiTitle ?: memory.userText?.take(30) ?: "Untitled Memory",
                     summary = memory.aiSummary ?: memory.userText ?: "",
-                    imagePath = safeAppImagePath(context.filesDir, memory.imageUri ?: memory.bookmarkImageUrl),
+                    imagePath = safeAppImagePath(context.filesDir, memory.thumbnailUri ?: memory.imageUri ?: memory.bookmarkImageUrl),
                     type = if (memory.audioFilePath != null) "AUDIO" else if (memory.imageUri != null) "Camera" else "MEMORY",
                     dueTime = pulseMemory.taskDueTime,
                     formattedDateTime = formattedDate

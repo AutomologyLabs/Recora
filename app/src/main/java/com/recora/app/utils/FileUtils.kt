@@ -1,9 +1,13 @@
 package com.recora.app.utils
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.Log
+import androidx.exifinterface.media.ExifInterface
 import com.recora.app.domain.identity.ContentFingerprint
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -18,6 +22,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 import androidx.core.content.FileProvider
+import java.io.FileInputStream
 import java.util.Objects
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -25,6 +30,29 @@ import kotlinx.coroutines.withContext
 private const val TAG = "FileUtils"
 private const val MAX_IMAGE_DOWNLOAD_BYTES = 10L * 1024 * 1024 // 10 MB
 private val UNSAFE_FILE_CHARS = Regex("[\\\\/:*?\"<>|]")
+
+/** The app-private directory that holds the gallery thumbnails. */
+const val THUMBNAIL_DIRECTORY = "thumbnails"
+
+/** The longest edge of a gallery thumbnail. */
+const val THUMBNAIL_MAX_EDGE = 512
+
+/** The quality of a gallery thumbnail. */
+private const val THUMBNAIL_QUALITY = 85
+
+/**
+ * The power of two a bitmap is sampled down by, so the decoded image stays
+ * around the requested edge length.
+ */
+internal fun thumbnailSampleSize(width: Int, height: Int, maxEdge: Int): Int {
+    var sample = 1
+    var longest = maxOf(width, height)
+    while (longest / 2 >= maxEdge) {
+        sample *= 2
+        longest /= 2
+    }
+    return sample
+}
 
 /**
  * The photo picker reports the media id with the extension of the file.
@@ -238,6 +266,118 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
             context.packageName + ".provider",
             image
         )
+    }
+
+    /**
+     * A small preview of an image, stored in the app's private storage.
+     *
+     * The gallery shows the preview instead of the full-size image, so a PNG
+     * screenshot is no longer unpacked in full for every tile. The original
+     * stays where it is for the viewer.
+     *
+     * Returns null when the image cannot be read.
+     */
+    suspend fun createThumbnail(imageUri: Uri): Uri? = withContext(Dispatchers.IO) {
+        try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.contentResolver.openInputStream(imageUri)?.use {
+                BitmapFactory.decodeStream(it, null, bounds)
+            } ?: return@withContext null
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = thumbnailSampleSize(bounds.outWidth, bounds.outHeight, THUMBNAIL_MAX_EDGE)
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            val decoded = context.contentResolver.openInputStream(imageUri)?.use {
+                BitmapFactory.decodeStream(it, null, options)
+            } ?: return@withContext null
+
+            val scaled = scaleToFit(decoded, THUMBNAIL_MAX_EDGE)
+            val oriented = rotateForExif(imageUri, scaled)
+            val directory = File(context.filesDir, THUMBNAIL_DIRECTORY).apply {
+                if (!exists()) mkdirs()
+            }
+            val target = File(directory, "THUMB_${java.util.UUID.randomUUID().toString().substring(0, 8)}.jpg")
+            FileOutputStream(target).use { output ->
+                oriented.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, output)
+            }
+            if (oriented !== scaled) oriented.recycle()
+            if (scaled !== decoded) scaled.recycle()
+            decoded.recycle()
+            Uri.fromFile(target)
+        } catch (e: Exception) {
+            Log.w(TAG, "Thumbnail generation failed (${e.javaClass.simpleName})")
+            null
+        }
+    }
+
+    /** True when the file of the uri is there. */
+    fun fileExists(uri: Uri): Boolean = try {
+        when (uri.scheme) {
+            "file" -> uri.path?.let { File(it).isFile } == true
+            "content" -> context.contentResolver.openInputStream(uri)?.use { true } == true
+            else -> false
+        }
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Deletes the thumbnail of a memory that is gone for good. */
+    fun deleteThumbnail(thumbnailUri: String?) {
+        thumbnailUri?.let { uriString ->
+            val uri = Uri.parse(uriString)
+            if (uri.scheme == "file") deleteFile(uri)
+        }
+    }
+
+    private fun scaleToFit(bitmap: Bitmap, maxEdge: Int): Bitmap {
+        val longest = maxOf(bitmap.width, bitmap.height)
+        if (longest <= maxEdge) return bitmap
+        val ratio = maxEdge.toFloat() / longest
+        val width = maxOf(1, (bitmap.width * ratio).toInt())
+        val height = maxOf(1, (bitmap.height * ratio).toInt())
+        return Bitmap.createScaledBitmap(bitmap, width, height, true)
+    }
+
+    private fun rotateForExif(imageUri: Uri, bitmap: Bitmap): Bitmap {
+        val matrix = Matrix()
+        when (readExifOrientation(imageUri)) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            else -> return bitmap
+        }
+        return try {
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        } catch (_: Exception) {
+            bitmap
+        }
+    }
+
+    /**
+     * The rotation the source asks for.
+     *
+     * A content uri is read through its file descriptor: on some devices the
+     * EXIF data is only there (seen on MIUI).
+     */
+    private fun readExifOrientation(imageUri: Uri): Int = try {
+        val exif = when (imageUri.scheme) {
+            "file" -> imageUri.path
+                ?.let { path -> File(path).takeIf { it.exists() } }
+                ?.let { ExifInterface(it) }
+            else -> context.contentResolver.openFileDescriptor(imageUri, "r")?.use { descriptor ->
+                ExifInterface(FileInputStream(descriptor.fileDescriptor))
+            }
+        }
+        exif?.getAttributeInt(
+            ExifInterface.TAG_ORIENTATION,
+            ExifInterface.ORIENTATION_NORMAL
+        ) ?: ExifInterface.ORIENTATION_NORMAL
+    } catch (_: Exception) {
+        ExifInterface.ORIENTATION_NORMAL
     }
 
     fun deleteFile(uri: Uri): Boolean {
