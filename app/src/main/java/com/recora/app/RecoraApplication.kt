@@ -3,12 +3,16 @@ package com.recora.app
 import android.app.Application
 import android.util.Log
 import androidx.work.Configuration
+import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.hilt.work.HiltWorkerFactory
 import com.recora.app.service.MemoryProcessingWorker
 import com.recora.app.service.ScreenshotObserver
+import com.recora.app.service.ThumbnailBackfillWorker
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.service.EdgeGestureService
 import com.recora.app.data.local.dao.MemoryDao
@@ -47,6 +51,10 @@ class RecoraApplication : Application(), Configuration.Provider, ImageLoaderFact
 
     private val applicationScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
+    private companion object {
+        const val THUMBNAIL_BACKFILL_WORK = "thumbnail-backfill"
+    }
+
 
 
     @Inject
@@ -63,6 +71,7 @@ class RecoraApplication : Application(), Configuration.Provider, ImageLoaderFact
         trashMemoriesWithDeletedSources()
         recoverInterruptedProcessing()
         purgeLegacyCloudCredentials()
+        enqueueThumbnailBackfill()
         screenshotObserver.start()
         ifNotPaused { enqueueMemoryProcessingWorker() }
         checkAndStartEdgeGestureService()
@@ -95,6 +104,26 @@ class RecoraApplication : Application(), Configuration.Provider, ImageLoaderFact
                 Log.w("RecoraApp", "Source reconciliation skipped (${e.javaClass.simpleName})")
             }
         }
+    }
+
+    /**
+     * The gallery shows a small preview of every image. The memories that
+     * were saved before the previews existed get one in the background; the
+     * app never waits for it.
+     */
+    private fun enqueueThumbnailBackfill() {
+        val request = OneTimeWorkRequestBuilder<ThumbnailBackfillWorker>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiresStorageNotLow(true)
+                    .build()
+            )
+            .build()
+        WorkManager.getInstance(this).enqueueUniqueWork(
+            THUMBNAIL_BACKFILL_WORK,
+            ExistingWorkPolicy.KEEP,
+            request
+        )
     }
 
     private fun ifNotPaused(action: () -> Unit) {
