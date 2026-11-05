@@ -64,6 +64,32 @@ class MemoryRepository @Inject constructor(
         return memoryDao.getAllMemories()
     }
 
+    /**
+     * The gallery listing: the light projection every tile needs.
+     *
+     * One shared read serves the grid, the sections, the counters and the
+     * highlights, so a changed memory does not reload the library several
+     * times.
+     */
+    fun getGalleryMemories(): Flow<List<com.recora.app.data.local.model.GalleryMemory>> {
+        return memoryDao.getGalleryMemories()
+    }
+
+    /** The gallery listing of the trash. */
+    fun getTrashedGalleryMemories(): Flow<List<com.recora.app.data.local.model.GalleryMemory>> {
+        return memoryDao.getTrashedGalleryMemories()
+    }
+
+    /** The fields the related-memories list of the detail screen needs. */
+    fun getRelatedMemories(): Flow<List<com.recora.app.data.local.model.RelatedMemory>> {
+        return memoryDao.getRelatedMemories()
+    }
+
+    /** The searchable text of the live memories, read while a search is active. */
+    fun getSearchDocuments(): Flow<List<com.recora.app.data.local.model.SearchDocumentRow>> {
+        return memoryDao.getSearchDocuments()
+    }
+
     fun getTrashedMemories(): Flow<List<MemoryEntity>> {
         return memoryDao.getTrashedMemories()
     }

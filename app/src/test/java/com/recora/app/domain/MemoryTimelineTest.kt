@@ -73,7 +73,7 @@ class MemoryTimelineTest {
     @Test
     fun emptyMemoriesProduceNoSections() {
         assertEquals(
-            emptyList<MemorySection>(),
+            emptyList<MemorySection<MemoryEntity>>(),
             groupMemoriesByZoom(emptyList(), TimelineZoom.DAYS, zone, now, Locale.ENGLISH)
         )
     }

@@ -48,7 +48,7 @@ import com.recora.app.ui.components.MemoryCard
 import com.recora.app.ui.components.memoryPlaceholderGradient
 import com.recora.app.ui.components.rememberTapHaptics
 import com.recora.app.ui.viewmodels.GalleryViewModel
-import com.recora.app.data.local.entity.MemoryEntity
+import com.recora.app.data.local.model.GalleryMemory
 import kotlinx.coroutines.launch
 
 import android.net.Uri
@@ -249,7 +249,7 @@ fun GalleryScreen(
     }
 
     var showMemoryOptionsSheet by remember { mutableStateOf(false) }
-    var selectedMemoryForOptions by remember { mutableStateOf<MemoryEntity?>(null) }
+    var selectedMemoryForOptions by remember { mutableStateOf<GalleryMemory?>(null) }
     var showDeleteMultipleMemoriesDialog by remember { mutableStateOf(false) }
     var showCreateCollectionDialog by remember { mutableStateOf(false) }
     var showAddToCollectionSheet by remember { mutableStateOf(false) }
@@ -1184,7 +1184,7 @@ private fun GalleryDrawerContent(
 
 @Composable
 private fun MemoryOptionsSheet(
-    memory: MemoryEntity,
+    memory: GalleryMemory,
     onDismiss: () -> Unit,
     viewModel: GalleryViewModel,
     navController: NavController,
@@ -1344,7 +1344,7 @@ private fun MemoryOptionsSheet(
 
 @Composable
 private fun DeleteMediaDialog(
-    memory: MemoryEntity,
+    memory: GalleryMemory,
     onDismiss: () -> Unit,
     onConfirm: (deleteImage: Boolean, deleteAudio: Boolean) -> Unit
 ) {
@@ -1390,12 +1390,17 @@ private fun DeleteMediaDialog(
 
 @Composable
 fun HighlightMemoryCard(
-    memory: MemoryEntity,
+    memory: GalleryMemory,
     tag: String,
     onClick: () -> Unit
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val safeImagePath = com.recora.app.utils.safeAppImagePath(context.filesDir, memory.imageUri)
+    // The small preview of the memory, without a file system call while the
+    // card draws.
+    val safeImagePath = com.recora.app.utils.appImagePath(
+        context.filesDir,
+        memory.thumbnailUri ?: memory.imageUri
+    )
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -1488,7 +1493,7 @@ fun HighlightMemoryCard(
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun MemoryGridCard(
-    memory: MemoryEntity,
+    memory: GalleryMemory,
     selectedMemoryIds: Set<Int>,
     selectionModeActive: Boolean,
     onToggleSelection: (Int) -> Unit,
@@ -1496,7 +1501,7 @@ private fun MemoryGridCard(
     navController: NavController,
     viewerContext: (Int) -> com.recora.app.domain.ViewerContext,
     isTrashView: Boolean = false,
-    onOpenOptions: (MemoryEntity) -> Unit = { }
+    onOpenOptions: (GalleryMemory) -> Unit = { }
 ) {
     val isSelected = selectedMemoryIds.contains(memory.id)
     com.recora.app.ui.components.GalleryTile(

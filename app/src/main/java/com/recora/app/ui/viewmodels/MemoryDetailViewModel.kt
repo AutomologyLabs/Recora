@@ -6,7 +6,7 @@ import com.recora.app.data.local.entity.MemoryEntity
 import com.recora.app.data.repository.MemoryRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import android.media.MediaPlayer
-import com.recora.app.search.toIndexedContent
+import com.recora.app.search.toSearchSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -25,56 +26,56 @@ import javax.inject.Inject
 class MemoryDetailViewModel @Inject constructor(
     private val memoryRepository: MemoryRepository,
     private val settingsRepository: com.recora.app.data.repository.SettingsRepository,
-    private val textEmbedder: com.recora.app.ai.MediaPipeTextEmbedder
+    private val textEmbedder: com.recora.app.ai.MediaPipeTextEmbedder,
+    private val searchIndex: com.recora.app.search.SearchIndexCache
 ) : ViewModel() {
 
     private val _memory = MutableStateFlow<MemoryEntity?>(null)
     val memory: StateFlow<MemoryEntity?> = _memory.asStateFlow()
 
-    val relatedMemories: StateFlow<List<MemoryEntity>> =
+    val relatedMemories: StateFlow<List<com.recora.app.data.local.model.RelatedMemory>> =
         combine(
             _memory,
-            memoryRepository.getMemories()
-        ) { current, allMemories ->
-            val others = allMemories.filter { it.id != current?.id }
-            if (current == null || others.isEmpty()) return@combine emptyList()
+            memoryRepository.getRelatedMemories()
+        ) { current, others ->
+            val candidates = others.filter { it.id != current?.id }
+            if (current == null || candidates.isEmpty()) return@combine emptyList()
 
-            val embedding = current.embedding?.let { decodeEmbedding(it) }
+            val embedding = current.embedding?.let {
+                searchIndex.embedding(current.id.toString(), it)
+            }
             if (embedding != null) {
-                val embeddedOthers = others.mapNotNull { other ->
-                    val vector = other.embedding?.let { decodeEmbedding(it) } ?: return@mapNotNull null
+                val embeddedOthers = candidates.mapNotNull { other ->
+                    val vector = searchIndex.embedding(other.id.toString(), other.embedding)
+                        ?: return@mapNotNull null
                     com.recora.app.search.EmbeddedContent(other.id.toString(), vector)
                 }
                 val ranked = com.recora.app.search.SemanticSearchEngine.search(embedding, embeddedOthers)
                     .take(RELATED_LIMIT)
                 val scoreById = ranked.associate { it.id to it.similarity }
-                others
+                candidates
                     .filter { scoreById.containsKey(it.id.toString()) }
                     .sortedByDescending { scoreById[it.id.toString()] }
             } else {
                 val ranked = com.recora.app.domain.rankRelatedTags(
                     tags = current.aiTags.orEmpty(),
-                    candidates = others.map { other ->
+                    candidates = candidates.map { other ->
                         com.recora.app.domain.TrackedTagsItem(other.id.toLong(), other.aiTags.orEmpty())
                     },
                     excludeId = current.id.toLong()
                 ).take(RELATED_LIMIT)
                 val orderById = ranked.withIndex().associate { it.value.itemId to it.index }
-                others
+                candidates
                     .filter { orderById.containsKey(it.id.toLong()) }
                     .sortedBy { orderById[it.id.toLong()] }
             }
-        }.stateIn(
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
             scope = viewModelScope,
             started = kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5000),
             initialValue = emptyList()
         )
-
-    private fun decodeEmbedding(json: String): FloatArray? = try {
-        com.google.gson.Gson().fromJson(json, FloatArray::class.java)
-    } catch (_: Exception) {
-        null
-    }
 
     private companion object {
         const val RELATED_LIMIT = 6
@@ -240,33 +241,36 @@ class MemoryDetailViewModel @Inject constructor(
      */
     private suspend fun searchOrderIds(context: com.recora.app.domain.ViewerContext): List<Int> {
         val query = context.query?.takeIf { it.isNotBlank() } ?: return emptyList()
-        val all = memoryRepository.getMemories().first()
-        if (all.isEmpty()) return emptyList()
+        val sources = memoryRepository.getSearchDocuments().first().map { it.toSearchSource() }
+        if (sources.isEmpty()) return emptyList()
         // The ranking runs over the whole corpus, so it stays off the main
         // thread exactly like the gallery search does.
         return withContext(Dispatchers.Default) {
-            val items = all.map { it.toIndexedContent() }
-            val embedded = all.mapNotNull { memory ->
-                memory.embedding?.let { decodeEmbedding(it) }?.let { vector ->
-                    com.recora.app.search.EmbeddedContent(memory.id.toString(), vector)
-                }
-            }
-            val queryVector = if (embedded.isNotEmpty()) {
+            val index = searchIndex.update(sources)
+            val queryVector = if (index.embedded.isNotEmpty()) {
                 withContext(Dispatchers.IO) { embedQuery(query) }
-            } else null
-            val ranked = com.recora.app.search.HybridSearchEngine.search(query, queryVector, items, embedded)
-            val rankById = ranked.withIndex().associate { it.value.id to it.index }
-            val ordered = all
-                .filter { rankById.containsKey(it.id.toString()) }
-                .sortedBy { rankById[it.id.toString()] }
+            } else {
+                null
+            }
+            val ranked = com.recora.app.search.HybridSearchEngine.searchPrepared(
+                query = query,
+                queryVector = queryVector,
+                documents = index.documents,
+                embedded = index.embedded
+            )
+            val rankById = ranked.withIndex().associate { it.value.id.toIntOrNull() to it.index }
+            val gallery = memoryRepository.getGalleryMemories().first()
+            val ordered = gallery
+                .filter { rankById.containsKey(it.id) }
+                .sortedBy { rankById[it.id] }
             applyContentFilter(ordered, context.filter).map { it.id }
         }
     }
 
     private fun applyContentFilter(
-        memories: List<MemoryEntity>,
+        memories: List<com.recora.app.data.local.model.GalleryMemory>,
         filter: String?
-    ): List<MemoryEntity> = when (filter) {
+    ): List<com.recora.app.data.local.model.GalleryMemory> = when (filter) {
         "Images" -> memories.filter { it.imageUri != null }
         "Notes" -> memories.filter { !it.userText.isNullOrBlank() }
         "Audio" -> memories.filter { it.audioFilePath != null }

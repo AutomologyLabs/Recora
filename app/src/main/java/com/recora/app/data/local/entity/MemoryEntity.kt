@@ -3,17 +3,20 @@ package com.recora.app.data.local.entity
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.recora.app.domain.MemorySummary
 
 @Entity(
     tableName = "memories",
     indices = [
         Index(value = ["sourceFingerprint"]),
-        Index(value = ["originalMediaUri"])
+        Index(value = ["originalMediaUri"]),
+        // The gallery reads the live memories in one order: newest first.
+        Index(value = ["trashedAt", "creationTimestamp", "id"])
     ]
 )
 data class MemoryEntity(
     @PrimaryKey(autoGenerate = true)
-    val id: Int = 0,
+    override val id: Int = 0,
 
     // User-provided inputs
     val userText: String?,
@@ -50,12 +53,15 @@ data class MemoryEntity(
     val aiActions: List<com.recora.app.ai.dto.ActionDto>?,
 
     // Metadata
-    val creationTimestamp: Long,
-    val status: String, // e.g., "PENDING", "PROCESSING", "COMPLETED", "FAILED"
+    override val creationTimestamp: Long,
+    override val status: String, // e.g., "PENDING", "PROCESSING", "COMPLETED", "FAILED"
     
     // Legacy chat columns kept for schema/backup compatibility (chat feature
     // removed in DB v27). Not written by current business logic; v27 folds
     // old chatExport text into userText so it remains searchable.
     val type: String = "MEMORY",
-    val chatExport: String? = null
-)
+    val chatExport: String? = null,
+
+    // The small preview the gallery shows instead of the full-size image.
+    val thumbnailUri: String? = null
+) : MemorySummary
