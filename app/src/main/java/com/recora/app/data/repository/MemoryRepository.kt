@@ -32,6 +32,8 @@ import com.recora.app.importer.StagedImport
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -39,6 +41,9 @@ private const val TAG = "MemoryRepository"
 
 // Trash retention: items are purged permanently after 30 days
 private const val TRASH_RETENTION_MS = 30L * 24 * 60 * 60 * 1000
+
+// The shortest time between two source sweeps.
+private const val SOURCE_SWEEP_INTERVAL_MS = 60_000L
 
 private data class SourceMetadataSnapshot(
     val modifiedAt: Long?,
@@ -59,6 +64,11 @@ class MemoryRepository @Inject constructor(
     // Lazy so the repository can be created during Application injection;
     // eager WorkManager init here would read hiltWorkerFactory before injection.
     private val workManager by lazy { WorkManager.getInstance(context) }
+
+    // The source sweep is throttled, so a burst of captures does not start
+    // one sweep per capture.
+    private val sourceSweepThrottle = com.recora.app.utils.SourceSweepThrottle(SOURCE_SWEEP_INTERVAL_MS)
+    private val sourceSweepLock = Mutex()
 
     fun getMemories(): Flow<List<MemoryEntity>> {
         return memoryDao.getAllMemories()
@@ -596,40 +606,54 @@ class MemoryRepository @Inject constructor(
      * i.e. the user deleted the capture from the system gallery. A deleted
      * source must not keep feeding search, chat tools, or re-processing.
      *
-     * Only MediaStore URIs are considered; a failed or unavailable query is
+     * The ids are asked for in batches, so a library with thousands of
+     * captures costs a handful of queries instead of one per memory. Only
+     * MediaStore URIs are considered; a failed or unavailable query is
      * treated as "temporarily unreachable" and skipped so a temporarily
-     * unmounted volume never trashes memories. An empty cursor means the
-     * row is truly deleted.
+     * unmounted volume never trashes memories.
      */
     suspend fun trashMemoriesWithMissingSources(): Int {
         val live = memoryDao.getLiveMemoriesWithMediaStoreSources()
-        var trashed = 0
-        for (source in live) {
-            if (!isMediaStoreRowDeleted(Uri.parse(source.originalMediaUri))) continue
-            memoryDao.moveToTrash(source.id, System.currentTimeMillis())
-            trashed++
+        if (live.isEmpty()) return 0
+        val references = live.map { it.id to it.originalMediaUri }
+
+        val existingByCollection = HashMap<String, Set<Long>>()
+        com.recora.app.utils.groupMediaStoreIds(references).forEach { group ->
+            val found = HashSet<Long>()
+            var complete = true
+            for (chunk in com.recora.app.utils.chunkIds(group.ids)) {
+                val ids = existingMediaStoreIds(group.collectionUri, chunk)
+                if (ids == null) {
+                    // The collection could not be read: nothing is known
+                    // about its rows, so none of them may be trashed.
+                    complete = false
+                    break
+                }
+                found.addAll(ids)
+            }
+            if (complete) existingByCollection[group.collectionUri] = found
         }
-        if (trashed > 0) {
-            Log.d(TAG, "Moved $trashed memories to trash: source deleted externally")
-            WidgetRefreshManager.refreshWidget(context)
-        }
-        return trashed
+
+        val missing = com.recora.app.utils.missingSourceMemoryIds(references, existingByCollection)
+        if (missing.isEmpty()) return 0
+        val timestamp = System.currentTimeMillis()
+        missing.forEach { memoryId -> memoryDao.moveToTrash(memoryId, timestamp) }
+        Log.d(TAG, "Moved ${missing.size} memories to trash: source deleted externally")
+        WidgetRefreshManager.refreshWidget(context)
+        return missing.size
     }
 
-    private fun isMediaStoreRowDeleted(uri: Uri): Boolean {
-        return try {
-            context.contentResolver.query(
-                uri,
-                arrayOf(MediaStore.MediaColumns._ID),
-                null,
-                null,
-                null
-            )?.use { cursor -> cursor.count == 0 } ?: false
-        } catch (_: Exception) {
-            // Unreadable right now (permission, unmounted volume); never trash
-            // on transient failures.
-            false
-        }
+    /**
+     * Reconciles the library with the system gallery, but not more than once
+     * per minute.
+     *
+     * A burst of screenshots is one group of captures, so it must not start
+     * one sweep per capture.
+     */
+    suspend fun reconcileMissingSources(force: Boolean = false): Int = sourceSweepLock.withLock {
+        val due = sourceSweepThrottle.shouldRun(System.currentTimeMillis())
+        if (!force && !due) return@withLock 0
+        trashMemoriesWithMissingSources()
     }
 
     /**

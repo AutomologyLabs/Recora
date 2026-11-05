@@ -155,8 +155,7 @@ class ScreenshotObserver @Inject constructor(
         // history that predates Recora's capture watching is never backfilled.
         val baselineSeconds = settingsRepository.captureBaselineSecondsFlow.first()
         val (selection, selectionArgs) = captureBackfillSelection(baselineSeconds)
-        val indexedBySource = memoryDao.getAllMemories()
-            .first()
+        val indexedBySource = memoryDao.getLiveMemorySources()
             .mapNotNull { memory -> memory.originalMediaUri?.let { it to memory } }
             .toMap()
 

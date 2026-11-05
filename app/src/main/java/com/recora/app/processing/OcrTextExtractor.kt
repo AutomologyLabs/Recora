@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -24,16 +25,34 @@ class OcrTextExtractor @Inject constructor(
             raw?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * The recognizer of the app.
+     *
+     * Loading it is expensive, so one client serves every image of a
+     * processing burst. [release] closes it when the burst is over.
+     */
+    private var recognizer: TextRecognizer? = null
+
+    private fun client(): TextRecognizer = synchronized(this) {
+        recognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            .also { recognizer = it }
+    }
+
+    /** Closes the recognizer; the next extraction creates a new one. */
+    fun release() {
+        synchronized(this) {
+            runCatching { recognizer?.close() }
+            recognizer = null
+        }
+    }
+
     suspend fun extractText(imageUri: Uri): Result<String> = withContext(Dispatchers.IO) {
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
             val image = InputImage.fromFilePath(context, imageUri)
-            val text = recognizer.process(image).await()
+            val text = client().process(image).await()
             Result.success(normalize(text.text) ?: "")
         } catch (e: Exception) {
             Result.failure(e)
-        } finally {
-            recognizer.close()
         }
     }
 
@@ -49,14 +68,11 @@ class OcrTextExtractor @Inject constructor(
         // options class is not visible to the Kotlin compiler without the
         // full classpath. For now, Latin OCR covers English content and
         // the LLM can still describe Hindi images from vision labels.
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
-            val text = recognizer.process(InputImage.fromBitmap(bitmap, 0)).await()
+            val text = client().process(InputImage.fromBitmap(bitmap, 0)).await()
             Result.success(normalize(text.text) ?: "")
         } catch (e: Exception) {
             Result.failure(e)
-        } finally {
-            recognizer.close()
         }
     }
 }

@@ -99,7 +99,7 @@ class RecoraApplication : Application(), Configuration.Provider, ImageLoaderFact
     private fun trashMemoriesWithDeletedSources() {
         applicationScope.launch {
             try {
-                memoryRepository.trashMemoriesWithMissingSources()
+                memoryRepository.reconcileMissingSources(force = true)
             } catch (e: Exception) {
                 Log.w("RecoraApp", "Source reconciliation skipped (${e.javaClass.simpleName})")
             }
