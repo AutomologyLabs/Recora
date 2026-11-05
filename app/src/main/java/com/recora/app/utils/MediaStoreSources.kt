@@ -20,11 +20,13 @@ const val MEDIA_STORE_BATCH_SIZE = 200
 internal class SourceSweepThrottle(private val intervalMs: Long) {
     private var lastRunAt = 0L
 
-    /** True when the sweep may run now; the time of the run is remembered. */
-    fun shouldRun(now: Long): Boolean {
-        if (lastRunAt != 0L && now - lastRunAt < intervalMs) return false
+    /** True when the sweep may run now. */
+    fun shouldRun(now: Long): Boolean =
+        lastRunAt == 0L || now - lastRunAt >= intervalMs
+
+    /** Remembers the time of a sweep that ran. */
+    fun markRun(now: Long) {
         lastRunAt = now
-        return true
     }
 }
 

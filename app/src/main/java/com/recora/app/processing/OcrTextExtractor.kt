@@ -29,18 +29,40 @@ class OcrTextExtractor @Inject constructor(
      * The recognizer of the app.
      *
      * Loading it is expensive, so one client serves every image of a
-     * processing burst. [release] closes it when the burst is over.
+     * processing burst. [release] closes it when the burst is over - but
+     * only when no other worker is still reading with it.
      */
     private var recognizer: TextRecognizer? = null
+    private var inFlight = 0
+    private var closeWhenIdle = false
 
-    private fun client(): TextRecognizer = synchronized(this) {
-        recognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-            .also { recognizer = it }
+    private suspend fun <T> withClient(block: suspend (TextRecognizer) -> T): T {
+        val client = synchronized(this) {
+            inFlight++
+            closeWhenIdle = false
+            recognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+                .also { recognizer = it }
+        }
+        try {
+            return block(client)
+        } finally {
+            val close = synchronized(this) {
+                inFlight--
+                inFlight == 0 && closeWhenIdle
+            }
+            if (close) release()
+        }
     }
 
     /** Closes the recognizer; the next extraction creates a new one. */
     fun release() {
         synchronized(this) {
+            if (inFlight > 0) {
+                // Another worker is still reading with it: it is closed when
+                // that work is done.
+                closeWhenIdle = true
+                return
+            }
             runCatching { recognizer?.close() }
             recognizer = null
         }
@@ -49,7 +71,7 @@ class OcrTextExtractor @Inject constructor(
     suspend fun extractText(imageUri: Uri): Result<String> = withContext(Dispatchers.IO) {
         try {
             val image = InputImage.fromFilePath(context, imageUri)
-            val text = client().process(image).await()
+            val text = withClient { client -> client.process(image).await() }
             Result.success(normalize(text.text) ?: "")
         } catch (e: Exception) {
             Result.failure(e)
@@ -69,7 +91,7 @@ class OcrTextExtractor @Inject constructor(
         // full classpath. For now, Latin OCR covers English content and
         // the LLM can still describe Hindi images from vision labels.
         try {
-            val text = client().process(InputImage.fromBitmap(bitmap, 0)).await()
+            val text = withClient { client -> client.process(InputImage.fromBitmap(bitmap, 0)).await() }
             Result.success(normalize(text.text) ?: "")
         } catch (e: Exception) {
             Result.failure(e)

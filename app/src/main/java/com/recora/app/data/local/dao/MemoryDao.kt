@@ -87,6 +87,15 @@ interface MemoryDao {
     suspend fun getMemoriesWithoutThumbnail(): List<ThumbnailRef>
 
     /**
+     * Writes the preview of one memory.
+     *
+     * Only the preview column is touched: the row may have been written by
+     * another worker while the preview was generated.
+     */
+    @Query("UPDATE memories SET thumbnailUri = :thumbnailUri WHERE id = :id")
+    suspend fun updateThumbnailUri(id: Int, thumbnailUri: String)
+
+    /**
      * The live memories that still wait for their enrichment.
      *
      * The worker drains these rows; it must not read the whole library to
@@ -200,7 +209,7 @@ interface MemoryDao {
 data class MediaStoreSourceRef(val id: Int, val originalMediaUri: String)
 
 /** Lightweight projection for the thumbnail backfill. */
-data class ThumbnailRef(val id: Int, val imageUri: String)
+data class ThumbnailRef(val id: Int, val imageUri: String?)
 
 /** Lightweight projection for the capture backfill scan. */
 data class MemorySourceRef(

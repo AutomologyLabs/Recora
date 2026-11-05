@@ -348,6 +348,14 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
             ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
             ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
             ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
             else -> return bitmap
         }
         return try {
@@ -369,7 +377,9 @@ class FileUtils @Inject constructor(@ApplicationContext private val context: Con
                 ?.let { path -> File(path).takeIf { it.exists() } }
                 ?.let { ExifInterface(it) }
             else -> context.contentResolver.openFileDescriptor(imageUri, "r")?.use { descriptor ->
-                ExifInterface(FileInputStream(descriptor.fileDescriptor))
+                FileInputStream(descriptor.fileDescriptor).use { stream ->
+                    ExifInterface(stream)
+                }
             }
         }
         exif?.getAttributeInt(

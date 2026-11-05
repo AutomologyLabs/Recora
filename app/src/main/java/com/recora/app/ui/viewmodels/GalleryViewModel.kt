@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -176,6 +177,9 @@ class GalleryViewModel @Inject constructor(
                 memoryRepository.getSearchDocuments().map { rows -> rows.map { it.toSearchSource() } }
             }
         }
+        // The rows are turned into search sources off the main thread: a large
+        // library must not be copied on the thread that draws the screen.
+        .flowOn(Dispatchers.Default)
 
     /** The memories the current query found, in rank order. Null without a query. */
     private val rankedMemoryIds = MutableStateFlow<List<Int>?>(null)

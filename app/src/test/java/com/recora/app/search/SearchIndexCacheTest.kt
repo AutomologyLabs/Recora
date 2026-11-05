@@ -90,4 +90,18 @@ class SearchIndexCacheTest {
         assertTrue(index.embedded.isEmpty())
         assertNull(cache.embedding("1", "not a vector"))
     }
+
+    @Test
+    fun aNewEmbeddingChangesTheIndexVersion() {
+        val json = Gson().toJson(floatArrayOf(0.1f, 0.2f, 0.3f))
+        val other = Gson().toJson(floatArrayOf(0.9f, 0.8f, 0.7f))
+        val first = cache.update(listOf(source(1, "Cat", "a cat photo", json)))
+
+        // The detail screen decodes the embedding of a memory: the ranking of
+        // a query may use the new vector, so the index changed.
+        cache.embedding("1", other)
+        val second = cache.update(listOf(source(1, "Cat", "a cat photo", other)))
+
+        assertTrue(second.version > first.version)
+    }
 }
