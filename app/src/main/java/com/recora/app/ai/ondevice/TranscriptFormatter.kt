@@ -1,9 +1,8 @@
 package com.recora.app.ai.ondevice
 
 /**
- * Formats Vosk word-level timings into the same timestamped transcript
- * shape the cloud providers produce, so downstream rendering and search
- * treat local and cloud transcriptions identically.
+ * Formats Vosk word-level timings into the timestamped transcript shape
+ * Recora renders and searches.
  */
 object TranscriptFormatter {
 

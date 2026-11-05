@@ -10,11 +10,11 @@
 > `docs/audit/ADVANCED_CAPABILITIES_GAP_ANALYSIS.md`.
 >
 > Known stale claims, corrected by reference: the app id is `com.recora.app`
-> (not `com.example.recora`), the schema is at version 27, OCR is local
+> (not `com.example.recora`), the schema is at version 29, OCR is local
 > (ML Kit), embeddings and hybrid lexical/semantic search exist, the
-> on-device engine ("Recorai") is the only AI provider, cloud providers and
-> the chat surface were removed, and the app was verified on a physical
-> device.
+> on-device engine ("Recorai") is the only AI provider, the cloud providers
+> (with their SDKs, API-key storage and settings UI) and the chat surface
+> were removed, and the app was verified on a physical device.
 
 Audit basis: cloned the upstream Recora HEAD and imported Android project source. Findings below describe inspected source, not verified runtime behavior. Initial build attempt was blocked by missing JDK 17 and Android SDK; both are now installed locally, and baseline compile/unit-test tasks pass. No emulator/device runtime audit has been performed.
 

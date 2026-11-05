@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Network policy: HTTPS only, system certificate authorities only.
+
+    Recora talks to the network for two things: downloading an on-device
+    model and reading the title of a bookmarked page. Cleartext traffic is
+    refused everywhere, so no memory content can be intercepted on the way.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

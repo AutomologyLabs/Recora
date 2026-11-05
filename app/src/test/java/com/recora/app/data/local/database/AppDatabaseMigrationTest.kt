@@ -51,7 +51,8 @@ class AppDatabaseMigrationTest {
                 AppDatabase.MIGRATION_24_25,
                 AppDatabase.MIGRATION_25_26,
                 AppDatabase.MIGRATION_26_27,
-                AppDatabase.MIGRATION_27_28
+                AppDatabase.MIGRATION_27_28,
+                AppDatabase.MIGRATION_28_29
             ).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
@@ -106,7 +107,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -161,7 +162,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -204,7 +205,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -244,7 +245,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -283,7 +284,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_22_23, AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -303,7 +304,7 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun migration23To24PreservesVideoAndAddsCloudConsentColumn() {
+    fun migration23To24PreservesVideoAndKeepsTheRows() {
         val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase(TEST_DATABASE_NAME)
         try {
@@ -312,7 +313,7 @@ class AppDatabaseMigrationTest {
                 version = 23,
                 insertSql = """INSERT INTO memories
                     (id, userText, originalMediaUri, videoFilePath, creationTimestamp, status, isHidden, type)
-                    VALUES (48, 'preserve consent baseline', 'content://media/video/13',
+                    VALUES (48, 'preserve video baseline', 'content://media/video/13',
                         'videos/VID_2.mp4', 123462, 'COMPLETED', 0, 'MEMORY')"""
             )
 
@@ -320,15 +321,15 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_23_24, AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
-                    "SELECT videoFilePath, allowCloudProcessing FROM memories WHERE id = 48"
+                    "SELECT videoFilePath, userText FROM memories WHERE id = 48"
                 ).use { cursor ->
                     assertTrue(cursor.moveToFirst())
                     assertEquals("videos/VID_2.mp4", cursor.getString(0))
-                    assertTrue(cursor.isNull(1))
+                    assertEquals("preserve video baseline", cursor.getString(1))
                 }
             } finally {
                 roomDatabase.close()
@@ -339,7 +340,7 @@ class AppDatabaseMigrationTest {
     }
 
     @Test
-    fun migration24To25PreservesConsentAndAddsTrashColumn() {
+    fun migration24To25PreservesTheRowsAndAddsTrashColumn() {
         val context = RuntimeEnvironment.getApplication()
         context.deleteDatabase(TEST_DATABASE_NAME)
         try {
@@ -356,16 +357,15 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_24_25, AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
-                    "SELECT userText, allowCloudProcessing, trashedAt FROM memories WHERE id = 49"
+                    "SELECT userText, trashedAt FROM memories WHERE id = 49"
                 ).use { cursor ->
                     assertTrue(cursor.moveToFirst())
                     assertEquals("preserve trash baseline", cursor.getString(0))
-                    assertEquals(1, cursor.getInt(1))
-                    assertTrue(cursor.isNull(2))
+                    assertTrue(cursor.isNull(1))
                 }
             } finally {
                 roomDatabase.close()
@@ -393,7 +393,7 @@ class AppDatabaseMigrationTest {
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_25_26, AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query(
@@ -440,7 +440,7 @@ assistant: the RTX 4090 cost 1499 dollars', 123470, 'COMPLETED', 0, 0, 'CHAT'),
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
 
@@ -531,7 +531,7 @@ assistant: the RTX 4090 cost 1499 dollars', 123470, 'COMPLETED', 0, 0, 'CHAT'),
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_26_27, AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
 
@@ -628,7 +628,7 @@ assistant: the RTX 4090 cost 1499 dollars', 123470, 'COMPLETED', 0, 0, 'CHAT'),
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
 
@@ -685,7 +685,7 @@ assistant: the RTX 4090 cost 1499 dollars', 123470, 'COMPLETED', 0, 0, 'CHAT'),
                 context,
                 AppDatabase::class.java,
                 TEST_DATABASE_NAME
-            ).addMigrations(AppDatabase.MIGRATION_27_28).build()
+            ).addMigrations(AppDatabase.MIGRATION_27_28, AppDatabase.MIGRATION_28_29).build()
             try {
                 val database = roomDatabase.openHelper.writableDatabase
                 database.query("SELECT id, aiTags, aiTitle FROM memories ORDER BY id").use { cursor ->
@@ -711,6 +711,47 @@ assistant: the RTX 4090 cost 1499 dollars', 123470, 'COMPLETED', 0, 0, 'CHAT'),
                     assertEquals(listOf("screenshot"), tagsOf(cursor.getString(1)))
                     assertEquals("Screenshot", cursor.getString(2))
                     assertFalse(cursor.moveToNext())
+                }
+            } finally {
+                roomDatabase.close()
+            }
+        } finally {
+            context.deleteDatabase(TEST_DATABASE_NAME)
+        }
+    }
+
+    @Test
+    fun migration28To29DropsTheCloudConsentColumnAndKeepsTheRows() {
+        val context = RuntimeEnvironment.getApplication()
+        context.deleteDatabase(TEST_DATABASE_NAME)
+        try {
+            createDatabaseFromSchema(
+                context,
+                version = 28,
+                insertSql = """INSERT INTO memories
+                    (id, userText, allowCloudProcessing, creationTimestamp, status, isAutoCapture, type)
+                    VALUES (320, 'keep the memory', 1, 123520, 'COMPLETED', 0, 'MEMORY')"""
+            )
+
+            val roomDatabase = Room.databaseBuilder(
+                context,
+                AppDatabase::class.java,
+                TEST_DATABASE_NAME
+            ).addMigrations(AppDatabase.MIGRATION_28_29).build()
+            try {
+                val database = roomDatabase.openHelper.writableDatabase
+
+                // The cloud consent flag is gone from the schema.
+                database.query("PRAGMA table_info(memories)").use { cursor ->
+                    val columnIndex = cursor.getColumnIndexOrThrow("name")
+                    while (cursor.moveToNext()) {
+                        assertFalse(cursor.getString(columnIndex) == "allowCloudProcessing")
+                    }
+                }
+                // The memory itself survives the migration.
+                database.query("SELECT userText FROM memories WHERE id = 320").use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    assertEquals("keep the memory", cursor.getString(0))
                 }
             } finally {
                 roomDatabase.close()

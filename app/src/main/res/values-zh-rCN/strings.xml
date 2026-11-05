@@ -22,26 +22,17 @@
     <string name="common_cancel">取消</string>
     <string name="common_ok">确定</string>
     <string name="common_save">保存</string>
-    <string name="common_saving">保存中…</string>
     <string name="common_delete">删除</string>
     <string name="common_back">返回</string>
     <string name="common_close">关闭</string>
     <string name="common_edit">编辑</string>
     <string name="common_share">分享</string>
-    <string name="common_search">搜索</string>
-    <string name="common_settings">设置</string>
-    <string name="common_done">完成</string>
     <string name="common_dismiss">忽略</string>
-    <string name="common_clear">清除</string>
-    <string name="common_validate">验证</string>
-    <string name="common_validating">验证中…</string>
     <string name="common_update">更新</string>
     <string name="common_select_all">全选</string>
     <string name="common_deselect_all">取消全选</string>
     <string name="common_none">无</string>
     <string name="common_selected">已选择</string>
-    <string name="common_success">成功</string>
-    <string name="common_error">错误</string>
     <string name="common_next">下一步</string>
     <string name="common_skip">跳过</string>
     <string name="common_grant_permission">授予权限</string>
@@ -106,16 +97,7 @@
     <!-- ========== 设置 ========== -->
     <string name="settings_title">设置</string>
     <string name="settings_card_ai_title">AI 配置</string>
-    <string name="settings_card_ai_description">选择 AI 提供商并配置 API 密钥</string>
-    <string name="settings_ai_provider_label">AI 提供商</string>
-    <string name="settings_ai_provider_gemini">Gemini</string>
-    <string name="settings_ai_provider_auto">自动（联网时用云端）</string>
-    <string name="settings_ai_provider_auto_description">有网络时使用你的云端 AI，离线时使用手机内置模型。在下方选择并配置一个云服务商以获得最佳质量。</string>
-    <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_local">Recorai（数据不离开手机）</string>
-    <string name="settings_ai_provider_custom">自定义</string>
-    <string name="settings_gemini_api_key_label">Gemini API 密钥</string>
-    <string name="settings_groq_api_key_label">Groq API 密钥</string>
+    <string name="settings_card_ai_description">下载驱动 Recorai 的设备端模型。所有处理都在本机完成 - 无需 API 密钥，也不会向服务器发送任何内容。</string>
     <string name="settings_local_model_title">Recorai：本机 AI 模型</string>
     <string name="settings_local_model_description">Recorai 完全离线在本机运行 — 转录、图像理解和文本生成。下载一次；数据绝不离开设备。</string>
     <string name="settings_local_model_import">导入模型（.bin、.literlm、.task）</string>
@@ -133,8 +115,6 @@
     <string name="settings_local_model_delete">删除并清除</string>
     <string name="settings_local_model_importing">正在导入模型… 这可能需要一点时间。</string>
     <string name="settings_error_with_message">错误：%1$s</string>
-    <string name="settings_custom_provider_title">OpenAI 兼容配置</string>
-    <string name="settings_custom_provider_description">连接到 LocalAI、Ollama、vLLM 或其他兼容 OpenAI 的 API。</string>
     <string name="settings_card_appearance_title">外观</string>
     <string name="settings_card_appearance_description">自定义外观和体验</string>
     <string name="settings_card_features_title">功能</string>
@@ -169,9 +149,6 @@
     <string name="settings_card_about_title">关于 &amp; 更新</string>
     <string name="settings_version_label">版本 %1$s</string>
     <string name="settings_cd_open_about">打开关于 &amp; 更新</string>
-    <string name="settings_gemini_placeholder">AIza…</string>
-    <string name="settings_groq_placeholder">gsk_…</string>
-    <string name="settings_cd_toggle_visibility">切换可见性</string>
     <string name="settings_section_theme_mode">主题模式</string>
     <string name="settings_theme_light">浅色</string>
     <string name="settings_theme_system">跟随系统</string>
@@ -181,33 +158,10 @@
     <string name="settings_section_accent_color">强调色</string>
     <string name="settings_toggle_amoled_title">AMOLED 模式</string>
     <string name="settings_toggle_amoled_description">深色模式下使用纯黑背景</string>
-    <string name="settings_field_model">模型</string>
-    <string name="settings_cd_select_model">选择模型</string>
-    <string name="settings_sheet_select_groq_model">选择 Groq 模型</string>
-    <string name="settings_sheet_select_gemini_model">选择 Gemini 模型</string>
-    <string name="settings_cd_refresh_models">刷新模型列表</string>
-    <string name="settings_badge_rpm">RPM</string>
-    <string name="settings_badge_tpm">TPM</string>
-    <string name="settings_badge_rpd">RPD</string>
     <string name="settings_about_title">关于 &amp; 更新</string>
     <string name="settings_about_brand">Recora</string>
     <string name="settings_cd_app_icon">Recora 图标</string>
-    <string name="settings_about_update_available_title">有可用更新</string>
-    <string name="settings_about_update_available_body">新版本 %1$s 已就绪</string>
-    <string name="settings_about_checking">检查中…</string>
-    <string name="settings_about_up_to_date">您已是最新版本</string>
-    <string name="settings_about_check_updates">检查更新</string>
-    <string name="settings_about_view_changelog">查看更新日志</string>
     <string name="settings_about_footer">在完全隐私下，用 ❤️ 设计</string>
-    <string name="settings_custom_base_url_label">基础 URL</string>
-    <string name="settings_custom_base_url_placeholder">https://api.openai.com/v1/</string>
-    <string name="settings_custom_model_name_label">模型名称</string>
-    <string name="settings_custom_model_name_placeholder">gpt-4o</string>
-    <string name="settings_custom_api_key_label">API 密钥（本地可选）</string>
-    <string name="settings_custom_button_validate_save">验证并保存设置</string>
-    <string name="settings_model_helper_fastest">最快、成本最低</string>
-    <string name="settings_model_helper_highest">最强推理能力</string>
-    <string name="settings_model_helper_balanced">速度与质量均衡</string>
 
     <!-- ========== 高级设置 ========== -->
     <string name="advanced_settings_title">高级设置</string>
@@ -294,25 +248,14 @@
     <string name="collection_default_title">合集</string>
 
     <!-- ========== 反馈页面 ========== -->
-    <string name="feedback_title">发送反馈</string>
-    <string name="feedback_header_title">帮助我们改进 Recora</string>
-    <string name="feedback_header_body">描述您的问题或建议新功能。无需填写个人信息。</string>
-    <string name="feedback_placeholder">反馈或 Bug 描述…</string>
-    <string name="feedback_toggle_logs_title">包含系统日志</string>
-    <string name="feedback_toggle_logs_description">帮助我们修复崩溃和性能问题。</string>
-    <string name="feedback_button_submit">提交至 GitHub</string>
-    <string name="feedback_success_title">反馈已发送！</string>
-    <string name="feedback_success_body">感谢您帮助我们改进 Recora。您的报告已发布到我们的 GitHub。</string>
-    <string name="feedback_error_empty">请输入消息</string>
-    <string name="feedback_error_unknown">未知错误</string>
 
     <!-- ========== 引导 ========== -->
     <string name="onboarding_brand_label">您的第二大脑</string>
     <string name="onboarding_brand_title">Recora</string>
     <string name="onboarding_brand_tagline">捕捉。处理。回忆。</string>
-    <string name="onboarding_privacy_chip">本地优先。只有你启用后才会使用云端。</string>
+    <string name="onboarding_privacy_chip">本地优先。所有内容都保留在本机。</string>
     <string name="onboarding_meet_recorai_title">认识 Recorai</string>
-    <string name="onboarding_meet_recorai_body">Recorai 在本机运行，无需账号或 API 密钥。如果你在设置中启用云端 AI 提供商，只有你要求它处理的内容才会发送给该提供商。</string>
+    <string name="onboarding_meet_recorai_body">Recorai 在本机运行，无需账号或 API 密钥。你的记忆、照片和笔记不会离开设备。</string>
     <string name="onboarding_recorai_point1_title">理解你的回忆</string>
     <string name="onboarding_recorai_point1_body">为照片、截图、笔记和文档生成标题、摘要和可搜索的标签。</string>
     <string name="onboarding_recorai_point2_title">语音转文字</string>
@@ -321,7 +264,7 @@
     <string name="onboarding_recorai_point3_body">Recorai 模型是可选的。你可以随时在设置中下载（确切大小会显示在那里），下载后即可完全离线在本机运行。</string>
     <string name="onboarding_powers_title">可选权限</string>
     <string name="onboarding_powers_body">Recora 不需要任何一项也能使用。只授予你真正想用的权限。</string>
-    <string name="onboarding_media_access_explainer">手动导入使用 Android 系统照片选择器，无需任何权限。媒体权限仅用于自动检测截图和你主动开启的照片索引。除非你在设置中启用云端 AI 提供商，否则你的内容会保留在本机；启用后，只有你交给它处理的内容会被发送给该提供商。</string>
+    <string name="onboarding_media_access_explainer">手动导入使用 Android 系统照片选择器，无需任何权限。媒体权限仅用于自动检测截图和你主动开启的照片索引。你的内容始终保留在本机。</string>
     <string name="onboarding_perm_notifications_title">通知</string>
     <string name="onboarding_perm_notifications_desc">可选。用于 AI 洞察与提醒。</string>
     <string name="onboarding_perm_camera_title">相机</string>
@@ -401,8 +344,6 @@
     <!-- ========== 组件 ========== -->
     <string name="audio_player_cd_pause">暂停</string>
     <string name="audio_player_cd_play">播放</string>
-    <string name="changelog_title">%1$s 的新功能</string>
-    <string name="changelog_button">太棒了！</string>
     <string name="contribution_legend_less">较少</string>
     <string name="contribution_legend_more">较多</string>
     <string name="calendar_cd_prev_month">上个月</string>
@@ -428,16 +369,8 @@
     <string name="memory_card_cd_text">文本</string>
     <string name="memory_card_cd_bookmark">书签</string>
     <string name="memory_card_cd_pending">待处理</string>
-    <string name="streaming_cd_thinking">思考中</string>
-    <string name="streaming_thinking_section">思考过程</string>
-    <string name="streaming_cd_expand">展开</string>
 
     <!-- ========== 对话框 ========== -->
-    <string name="dialog_create_collection_title">新建合集</string>
-    <string name="dialog_create_collection_name">名称</string>
-    <string name="dialog_create_collection_description">描述</string>
-    <string name="dialog_create_collection_helper">描述能帮助 AI 自动将记忆归入此合集。</string>
-    <string name="dialog_create_collection_create">创建</string>
 
     <!-- ========== 面板 ========== -->
     <string name="sheet_add_memories_title">添加记忆</string>
@@ -488,24 +421,12 @@
     <string name="vm_audio_not_saved">录音失败。文件未保存。</string>
     <string name="vm_memory_required">至少需要一项输入。</string>
     <string name="vm_unknown_error">发生未知错误。</string>
-    <string name="vm_api_key_empty">API 密钥不能为空。</string>
-    <string name="vm_api_key_valid">成功！密钥有效。</string>
-    <string name="vm_api_key_invalid">错误：密钥无效。</string>
-    <string name="vm_groq_saved">成功！Groq 密钥已保存。</string>
-    <string name="vm_error_with_msg">错误：%1$s</string>
     <string name="vm_local_model_imported">模型导入成功</string>
     <string name="vm_local_import_failed">导入失败：%1$s</string>
     <string name="vm_backup_exported">备份导出成功！</string>
     <string name="vm_backup_export_failed">导出失败：%1$s</string>
     <string name="vm_backup_imported">已成功导入 %1$d 条记忆！</string>
     <string name="vm_backup_import_failed">导入失败：%1$s</string>
-    <string name="vm_update_new_version">新版本 %1$s 可用！</string>
-    <string name="vm_update_up_to_date">应用已是最新。</string>
-    <string name="vm_update_parse_failed">解析发布数据失败。</string>
-    <string name="vm_update_failed_with_msg">检查更新失败：%1$s</string>
-    <string name="vm_update_network_error">网络错误：%1$s</string>
-    <string name="vm_custom_validated">设置已验证并保存！</string>
-    <string name="vm_custom_validation_failed">验证失败：%1$s</string>
 
     <!-- ========== 活动 ========== -->
     <string name="quicksave_saved">已保存至 Recora！</string>
@@ -546,9 +467,6 @@
     <string name="overlay_recording_failed_to_start">开始录音失败</string>
     <string name="overlay_recording_too_short">录音失败。时间太短？</string>
     <string name="overlay_recording_failed">录音失败。</string>
-    <string name="notif_channel_updates_name">应用更新</string>
-    <string name="notif_update_title">有可用的新更新</string>
-    <string name="notif_update_text">版本 %1$s 现已可用。点击打开 Recora。</string>
     <string name="gallery_filter_trash">回收站</string>
     <string name="gallery_button_restore">恢复</string>
     <string name="gallery_button_delete_permanently">永久删除</string>
@@ -557,11 +475,8 @@
     <string name="gallery_trash_empty">回收站是空的</string>
     <string name="gallery_empty_memories">还没有内容。用 + 按钮保存一条记忆吧。</string>
     <string name="gallery_pinch_hint">捏合可调整网格大小</string>
-    <string name="gallery_cd_pinch_zoom">切换时间线缩放</string>
     <string name="timeline_today">今天</string>
     <string name="timeline_yesterday">昨天</string>
-    <string name="gallery_cd_menu">更多选项</string>
-    <string name="vm_custom_cleartext_blocked">此地址的 HTTP 已被阻止。Recora 仅允许对本机（localhost）服务器使用 HTTP。局域网服务器请使用 HTTPS，或用 adb reverse tcp:PORT 桥接为 localhost。</string>
     <string name="timeline_zoom_years">年</string>
     <string name="timeline_zoom_months">月</string>
     <string name="timeline_zoom_days">日</string>
@@ -570,7 +485,6 @@
     <string name="settings_toggle_auto_index_photos_title">自动索引照片</string>
     <string name="settings_toggle_auto_index_photos_description">自动保存并索引相册中的照片</string>
     <string name="settings_processing_status">索引：%1$d 项等待，%2$d 项处理中，%3$d 项已索引，%4$d 项失败</string>
-    <string name="settings_custom_connection_help">粘贴服务商基础 URL；缺失时自动补上 /v1 和 /chat/completions。请使用服务商的准确模型 ID。示例：api.openai.com、openrouter.ai/api。</string>
     <string name="post_capture_tags_title">标签</string>
     <string name="post_capture_tags_placeholder">添加标签</string>
     <string name="post_capture_cd_remove_tag">移除标签</string>

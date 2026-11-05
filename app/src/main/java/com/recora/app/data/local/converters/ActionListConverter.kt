@@ -1,7 +1,7 @@
 package com.recora.app.data.local.converters
 
 import androidx.room.TypeConverter
-import com.recora.app.data.remote.dto.ActionDto
+import com.recora.app.ai.dto.ActionDto
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 

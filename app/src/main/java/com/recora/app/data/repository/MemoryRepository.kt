@@ -8,7 +8,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.recora.app.data.local.dao.MemoryDao
 import com.recora.app.data.local.entity.MemoryEntity
-import com.recora.app.data.remote.GeminiService
+import com.recora.app.ai.MemoryAnalysisService
 import com.recora.app.service.MemoryProcessingWorker
 import java.io.File
 import java.time.Instant
@@ -51,7 +51,7 @@ class MemoryRepository @Inject constructor(
     private val memoryDao: MemoryDao,
     private val taskDao: com.recora.app.data.local.dao.TaskDao,
     private val collectionDao: com.recora.app.data.local.dao.CollectionDao,
-    private val geminiService: GeminiService,
+    private val analysisService: MemoryAnalysisService,
     private val fileUtils: FileUtils,
     private val settingsRepository: SettingsRepository,
     private val urlMetadataExtractor: com.recora.app.utils.UrlMetadataExtractor
@@ -346,36 +346,21 @@ class MemoryRepository @Inject constructor(
         bookmarkUrl: String? = null,
         bookmarkTitle: String? = null,
         bookmarkDescription: String? = null,
-        bookmarkImageUrl: String? = null,
-        resolvedProvider: com.recora.app.data.remote.ai.AIProvider? = null,
         photoLocation: String? = null
-    ): Result<com.recora.app.data.remote.dto.AiAnalysisDto> {
+    ): Result<com.recora.app.ai.dto.AiAnalysisDto> {
         Log.d(TAG, "processMemoryWithAI started for memoryId: $memoryId with ${imageUris.size} images")
-        if (!geminiService.isEnabled()) {
-            Log.d(TAG, "GeminiService not enabled. Attempting to initialize with stored API key.")
-            val apiKey = settingsRepository.apiKeyFlow.first()
-            if (!apiKey.isNullOrBlank()) {
-                geminiService.initialize(apiKey)
-                Log.d(TAG, "GeminiService initialized with stored API key.")
-            } else {
-                Log.e(TAG, "processMemoryWithAI failed: API Key not set and not found in settings.")
-                return Result.failure(IllegalStateException("API Key not set."))
-            }
-        }
 
         val existingCollections = collectionDao.getAllCollections().first().map { "${it.name}: ${it.description}" }
 
-        val analysisResult = geminiService.processMemory(
-            imageUris,
-            audioUri,
-            userText,
-            bookmarkUrl,
-            bookmarkTitle,
-            bookmarkDescription,
-            bookmarkImageUrl,
-            existingCollections,
-            resolvedProvider,
-            photoLocation
+        val analysisResult = analysisService.processMemory(
+            imageUris = imageUris,
+            audioUri = audioUri,
+            userText = userText,
+            bookmarkUrl = bookmarkUrl,
+            bookmarkTitle = bookmarkTitle,
+            bookmarkDescription = bookmarkDescription,
+            existingCollections = existingCollections,
+            photoLocation = photoLocation
         )
 
         analysisResult.onFailure {

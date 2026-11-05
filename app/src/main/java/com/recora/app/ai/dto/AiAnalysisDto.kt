@@ -1,10 +1,11 @@
-package com.recora.app.data.remote.dto
+package com.recora.app.ai.dto
 
 import com.google.gson.annotations.SerializedName
 
 /**
- * A type-safe data class to represent the structured JSON response from the Gemini API.
- * This ensures predictable and safe handling of the AI's output.
+ * The structured analysis of one memory. Produced on the phone by the
+ * on-device model (or by the deterministic fallback when no model is
+ * installed) and stored as JSON.
  */
 data class AiAnalysisDto(
     @SerializedName("title")

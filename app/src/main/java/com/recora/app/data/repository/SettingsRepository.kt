@@ -9,55 +9,33 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKeys
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private const val TAG = "SettingsRepository"
+
+/** Internal so the credential-purge test can seed the legacy entries. */
+internal val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 @Singleton
 class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
 
-    // Keystore access is deferred to the first API-key read/write so app start
-    // and preference-only flows do not require AndroidKeyStore.
-    private val masterKeyAlias: String by lazy { MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC) }
-    private val encryptedPrefs: android.content.SharedPreferences by lazy {
-        try {
-            EncryptedSharedPreferences.create(
-                "secure_settings",
-                masterKeyAlias,
-                context,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
-        } catch (e: Exception) {
-            // The Android Keystore master key never transfers between devices, so after a
-            // cloud/device restore the encrypted file cannot be decrypted and create() throws.
-            // Fall back to volatile in-memory prefs so the app still launches; the user
-            // simply has to re-enter their API key. Never fall back to plaintext storage.
-            android.util.Log.e("SettingsRepository", "Encrypted prefs unavailable; using volatile fallback", e)
-            InMemorySharedPreferences()
-        }
-    }
-
     companion object {
         /** How many recent search queries are kept on the device. */
         const val MAX_RECENT_SEARCH_QUERIES = 5
+
+        /** The Keystore alias the retired encrypted preferences used. */
+        private const val LEGACY_MASTER_KEY_ALIAS =
+            "__androidx_security_crypto_encrypted_prefs_key__"
     }
 
     private object PreferencesKeys {
-        val API_KEY_PLAINTEXT = stringPreferencesKey("api_key") // Old key for migration
         val AUTO_INDEX_SCREENSHOTS = booleanPreferencesKey("auto_index_screenshots")
         val AUTO_INDEX_PHOTOS = booleanPreferencesKey("auto_index_photos")
         val EMBEDDING_MODEL_PATH = stringPreferencesKey("embedding_model_path")
-        val CLOUD_ENRICHMENT_ENABLED = booleanPreferencesKey("cloud_enrichment_enabled")
         val BACKGROUND_PROCESSING_PAUSED = booleanPreferencesKey("background_processing_paused")
         val CAPTURE_BASELINE_SECONDS = longPreferencesKey("capture_baseline_seconds")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
@@ -91,12 +69,12 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val AUTO_REMINDERS_ENABLED = booleanPreferencesKey("auto_reminders_enabled")
         val GRID_COLUMNS = intPreferencesKey("grid_columns")
 
-        // AI Provider
-        val AI_PROVIDER = stringPreferencesKey("ai_provider") // "GEMINI", "GROQ"
-        val GEMINI_MODEL_ID = stringPreferencesKey("gemini_model_id")
-        val GROQ_MODEL_ID = stringPreferencesKey("groq_model_id")
+        // AI
         val EXTERNAL_TASK_MANAGER = stringPreferencesKey("external_task_manager") // "NONE", "TICKTICK", "GOOGLE_TASKS", "TODOIST", "SHARE"
         val LOCAL_MODEL_PATH = stringPreferencesKey("local_model_path")
+
+        // Search
+        val RECENT_SEARCH_QUERIES = stringPreferencesKey("recent_search_queries")
 
         // Version Tracking
         val LAST_SEEN_VERSION = stringPreferencesKey("last_seen_version")
@@ -104,80 +82,43 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val LATEST_CHANGE_LOG = stringPreferencesKey("latest_change_log")
         val HAS_SHOWN_UPDATE_LOG = booleanPreferencesKey("has_shown_update_log")
 
-
-        // Custom Provider
-        val RECENT_SEARCH_QUERIES = stringPreferencesKey("recent_search_queries")
-        val CUSTOM_BASE_URL = stringPreferencesKey("custom_base_url")
-        val CUSTOM_MODEL_NAME = stringPreferencesKey("custom_model_name")
-
         // Deletion Sync
         val SYNC_DELETION_ENABLED = booleanPreferencesKey("sync_deletion_enabled")
     }
 
-    init {
-        // Run blocking is acceptable here as it's a one-time operation during app init
-        // and needs to complete before the repository is used.
-        runBlocking {
-            migrateApiKeyIfNeeded()
-        }
-    }
-
-    private suspend fun migrateApiKeyIfNeeded() {
-        val oldApiKey = context.dataStore.data.map { it[PreferencesKeys.API_KEY_PLAINTEXT] }.first()
-        if (!oldApiKey.isNullOrBlank()) {
-            saveApiKey(oldApiKey) // Save to new encrypted prefs
+    /**
+     * Removes the API-key leftovers of the retired cloud providers: the
+     * plaintext key in the settings store, the encrypted preferences file
+     * that held the provider keys, and the Keystore master key that
+     * encrypted it.
+     *
+     * Each step is guarded on its own, so one failing step cannot skip the
+     * others. The application runs this on its background scope at startup.
+     */
+    internal suspend fun purgeLegacyApiCredentials() {
+        runCatching {
             context.dataStore.edit { settings ->
-                settings.remove(PreferencesKeys.API_KEY_PLAINTEXT) // Remove old plaintext key
+                settings.remove(stringPreferencesKey("api_key"))
             }
-        }
+        }.onFailure { android.util.Log.w(TAG, "Could not purge the plaintext API key", it) }
+
+        runCatching {
+            context.deleteSharedPreferences("secure_settings")
+        }.onFailure { android.util.Log.w(TAG, "Could not delete the encrypted preferences", it) }
+
+        runCatching {
+            deleteLegacyMasterKey()
+        }.onFailure { android.util.Log.w(TAG, "Could not delete the legacy master key", it) }
     }
 
-    val apiKeyFlow: Flow<String?> = flow {
-        emit(encryptedPrefs.getString("api_key_secure", null))
-    }
-
-    suspend fun saveApiKey(apiKey: String) {
-        with(encryptedPrefs.edit()) {
-            putString("api_key_secure", apiKey)
-            apply()
-        }
-    }
-
-    suspend fun clearApiKey() {
-        with(encryptedPrefs.edit()) {
-            remove("api_key_secure")
-            apply()
-        }
-    }
-
-    // AI Provider Selection
-    val aiProviderFlow: Flow<String> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.AI_PROVIDER] ?: "AUTO"
-        }
-
-    suspend fun setAiProvider(provider: String) {
-        context.dataStore.edit { settings ->
-            settings[PreferencesKeys.AI_PROVIDER] = provider
-        }
-    }
-
-    // Groq API Key (encrypted)
-    val groqApiKeyFlow: Flow<String?> = flow {
-        emit(encryptedPrefs.getString("groq_api_key_secure", null))
-    }
-
-    suspend fun saveGroqApiKey(apiKey: String) {
-        with(encryptedPrefs.edit()) {
-            putString("groq_api_key_secure", apiKey)
-            apply()
-        }
-    }
-
-    suspend fun clearGroqApiKey() {
-        with(encryptedPrefs.edit()) {
-            remove("groq_api_key_secure")
-            apply()
+    /**
+     * The Keystore alias `EncryptedSharedPreferences` created for the API
+     * keys. Nothing uses it any more, so it goes with the keys.
+     */
+    private fun deleteLegacyMasterKey() {
+        val keyStore = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (keyStore.containsAlias(LEGACY_MASTER_KEY_ALIAS)) {
+            keyStore.deleteEntry(LEGACY_MASTER_KEY_ALIAS)
         }
     }
 
@@ -215,17 +156,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             } else {
                 settings[PreferencesKeys.EMBEDDING_MODEL_PATH] = path
             }
-        }
-    }
-
-    val cloudEnrichmentEnabledFlow: Flow<Boolean> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.CLOUD_ENRICHMENT_ENABLED] ?: false
-        }
-
-    suspend fun setCloudEnrichmentEnabled(enabled: Boolean) {
-        context.dataStore.edit { settings ->
-            settings[PreferencesKeys.CLOUD_ENRICHMENT_ENABLED] = enabled
         }
     }
 
@@ -539,30 +469,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     }
 
 
-    // Gemini Model Selection
-    val geminiModelIdFlow: Flow<String> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.GEMINI_MODEL_ID] ?: "gemini-3.1-flash-lite"
-        }
-
-    suspend fun setGeminiModelId(modelId: String) {
-        context.dataStore.edit { settings ->
-            settings[PreferencesKeys.GEMINI_MODEL_ID] = modelId
-        }
-    }
-
-    // Groq Model Selection
-    val groqModelIdFlow: Flow<String> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.GROQ_MODEL_ID] ?: "meta-llama/llama-4-maverick-17b-128e-instruct"
-        }
-
-    suspend fun setGroqModelId(modelId: String) {
-        context.dataStore.edit { settings ->
-            settings[PreferencesKeys.GROQ_MODEL_ID] = modelId
-        }
-    }
-
     // External Task Manager Integration
     val externalTaskManagerFlow: Flow<String> = context.dataStore.data
         .map { preferences ->
@@ -587,47 +493,6 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         }
     }
 
-    // Custom / OpenAI Compatible Provider
-    val customBaseUrlFlow: Flow<String> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.CUSTOM_BASE_URL] ?: "https://api.openai.com/v1/"
-        }
-
-    val customModelNameFlow: Flow<String> = context.dataStore.data
-        .map { preferences ->
-            preferences[PreferencesKeys.CUSTOM_MODEL_NAME] ?: "gpt-4o"
-        }
-
-    val customApiKeyFlow: Flow<String?> = flow {
-        emit(encryptedPrefs.getString("custom_api_key_secure", null))
-    }
-
-    suspend fun setCustomBaseUrl(url: String) {
-        context.dataStore.edit { settings ->
-            settings[PreferencesKeys.CUSTOM_BASE_URL] = url
-        }
-    }
-
-    suspend fun setCustomModelName(modelName: String) {
-        context.dataStore.edit { settings ->
-            settings[PreferencesKeys.CUSTOM_MODEL_NAME] = modelName
-        }
-    }
-
-    suspend fun saveCustomApiKey(apiKey: String) {
-        with(encryptedPrefs.edit()) {
-            putString("custom_api_key_secure", apiKey)
-            apply()
-        }
-    }
-
-    suspend fun clearCustomApiKey() {
-        with(encryptedPrefs.edit()) {
-            remove("custom_api_key_secure")
-            apply()
-        }
-    }
-
     // Deletion Sync
     val syncDeletionEnabledFlow: Flow<Boolean> = context.dataStore.data
         .map { preferences ->
@@ -638,90 +503,5 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         context.dataStore.edit { settings ->
             settings[PreferencesKeys.SYNC_DELETION_ENABLED] = enabled
         }
-    }
-}
-
-/**
- * Volatile, in-memory SharedPreferences implementation used only when
- * EncryptedSharedPreferences cannot be created (e.g. after a device restore
- * where the Keystore master key did not transfer). Data is never persisted to
- * disk, so no plaintext secrets are written. Values vanish on process death,
- * which is the intended degradation: the user re-enters their API key.
- */
-private class InMemorySharedPreferences : android.content.SharedPreferences {
-    private val map = java.util.concurrent.ConcurrentHashMap<String, Any>()
-    private val listeners = java.util.concurrent.CopyOnWriteArrayList<android.content.SharedPreferences.OnSharedPreferenceChangeListener>()
-
-    override fun getAll(): MutableMap<String, *> = HashMap(map)
-    override fun getString(key: String?, defValue: String?): String? = (map[key] as? String) ?: defValue
-    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? =
-        (map[key] as? Set<String>)?.toMutableSet() ?: defValues
-    override fun getInt(key: String?, defValue: Int): Int = (map[key] as? Number)?.toInt() ?: defValue
-    override fun getLong(key: String?, defValue: Long): Long = (map[key] as? Number)?.toLong() ?: defValue
-    override fun getFloat(key: String?, defValue: Float): Float = (map[key] as? Number)?.toFloat() ?: defValue
-    override fun getBoolean(key: String?, defValue: Boolean): Boolean = (map[key] as? Boolean) ?: defValue
-    override fun contains(key: String?): Boolean = map.containsKey(key)
-
-    private fun notifyChange(key: String) {
-        listeners.forEach { it.onSharedPreferenceChanged(this, key) }
-    }
-
-    override fun edit(): android.content.SharedPreferences.Editor {
-        return InMemoryEditor()
-    }
-
-    override fun registerOnSharedPreferenceChangeListener(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener?) {
-        if (listener != null) listeners.add(listener)
-    }
-    override fun unregisterOnSharedPreferenceChangeListener(listener: android.content.SharedPreferences.OnSharedPreferenceChangeListener?) {
-        listeners.remove(listener)
-    }
-
-    private inner class InMemoryEditor : android.content.SharedPreferences.Editor {
-        private val pendingRemovals = mutableSetOf<String>()
-        private val pendingValues = mutableMapOf<String, Any>()
-
-        private fun applyPending() {
-            pendingRemovals.forEach {
-                map.remove(it)
-                notifyChange(it)
-            }
-            pendingValues.forEach { (k, v) ->
-                map[k] = v
-                notifyChange(k)
-            }
-        }
-
-        override fun putString(key: String?, value: String?): android.content.SharedPreferences.Editor {
-            if (key != null) value?.let { pendingValues[key] = it } ?: pendingRemovals.add(key)
-            return this
-        }
-        override fun putStringSet(key: String?, values: MutableSet<String>?): android.content.SharedPreferences.Editor {
-            if (key != null) values?.let { pendingValues[key] = it.toSet() } ?: pendingRemovals.add(key)
-            return this
-        }
-        override fun putInt(key: String?, value: Int): android.content.SharedPreferences.Editor {
-            if (key != null) pendingValues[key] = value
-            return this
-        }
-        override fun putLong(key: String?, value: Long): android.content.SharedPreferences.Editor {
-            if (key != null) pendingValues[key] = value
-            return this
-        }
-        override fun putFloat(key: String?, value: Float): android.content.SharedPreferences.Editor {
-            if (key != null) pendingValues[key] = value
-            return this
-        }
-        override fun putBoolean(key: String?, value: Boolean): android.content.SharedPreferences.Editor {
-            if (key != null) pendingValues[key] = value
-            return this
-        }
-        override fun remove(key: String?): android.content.SharedPreferences.Editor {
-            if (key != null) { pendingValues.remove(key); pendingRemovals.add(key) }
-            return this
-        }
-        override fun clear(): android.content.SharedPreferences.Editor { pendingRemovals.addAll(this@InMemorySharedPreferences.map.keys); pendingValues.clear(); return this }
-        override fun commit(): Boolean { applyPending(); return true }
-        override fun apply() { applyPending() }
     }
 }

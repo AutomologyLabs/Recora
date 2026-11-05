@@ -6,8 +6,6 @@ import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.recora.app.R
-import com.recora.app.data.remote.GeminiService
-import com.recora.app.data.remote.ai.apiConnectionError
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.service.EdgeGestureService
 import com.recora.app.service.ScreenshotObserver
@@ -24,11 +22,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-sealed interface ApiKeyUiState {
-    object Idle : ApiKeyUiState
-    object Loading : ApiKeyUiState
-    data class Success(val message: String) : ApiKeyUiState
-    data class Error(val message: String) : ApiKeyUiState
+sealed interface ModelImportUiState {
+    object Idle : ModelImportUiState
+    object Loading : ModelImportUiState
+    data class Success(val message: String) : ModelImportUiState
+    data class Error(val message: String) : ModelImportUiState
 }
 
 sealed interface BackupUiState {
@@ -42,12 +40,9 @@ sealed interface BackupUiState {
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
-    private val geminiService: GeminiService,
     private val screenshotObserver: ScreenshotObserver,
     private val backupRepository: com.recora.app.data.repository.BackupRepository,
     private val memoryRepository: com.recora.app.data.repository.MemoryRepository,
-    private val openAICompatibleProvider: com.recora.app.data.remote.ai.OpenAICompatibleProvider,
-    private val geminiProvider: com.recora.app.data.remote.ai.GeminiProvider,
     private val onDeviceModelManager: com.recora.app.ai.ondevice.OnDeviceModelManager,
     private val memoryDao: com.recora.app.data.local.dao.MemoryDao,
     private val diagnostics: com.recora.app.ai.ondevice.DiagnosticsBuffer,
@@ -95,51 +90,6 @@ class SettingsViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5000),
             initialValue = false
         )
-
-    // API Key State
-    private val _apiKeyUiState = MutableStateFlow<ApiKeyUiState>(ApiKeyUiState.Idle)
-    val apiKeyUiState: StateFlow<ApiKeyUiState> = _apiKeyUiState.asStateFlow()
-
-    private val _apiKey = MutableStateFlow("")
-    val apiKey: StateFlow<String> = _apiKey.asStateFlow()
-
-    // AI Provider Selection
-    val aiProvider: StateFlow<String> = settingsRepository.aiProviderFlow
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = "GEMINI"
-        )
-
-    // Groq API Key State
-    private val _groqApiKey = MutableStateFlow("")
-    val groqApiKey: StateFlow<String> = _groqApiKey.asStateFlow()
-
-    private val _groqApiKeyUiState = MutableStateFlow<ApiKeyUiState>(ApiKeyUiState.Idle)
-    val groqApiKeyUiState: StateFlow<ApiKeyUiState> = _groqApiKeyUiState.asStateFlow()
-
-    // Groq Model State
-    val groqModelId: StateFlow<String> = settingsRepository.groqModelIdFlow
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = "meta-llama/llama-4-maverick-17b-128e-instruct"
-        )
-
-    // Gemini Model State
-    val geminiModelId: StateFlow<String> = settingsRepository.geminiModelIdFlow
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = "gemini-3.1-flash-lite"
-        )
-
-    private val _availableGeminiModels = MutableStateFlow<List<String>>(emptyList())
-    val availableGeminiModels: StateFlow<List<String>> = _availableGeminiModels.asStateFlow()
-
-    private val _isLoadingGeminiModels = MutableStateFlow(false)
-    val isLoadingGeminiModels: StateFlow<Boolean> = _isLoadingGeminiModels.asStateFlow()
-
 
     // Notification Preferences
     val notificationsEnabled: StateFlow<Boolean> = settingsRepository.notificationsEnabledFlow
@@ -283,25 +233,12 @@ class SettingsViewModel @Inject constructor(
     val externalTaskManager: StateFlow<String> = settingsRepository.externalTaskManagerFlow
         .stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000), initialValue = "NONE")
 
-    // Custom / OpenAI Compatible Settings
-    private val _customBaseUrl = MutableStateFlow("https://api.openai.com/v1/")
-    val customBaseUrl: StateFlow<String> = _customBaseUrl.asStateFlow()
-
-    private val _customModelName = MutableStateFlow("gpt-4o")
-    val customModelName: StateFlow<String> = _customModelName.asStateFlow()
-
-    private val _customApiKey = MutableStateFlow("")
-    val customApiKey: StateFlow<String> = _customApiKey.asStateFlow()
-
-    private val _customUiState = MutableStateFlow<ApiKeyUiState>(ApiKeyUiState.Idle)
-    val customUiState: StateFlow<ApiKeyUiState> = _customUiState.asStateFlow()
-
     // Local Model Configuration
     val localModelPath: StateFlow<String?> = settingsRepository.localModelPathFlow
         .stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000), initialValue = null)
 
-    private val _localModelImportState = MutableStateFlow<ApiKeyUiState>(ApiKeyUiState.Idle) // Reuse ApiKeyUiState for simplicity or create new
-    val localModelImportState: StateFlow<ApiKeyUiState> = _localModelImportState.asStateFlow()
+    private val _localModelImportState = MutableStateFlow<ModelImportUiState>(ModelImportUiState.Idle) // Reuse ModelImportUiState for simplicity or create new
+    val localModelImportState: StateFlow<ModelImportUiState> = _localModelImportState.asStateFlow()
 
     // On-Device AI models (curated downloads, fully offline)
     data class OnDeviceModelUi(
@@ -430,12 +367,6 @@ class SettingsViewModel @Inject constructor(
     }
 
     init {
-        // Initialize custom settings from repository
-        viewModelScope.launch {
-            _customBaseUrl.value = settingsRepository.customBaseUrlFlow.first()
-            _customModelName.value = settingsRepository.customModelNameFlow.first()
-            _customApiKey.value = settingsRepository.customApiKeyFlow.first() ?: ""
-        }
         // Mirror on-device model manager state for the settings UI.
         viewModelScope.launch {
             onDeviceModelManager.downloadStates.collect {
@@ -515,107 +446,6 @@ class SettingsViewModel @Inject constructor(
     fun setSyncDeletionEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setSyncDeletionEnabled(enabled)
-        }
-    }
-
-    // API Key Actions
-    fun onApiKeyChange(newKey: String) {
-        _apiKey.value = newKey
-    }
-
-    fun validateAndSaveKey() {
-        viewModelScope.launch {
-            _apiKeyUiState.value = ApiKeyUiState.Loading
-            val key = _apiKey.value.trim()
-            if (key.isBlank()) {
-                _apiKeyUiState.value = ApiKeyUiState.Error(context.getString(R.string.vm_api_key_empty))
-                return@launch
-            }
-
-            val result = geminiService.validateApiKey(key)
-
-            result.onSuccess {
-                settingsRepository.saveApiKey(key)
-                geminiService.initialize(key)
-                _apiKeyUiState.value = ApiKeyUiState.Success(context.getString(R.string.vm_api_key_valid))
-            }.onFailure { error ->
-                _apiKeyUiState.value = ApiKeyUiState.Error(apiConnectionError(error))
-            }
-        }
-    }
-
-    fun clearKey() {
-        viewModelScope.launch {
-            settingsRepository.clearApiKey()
-            geminiService.disable()
-            _apiKey.value = ""
-            _apiKeyUiState.value = ApiKeyUiState.Idle
-        }
-    }
-
-    // AI Provider Selection Actions
-    fun setAiProvider(provider: String) {
-        viewModelScope.launch {
-            settingsRepository.setAiProvider(provider)
-        }
-    }
-
-    // Groq API Key Actions
-    fun onGroqApiKeyChange(newKey: String) {
-        _groqApiKey.value = newKey
-    }
-
-    fun validateAndSaveGroqKey() {
-        viewModelScope.launch {
-            _groqApiKeyUiState.value = ApiKeyUiState.Loading
-            val key = _groqApiKey.value
-            if (key.isBlank()) {
-                _groqApiKeyUiState.value = ApiKeyUiState.Error(context.getString(R.string.vm_api_key_empty))
-                return@launch
-            }
-
-            try {
-                // Simple validation - try to create a client and make a test request
-                settingsRepository.saveGroqApiKey(key)
-                _groqApiKeyUiState.value = ApiKeyUiState.Success(context.getString(R.string.vm_groq_saved))
-            } catch (e: Exception) {
-                _groqApiKeyUiState.value = ApiKeyUiState.Error(context.getString(R.string.vm_error_with_msg, e.message ?: ""))
-            }
-        }
-    }
-
-    fun clearGroqKey() {
-        viewModelScope.launch {
-            settingsRepository.clearGroqApiKey()
-            _groqApiKey.value = ""
-            _groqApiKeyUiState.value = ApiKeyUiState.Idle
-        }
-    }
-
-    fun setGroqModelId(modelId: String) {
-        viewModelScope.launch {
-            settingsRepository.setGroqModelId(modelId)
-        }
-    }
-
-    fun setGeminiModelId(modelId: String) {
-        viewModelScope.launch {
-            settingsRepository.setGeminiModelId(modelId)
-        }
-    }
-
-    /**
-     * Fetch the list of Gemini models for the saved API key (or the typed-but-not-yet-saved
-     * one in the editor). Result is empty on failure; UI falls back to a hardcoded list.
-     */
-    fun fetchGeminiModels() {
-        viewModelScope.launch {
-            val key = _apiKey.value.ifBlank { settingsRepository.apiKeyFlow.first().orEmpty() }
-            if (key.isBlank()) return@launch
-            _isLoadingGeminiModels.value = true
-            geminiProvider.listAvailableModels(key)
-                .onSuccess { _availableGeminiModels.value = it }
-            _isLoadingGeminiModels.value = false
         }
     }
 
@@ -775,7 +605,7 @@ class SettingsViewModel @Inject constructor(
 
     fun importLocalModel(uri: android.net.Uri) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            _localModelImportState.value = ApiKeyUiState.Loading
+            _localModelImportState.value = ModelImportUiState.Loading
             try {
                 // First, delete any existing local model files to prevent accumulation
                 context.filesDir.listFiles()?.filter { 
@@ -808,9 +638,9 @@ class SettingsViewModel @Inject constructor(
 
                 val absolutePath = file.absolutePath
                 settingsRepository.setLocalModelPath(absolutePath)
-                _localModelImportState.value = ApiKeyUiState.Success(context.getString(R.string.vm_local_model_imported))
+                _localModelImportState.value = ModelImportUiState.Success(context.getString(R.string.vm_local_model_imported))
             } catch (e: Exception) {
-                _localModelImportState.value = ApiKeyUiState.Error(context.getString(R.string.vm_local_import_failed, e.message ?: ""))
+                _localModelImportState.value = ModelImportUiState.Error(context.getString(R.string.vm_local_import_failed, e.message ?: ""))
             }
         }
     }
@@ -842,14 +672,12 @@ class SettingsViewModel @Inject constructor(
             
             // Clear the path reference
             settingsRepository.setLocalModelPath("")
-            _localModelImportState.value = ApiKeyUiState.Idle
+            _localModelImportState.value = ModelImportUiState.Idle
         }
     }
 
     init {
         viewModelScope.launch {
-            _apiKey.value = settingsRepository.apiKeyFlow.first() ?: ""
-            _groqApiKey.value = settingsRepository.groqApiKeyFlow.first() ?: ""
             _userSystemPrompt.value = settingsRepository.userSystemPromptFlow.first()
         }
     }
@@ -883,57 +711,5 @@ class SettingsViewModel @Inject constructor(
 
     fun resetBackupState() {
         _backupUiState.value = BackupUiState.Idle
-    }
-
-
-    // Custom AI Settings Actions
-    fun setCustomBaseUrl(url: String) {
-        _customBaseUrl.value = url
-    }
-
-    fun setCustomModelName(name: String) {
-        _customModelName.value = name
-    }
-
-    fun onCustomApiKeyChange(key: String) {
-        _customApiKey.value = key
-    }
-
-    fun validateAndSaveCustomSettings() {
-        viewModelScope.launch {
-            _customUiState.value = ApiKeyUiState.Loading
-            
-            val url = _customBaseUrl.value.trim()
-            val model = _customModelName.value.trim()
-            val key = _customApiKey.value.trim()
-
-            val result = openAICompatibleProvider.validateCustomSettings(
-                apiKey = key,
-                baseUrl = url,
-                modelName = model
-            )
-
-            result.onSuccess {
-                settingsRepository.setCustomBaseUrl(url)
-                settingsRepository.setCustomModelName(model)
-                settingsRepository.saveCustomApiKey(key)
-                _customUiState.value = ApiKeyUiState.Success(context.getString(R.string.vm_custom_validated))
-            }.onFailure { e ->
-                val message = if (e.message?.contains("Cleartext HTTP traffic", ignoreCase = true) == true) {
-                    context.getString(R.string.vm_custom_cleartext_blocked)
-                } else {
-                    context.getString(R.string.vm_custom_validation_failed, e.message ?: "")
-                }
-                _customUiState.value = ApiKeyUiState.Error(message)
-            }
-        }
-    }
-
-    fun clearCustomKey() {
-        viewModelScope.launch {
-            _customApiKey.value = ""
-            settingsRepository.clearCustomApiKey()
-            _customUiState.value = ApiKeyUiState.Idle
-        }
     }
 }

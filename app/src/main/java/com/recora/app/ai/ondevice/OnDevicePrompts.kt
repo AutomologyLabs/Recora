@@ -2,8 +2,8 @@ package com.recora.app.ai.ondevice
 
 /**
  * Compact prompts tuned for 0.3B-1B local models. Small models need short,
- * rigid instructions with the JSON contract restated inline — the giant
- * cloud system prompt actively hurts them.
+ * rigid instructions with the JSON contract restated inline — a long
+ * instruction block actively hurts them.
  */
 object OnDevicePrompts {
 
@@ -26,7 +26,8 @@ object OnDevicePrompts {
         bookmarkDescription: String?,
         bookmarkUrl: String?,
         existingCollections: List<String>,
-        photoLocation: String? = null
+        photoLocation: String? = null,
+        userSystemPrompt: String? = null
     ): String = buildString {
         append("You are a memory-archiving assistant. Analyze the memory content and answer with JSON only. No markdown, no commentary.\n")
         append("Output exactly this JSON shape (omit keys you have no content for, but always include title, summary, tags):\n")
@@ -62,6 +63,9 @@ object OnDevicePrompts {
             append("[Existing collections: ").append(existingCollections.joinToString("; ") { it.substringBefore(':').trim() }).append("]\n\n")
         }
         append("=== END ===\n")
+        if (!userSystemPrompt.isNullOrBlank()) {
+            append("The user asked for this:\n").append(userSystemPrompt.take(1000)).append("\n\n")
+        }
         append("Respond with the JSON object only.")
     }.trim()
 }

@@ -22,26 +22,17 @@
     <string name="common_cancel">रद्द करें</string>
     <string name="common_ok">ठीक है</string>
     <string name="common_save">सेव करें</string>
-    <string name="common_saving">सेव हो रहा है…</string>
     <string name="common_delete">डिलीट करें</string>
     <string name="common_back">वापस</string>
     <string name="common_close">बंद करें</string>
     <string name="common_edit">एडिट करें</string>
     <string name="common_share">शेयर करें</string>
-    <string name="common_search">खोजें</string>
-    <string name="common_settings">सेटिंग्स</string>
-    <string name="common_done">हो गया</string>
     <string name="common_dismiss">हटाएं</string>
-    <string name="common_clear">साफ़ करें</string>
-    <string name="common_validate">वैलिडेट करें</string>
-    <string name="common_validating">वैलिडेट हो रहा है…</string>
     <string name="common_update">अपडेट करें</string>
     <string name="common_select_all">सभी चुनें</string>
     <string name="common_deselect_all">सभी अनसिलेक्ट करें</string>
     <string name="common_none">कोई नहीं</string>
     <string name="common_selected">चयनित</string>
-    <string name="common_success">सफल</string>
-    <string name="common_error">एरर</string>
     <string name="common_next">आगे</string>
     <string name="common_skip">स्किप करें</string>
     <string name="common_grant_permission">अनुमति दें</string>
@@ -106,16 +97,7 @@
     <!-- ========== Settings ========== -->
     <string name="settings_title">सेटिंग्स</string>
     <string name="settings_card_ai_title">AI कॉन्फ़िगरेशन</string>
-    <string name="settings_card_ai_description">अपना AI प्रोवाइडर चुनें और API की कॉन्फ़िगर करें</string>
-    <string name="settings_ai_provider_label">AI प्रोवाइडर</string>
-    <string name="settings_ai_provider_gemini">Gemini</string>
-    <string name="settings_ai_provider_auto">ऑटो (ऑनलाइन होने पर क्लाउड)</string>
-    <string name="settings_ai_provider_auto_description">इंटरनेट उपलब्ध होने पर आपका क्लाउड AI चलता है, वरना फ़ोन का मॉडल। बेहतरीन क्वालिटी के लिए नीचे एक क्लाउड प्रोवाइडर चुनकर कॉन्फ़िगर करें।</string>
-    <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_local">Recorai (is phone par hi rehta hai)</string>
-    <string name="settings_ai_provider_custom">कस्टम</string>
-    <string name="settings_gemini_api_key_label">Gemini API की</string>
-    <string name="settings_groq_api_key_label">Groq API की</string>
+    <string name="settings_card_ai_description">Recorai ko chalane wale on-device model download karein. Sab kuch isi phone par chalta hai - na API key, na kuch server par bheja jata hai.</string>
     <string name="settings_local_model_title">Recorai: on-device AI models</string>
     <string name="settings_local_model_description">Recorai is phone par puri tarah offline chalta hai. Ek baar download karein; data kabhi device se bahar nahi jata.</string>
     <string name="settings_local_model_import">मॉडल इंपोर्ट करें (.bin, .literlm, .task)</string>
@@ -133,8 +115,6 @@
     <string name="settings_local_model_delete">डिलीट और क्लियर करें</string>
     <string name="settings_local_model_importing">मॉडल इंपोर्ट हो रहा है… इसमें थोड़ा समय लग सकता है।</string>
     <string name="settings_error_with_message">एरर: %1$s</string>
-    <string name="settings_custom_provider_title">OpenAI कम्पैटिबल कॉन्फ़िगरेशन</string>
-    <string name="settings_custom_provider_description">LocalAI, Ollama, vLLM, या किसी और OpenAI-कम्पैटिबल API से कनेक्ट करें।</string>
     <string name="settings_card_appearance_title">अपीयरेंस</string>
     <string name="settings_card_appearance_description">लुक और फील कस्टमाइज़ करें</string>
     <string name="settings_card_features_title">फ़ीचर</string>
@@ -169,9 +149,6 @@
     <string name="settings_card_about_title">अबाउट और अपडेट</string>
     <string name="settings_version_label">वर्जन %1$s</string>
     <string name="settings_cd_open_about">अबाउट और अपडेट खोलें</string>
-    <string name="settings_gemini_placeholder">AIza…</string>
-    <string name="settings_groq_placeholder">gsk_…</string>
-    <string name="settings_cd_toggle_visibility">विज़िबिलिटी टॉगल करें</string>
     <string name="settings_section_theme_mode">थीम मोड</string>
     <string name="settings_theme_light">लाइट</string>
     <string name="settings_theme_system">सिस्टम</string>
@@ -181,33 +158,10 @@
     <string name="settings_section_accent_color">एक्सेंट कलर</string>
     <string name="settings_toggle_amoled_title">AMOLED मोड</string>
     <string name="settings_toggle_amoled_description">डार्क मोड में पूरी तरह काला बैकग्राउंड</string>
-    <string name="settings_field_model">मॉडल</string>
-    <string name="settings_cd_select_model">मॉडल चुनें</string>
-    <string name="settings_sheet_select_groq_model">Groq मॉडल चुनें</string>
-    <string name="settings_sheet_select_gemini_model">Gemini मॉडल चुनें</string>
-    <string name="settings_cd_refresh_models">मॉडल लिस्ट रिफ़्रेश करें</string>
-    <string name="settings_badge_rpm">RPM</string>
-    <string name="settings_badge_tpm">TPM</string>
-    <string name="settings_badge_rpd">RPD</string>
     <string name="settings_about_title">अबाउट और अपडेट</string>
     <string name="settings_about_brand">Recora</string>
     <string name="settings_cd_app_icon">Recora आइकन</string>
-    <string name="settings_about_update_available_title">अपडेट उपलब्ध है</string>
-    <string name="settings_about_update_available_body">नया वर्जन %1$s तैयार है</string>
-    <string name="settings_about_checking">चेक हो रहा है…</string>
-    <string name="settings_about_up_to_date">सुनिश्चित करें कि आप लेटेस्ट वर्जन पर हैं</string>
-    <string name="settings_about_check_updates">अपडेट चेक करें</string>
-    <string name="settings_about_view_changelog">चेंजलॉग देखें</string>
     <string name="settings_about_footer">पूरी प्राइवेसी के साथ ❤️ से डिज़ाइन किया गया</string>
-    <string name="settings_custom_base_url_label">बेस URL</string>
-    <string name="settings_custom_base_url_placeholder">https://api.openai.com/v1/</string>
-    <string name="settings_custom_model_name_label">मॉडल का नाम</string>
-    <string name="settings_custom_model_name_placeholder">gpt-4o</string>
-    <string name="settings_custom_api_key_label">API की (लोकल के लिए ऑप्शनल)</string>
-    <string name="settings_custom_button_validate_save">सेटिंग्स वैलिडेट और सेव करें</string>
-    <string name="settings_model_helper_fastest">सबसे तेज़, सबसे कम कॉस्ट</string>
-    <string name="settings_model_helper_highest">सबसे बेहतर रीज़निंग क्षमता</string>
-    <string name="settings_model_helper_balanced">स्पीड और क्वालिटी का बैलेंस</string>
 
     <!-- ========== Advanced Settings ========== -->
     <string name="advanced_settings_title">एडवांस्ड सेटिंग्स</string>
@@ -294,25 +248,14 @@
     <string name="collection_default_title">कलेक्शन</string>
 
     <!-- ========== Feedback Screen ========== -->
-    <string name="feedback_title">फ़ीडबैक भेजें</string>
-    <string name="feedback_header_title">Recora को बेहतर बनाने में हमारी मदद करें</string>
-    <string name="feedback_header_body">अपनी समस्या बताएं या कोई फ़ीचर सुझाएं। कोई पर्सनल जानकारी ज़रूरी नहीं।</string>
-    <string name="feedback_placeholder">फ़ीडबैक या बग का विवरण…</string>
-    <string name="feedback_toggle_logs_title">सिस्टम लॉग शामिल करें</string>
-    <string name="feedback_toggle_logs_description">क्रैश और परफ़ॉर्मेंस की दिक्कतें ठीक करने में मदद करता है।</string>
-    <string name="feedback_button_submit">GitHub पर सबमिट करें</string>
-    <string name="feedback_success_title">फ़ीडबैक भेज दिया गया!</string>
-    <string name="feedback_success_body">Recora को बेहतर बनाने में मदद के लिए धन्यवाद। आपकी रिपोर्ट हमारे GitHub पर पोस्ट कर दी गई है।</string>
-    <string name="feedback_error_empty">कृपया एक मैसेज डालें</string>
-    <string name="feedback_error_unknown">अनजान एरर</string>
 
     <!-- ========== Onboarding ========== -->
     <string name="onboarding_brand_label">आपका दूसरा दिमाग</string>
     <string name="onboarding_brand_title">Recora</string>
     <string name="onboarding_brand_tagline">कैप्चर करें। प्रोसेस करें। याद करें।</string>
-    <string name="onboarding_privacy_chip">लोकल-फर्स्ट। क्लाउड तभी जब आप उसे चालू करें।</string>
+    <string name="onboarding_privacy_chip">लोकल-फर्स्ट। सब कुछ इसी फ़ोन पर रहता है।</string>
     <string name="onboarding_meet_recorai_title">Recorai se milein</string>
-    <string name="onboarding_meet_recorai_body">Recorai इसी फ़ोन पर चलता है। न अकाउंट, न API key। अगर आप Settings में कोई क्लाउड AI प्रोवाइडर चालू करते हैं, तो केवल वही सामग्री उस प्रोवाइडर को भेजी जाती है जिसे आप प्रोसेस करवाना चाहते हैं।</string>
+    <string name="onboarding_meet_recorai_body">Recorai इसी फ़ोन पर चलता है। न अकाउंट, न API key। आपकी यादें, फ़ोटो और नोट्स कभी डिवाइस से बाहर नहीं जाते।</string>
     <string name="onboarding_recorai_point1_title">Aapki yaadein samajhta hai</string>
     <string name="onboarding_recorai_point1_body">Photos, screenshots, notes aur documents ke liye title, summary aur searchable tags.</string>
     <string name="onboarding_recorai_point2_title">Aawaaz transcribe karta hai</string>
@@ -321,7 +264,7 @@
     <string name="onboarding_recorai_point3_body">Recorai मॉडल वैकल्पिक हैं। जब चाहें तो Settings में डाउनलोड करें — साइज़ वहीं दिखता है — फिर वे इस डिवाइस पर पूरी तरह ऑफ़लाइन चलते हैं।</string>
     <string name="onboarding_powers_title">वैकल्पिक अनुमतियां</string>
     <string name="onboarding_powers_body">Recora इनमें से किसी के बिना भी काम करता है। जो चाहिए वही दें।</string>
-    <string name="onboarding_media_access_explainer">मैनुअल इम्पोर्ट Android के सिस्टम फ़ोटो पिकर से होता है और उसे किसी अनुमति की ज़रूरत नहीं। मीडिया एक्सेस सिर्फ़ स्क्रीनशॉट के ऑटो-डिटेक्शन और आपके द्वारा चालू की गई फ़ोटो इंडेक्सिंग के लिए चाहिए। आपकी सामग्री इस डिवाइस पर ही रहती है, जब तक आप Settings में कोई क्लाउड AI प्रोवाइडर चालू न करें; उसके बाद केवल वही सामग्री उस प्रोवाइडर को जाती है जिसे आप उससे प्रोसेस करवाते हैं।</string>
+    <string name="onboarding_media_access_explainer">मैनुअल इम्पोर्ट Android के सिस्टम फ़ोटो पिकर से होता है और उसे किसी अनुमति की ज़रूरत नहीं। मीडिया एक्सेस सिर्फ़ स्क्रीनशॉट के ऑटो-डिटेक्शन और आपके द्वारा चालू की गई फ़ोटो इंडेक्सिंग के लिए चाहिए। आपकी सामग्री इस डिवाइस पर ही रहती है।</string>
     <string name="onboarding_perm_notifications_title">नोटिफिकेशन</string>
     <string name="onboarding_perm_notifications_desc">वैकल्पिक। AI इनसाइट्स और रिमाइंडर के लिए।</string>
     <string name="onboarding_perm_camera_title">कैमरा</string>
@@ -401,8 +344,6 @@
     <!-- ========== Components ========== -->
     <string name="audio_player_cd_pause">पॉज़</string>
     <string name="audio_player_cd_play">प्ले</string>
-    <string name="changelog_title">%1$s में नया क्या है</string>
-    <string name="changelog_button">शानदार!</string>
     <string name="contribution_legend_less">कम</string>
     <string name="contribution_legend_more">ज़्यादा</string>
     <string name="calendar_cd_prev_month">पिछला महीना</string>
@@ -428,16 +369,8 @@
     <string name="memory_card_cd_text">टेक्स्ट</string>
     <string name="memory_card_cd_bookmark">बुकमार्क</string>
     <string name="memory_card_cd_pending">पेंडिंग</string>
-    <string name="streaming_cd_thinking">सोच रहा है</string>
-    <string name="streaming_thinking_section">सोचने की प्रक्रिया</string>
-    <string name="streaming_cd_expand">एक्सपैंड</string>
 
     <!-- ========== Dialogs ========== -->
-    <string name="dialog_create_collection_title">नया कलेक्शन</string>
-    <string name="dialog_create_collection_name">नाम</string>
-    <string name="dialog_create_collection_description">विवरण</string>
-    <string name="dialog_create_collection_helper">विवरण से AI को यादें इस कलेक्शन में अपने आप सॉर्ट करने में मदद मिलती है।</string>
-    <string name="dialog_create_collection_create">बनाएं</string>
 
     <!-- ========== Sheets ========== -->
     <string name="sheet_add_memories_title">यादें जोड़ें</string>
@@ -488,24 +421,12 @@
     <string name="vm_audio_not_saved">रिकॉर्डिंग नहीं हो सकी। फ़ाइल सेव नहीं हुई।</string>
     <string name="vm_memory_required">कम से कम एक इनपुट ज़रूरी है।</string>
     <string name="vm_unknown_error">कोई अनजान एरर हुई।</string>
-    <string name="vm_api_key_empty">API की खाली नहीं हो सकती।</string>
-    <string name="vm_api_key_valid">सफल! की वैलिड है।</string>
-    <string name="vm_api_key_invalid">एरर: की इनवैलिड है।</string>
-    <string name="vm_groq_saved">सफल! Groq की सेव हो गई।</string>
-    <string name="vm_error_with_msg">एरर: %1$s</string>
     <string name="vm_local_model_imported">मॉडल सफलतापूर्वक इंपोर्ट हो गया</string>
     <string name="vm_local_import_failed">इंपोर्ट नहीं हो सका: %1$s</string>
     <string name="vm_backup_exported">बैकअप सफलतापूर्वक एक्सपोर्ट हो गया!</string>
     <string name="vm_backup_export_failed">एक्सपोर्ट नहीं हो सका: %1$s</string>
     <string name="vm_backup_imported">%1$d यादें सफलतापूर्वक इंपोर्ट हो गईं!</string>
     <string name="vm_backup_import_failed">इंपोर्ट नहीं हो सका: %1$s</string>
-    <string name="vm_update_new_version">नया वर्जन %1$s उपलब्ध है!</string>
-    <string name="vm_update_up_to_date">ऐप अप टू डेट है।</string>
-    <string name="vm_update_parse_failed">रिलीज़ डेटा पार्स नहीं हो सका।</string>
-    <string name="vm_update_failed_with_msg">अपडेट चेक नहीं हो सका: %1$s</string>
-    <string name="vm_update_network_error">नेटवर्क एरर: %1$s</string>
-    <string name="vm_custom_validated">सेटिंग्स वैलिडेट और सेव हो गईं!</string>
-    <string name="vm_custom_validation_failed">वैलिडेशन नहीं हो सका: %1$s</string>
 
     <!-- ========== Activities ========== -->
     <string name="quicksave_saved">Recora में सेव हो गया!</string>
@@ -546,9 +467,6 @@
     <string name="overlay_recording_failed_to_start">रिकॉर्डिंग शुरू नहीं हो सकी</string>
     <string name="overlay_recording_too_short">रिकॉर्डिंग नहीं हो सकी। बहुत छोटी थी?</string>
     <string name="overlay_recording_failed">रिकॉर्डिंग नहीं हो सकी।</string>
-    <string name="notif_channel_updates_name">ऐप अपडेट</string>
-    <string name="notif_update_title">नया अपडेट उपलब्ध है</string>
-    <string name="notif_update_text">वर्जन %1$s अब उपलब्ध है। Recora खोलने के लिए टैप करें।</string>
     <string name="gallery_filter_trash">कचरा</string>
     <string name="gallery_button_restore">पुनर्स्थापित करें</string>
     <string name="gallery_button_delete_permanently">सदैव के लिए हटाएं</string>
@@ -557,11 +475,8 @@
     <string name="gallery_trash_empty">कचरा खाली है</string>
     <string name="gallery_empty_memories">अभी कुछ नहीं है। + बटन से एक मेमोरी सेव करें।</string>
     <string name="gallery_pinch_hint">ग्रिड का आकार बदलने के लिए पिंच करें</string>
-    <string name="gallery_cd_pinch_zoom">टाइमलाइन ज़ूम बदलें</string>
     <string name="timeline_today">आज</string>
     <string name="timeline_yesterday">कल</string>
-    <string name="gallery_cd_menu">और विकल्प</string>
-    <string name="vm_custom_cleartext_blocked">इस पते के लिए HTTP ब्लॉक है। Recora HTTP केवल इस डिवाइस (localhost) पर चल रहे सर्वर के लिए अनुमति देता है। नेटवर्क के सर्वर के लिए HTTPS का उपयोग करें, या adb reverse tcp:PORT से इसे localhost बनाएं।</string>
     <string name="timeline_zoom_years">वर्ष</string>
     <string name="timeline_zoom_months">महीने</string>
     <string name="timeline_zoom_days">दिन</string>
@@ -570,7 +485,6 @@
     <string name="settings_toggle_auto_index_photos_title">फ़ोटो ऑटो-इंडेक्स</string>
     <string name="settings_toggle_auto_index_photos_description">आपकी लाइब्रेरी की फ़ोटो अपने आप सेव और इंडेक्स होती हैं</string>
     <string name="settings_processing_status">इंडेक्सिंग: %1$d प्रतीक्षा में, %2$d प्रोसेस हो रहे, %3$d इंडेक्स हुए, %4$d विफल</string>
-    <string name="settings_custom_connection_help">प्रोवाइडर का बेस URL पेस्ट करें; गायब होने पर /v1 और /chat/completions जुड़ जाते हैं। प्रोवाइडर से सटीक मॉडल ID लें। उदाहरण: api.openai.com, openrouter.ai/api.</string>
     <string name="post_capture_tags_title">टैग</string>
     <string name="post_capture_tags_placeholder">टैग जोड़ें</string>
     <string name="post_capture_cd_remove_tag">टैग हटाएं</string>

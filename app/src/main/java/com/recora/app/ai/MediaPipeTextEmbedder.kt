@@ -12,10 +12,12 @@ import javax.inject.Singleton
 
 @Singleton
 class MediaPipeTextEmbedder @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val diagnostics: com.recora.app.ai.ondevice.DiagnosticsBuffer
 ) {
     companion object {
-        const val PROCESSOR_VERSION = "mediapipe-text-embedder-0.10.29"
+        /** Bumped with the MediaPipe tasks-text version that produced the vectors. */
+        const val PROCESSOR_VERSION = "mediapipe-text-embedder-1.2.2"
         private const val TAG = "MediaPipeTextEmbedder"
     }
 
@@ -70,6 +72,10 @@ class MediaPipeTextEmbedder @Inject constructor(
             embedder
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load embedding model (${e.javaClass.simpleName})")
+            // A model imported for an older MediaPipe release cannot be
+            // loaded any more. Record it: release builds strip logcat, and
+            // the user needs to know why semantic search stopped working.
+            diagnostics.log("Recorai.Embed", "Embedding model failed to load (${e.javaClass.simpleName})", e)
             null
         }
     }

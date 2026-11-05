@@ -9,8 +9,6 @@ import com.recora.app.data.local.dao.MemoryDao
 import com.recora.app.data.repository.MemoryRepository
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.ai.MediaPipeTextEmbedder
-import com.recora.app.data.remote.ai.AIProviderFactory
-import com.recora.app.data.remote.ai.LocalAIProvider
 import com.recora.app.processing.OcrTextExtractor
 import com.google.gson.Gson
 import dagger.assisted.Assisted
@@ -28,6 +26,22 @@ import android.content.pm.ServiceInfo
 
 private const val TAG = "MemoryProcessingWorker"
 
+/**
+ * A transient failure is worth another try. A corrupt preferences file is
+ * not: retrying it would keep the memory pending forever.
+ */
+internal fun isTransientFailure(t: Throwable?): Boolean {
+    var cause = t
+    while (cause != null) {
+        if (cause is androidx.datastore.core.CorruptionException) return false
+        if (cause is java.io.IOException || cause is java.net.UnknownHostException) {
+            return true
+        }
+        cause = cause.cause
+    }
+    return false
+}
+
 @HiltWorker
 class MemoryProcessingWorker @AssistedInject constructor(
     @Assisted appContext: Context,
@@ -37,7 +51,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
     private val ocrTextExtractor: OcrTextExtractor,
     private val textEmbedder: MediaPipeTextEmbedder,
     private val settingsRepository: SettingsRepository,
-    private val providerFactory: AIProviderFactory,
+    private val analysisService: com.recora.app.ai.ondevice.OnDeviceEnricher,
     private val gson: Gson,
     private val actionNotificationHandler: ActionNotificationHandler,
     private val diagnostics: com.recora.app.ai.ondevice.DiagnosticsBuffer
@@ -45,6 +59,9 @@ class MemoryProcessingWorker @AssistedInject constructor(
 
     companion object {
         const val KEY_IMAGE_URI = "image_uri"
+
+        /** How often a transient failure is retried before the memory is failed. */
+        private const val MAX_TRANSIENT_RETRIES = 3
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
@@ -84,11 +101,6 @@ class MemoryProcessingWorker @AssistedInject constructor(
         }
 
         Log.d(TAG, "Found ${pendingMemories.size} pending memories to process")
-
-        // Resolved once for the whole run: the consent gate and every
-        // provider call below see the same instance, so a settings flip
-        // mid-run can never reroute a memory.
-        val provider = providerFactory.getProvider()
 
         for (memory in pendingMemories) {
             // Atomic check to ensure only one worker processes this memory
@@ -131,22 +143,6 @@ class MemoryProcessingWorker @AssistedInject constructor(
 
             val textForAi = latestMemory.userText
 
-            // Cloud enrichment is explicit opt-in. A per-item override (null =
-            // follow global) wins over the global consent setting.
-            // The on-device provider is exempt: it never sends data off the
-            // phone, so consent to cloud processing does not apply to it.
-            // The provider is resolved once so a mid-run settings flip can
-            // never route a no-consent memory to a cloud provider.
-            val isOnDeviceProvider = provider is LocalAIProvider
-            val globalConsent = settingsRepository.cloudEnrichmentEnabledFlow.first()
-            val cloudConsent = latestMemory.allowCloudProcessing ?: globalConsent
-            if (!cloudConsent && !isOnDeviceProvider) {
-                memoryDao.updateMemory(latestMemory.copy(status = "COMPLETED"))
-                Log.d(TAG, "Cloud enrichment disabled; memory ${memory.id} completed with local data")
-                notifyCaptureReadyIfCaptured(latestMemory)
-                continue
-            }
-
             // EXIF GPS location: the app's internal image copy is
             // re-encoded and loses GPS, so the authoritative read goes to
             // the ORIGINAL source URI recorded on the memory row first,
@@ -168,8 +164,6 @@ class MemoryProcessingWorker @AssistedInject constructor(
                 bookmarkUrl = memory.bookmarkUrl,
                 bookmarkTitle = memory.bookmarkTitle,
                 bookmarkDescription = memory.bookmarkDescription,
-                bookmarkImageUrl = memory.bookmarkImageUrl,
-                resolvedProvider = provider,
                 photoLocation = resolvedLocation
             )
 
@@ -193,8 +187,8 @@ class MemoryProcessingWorker @AssistedInject constructor(
                 // whole row).
                 val latest = memoryDao.getMemoryById(memory.id).first() ?: memory
                 diagnostics.log("Recorai.Worker", "Enrichment failed for memory ${memory.id}: ${e?.javaClass?.simpleName}")
-                if (isNetworkError(e)) {
-                    Log.w(TAG, "Network error encountered. Retrying work.")
+                if (isTransientFailure(e) && runAttemptCount < MAX_TRANSIENT_RETRIES) {
+                    Log.w(TAG, "Transient error encountered. Retrying work.")
                     // Revert status to PENDING so it's picked up on retry
                     memoryDao.updateMemory(latest.copy(status = "PENDING"))
                     return Result.retry()
@@ -207,7 +201,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
         // The burst is done. Loaded models are hundreds of MB of resident
         // memory; on 6 GB phones keeping them alive makes Recora the first
         // target of the low memory killer and drags the whole device.
-        runCatching { provider.releaseMemory() }
+        runCatching { analysisService.releaseMemory() }
 
         return Result.success()
     }
@@ -235,17 +229,6 @@ class MemoryProcessingWorker @AssistedInject constructor(
                 embeddingModelVersion = com.recora.app.ai.MediaPipeTextEmbedder.PROCESSOR_VERSION
             )
         )
-    }
-
-    private fun isNetworkError(t: Throwable?): Boolean {
-        var cause = t
-        while (cause != null) {
-            if (cause is java.io.IOException || cause is java.net.UnknownHostException) {
-                return true
-            }
-            cause = cause.cause
-        }
-        return false
     }
 
     private fun createForegroundInfo(): ForegroundInfo {
@@ -281,7 +264,7 @@ class MemoryProcessingWorker @AssistedInject constructor(
         }
     }
 
-    private fun sendActionNotification(memoryId: Int, actions: List<com.recora.app.data.remote.dto.ActionDto>) {
+    private fun sendActionNotification(memoryId: Int, actions: List<com.recora.app.ai.dto.ActionDto>) {
         val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = "ai_actions_channel"
 

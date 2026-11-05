@@ -31,7 +31,6 @@ data class MemoryEntity(
     val userTitle: String? = null,
     val sourceName: String? = null,
     val videoFilePath: String? = null,
-    val allowCloudProcessing: Boolean? = null,
     val trashedAt: Long? = null,
     val isAutoCapture: Boolean = false,
     
@@ -48,7 +47,7 @@ data class MemoryEntity(
     val aiTags: List<String>?, // Room will use a TypeConverter for this
     val aiImageAnalysis: String?,
     val aiAudioTranscription: String?,
-    val aiActions: List<com.recora.app.data.remote.dto.ActionDto>?,
+    val aiActions: List<com.recora.app.ai.dto.ActionDto>?,
 
     // Metadata
     val creationTimestamp: Long,

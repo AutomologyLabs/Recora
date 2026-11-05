@@ -1,4 +1,4 @@
-package com.recora.app.data.remote.dto
+package com.recora.app.ai.dto
 
 import com.google.gson.annotations.SerializedName
 

@@ -62,7 +62,7 @@ import coil.request.ImageRequest
 import coil.size.Precision
 import com.google.accompanist.flowlayout.FlowRow
 import com.recora.app.R
-import com.recora.app.data.remote.dto.ActionDto
+import com.recora.app.ai.dto.ActionDto
 import com.recora.app.domain.ViewerDetails
 import com.recora.app.domain.ViewerPage
 import kotlinx.coroutines.launch

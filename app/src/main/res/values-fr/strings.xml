@@ -22,26 +22,17 @@
     <string name="common_cancel">Annuler</string>
     <string name="common_ok">OK</string>
     <string name="common_save">Enregistrer</string>
-    <string name="common_saving">Enregistrement…</string>
     <string name="common_delete">Supprimer</string>
     <string name="common_back">Retour</string>
     <string name="common_close">Fermer</string>
     <string name="common_edit">Modifier</string>
     <string name="common_share">Partager</string>
-    <string name="common_search">Rechercher</string>
-    <string name="common_settings">Paramètres</string>
-    <string name="common_done">Terminé</string>
     <string name="common_dismiss">Ignorer</string>
-    <string name="common_clear">Effacer</string>
-    <string name="common_validate">Valider</string>
-    <string name="common_validating">Validation…</string>
     <string name="common_update">Mettre à jour</string>
     <string name="common_select_all">Tout sélectionner</string>
     <string name="common_deselect_all">Tout désélectionner</string>
     <string name="common_none">Aucun</string>
     <string name="common_selected">Sélectionné</string>
-    <string name="common_success">Succès</string>
-    <string name="common_error">Erreur</string>
     <string name="common_next">Suivant</string>
     <string name="common_skip">Passer</string>
     <string name="common_grant_permission">Accorder l\'autorisation</string>
@@ -106,16 +97,7 @@
     <!-- ========== Settings ========== -->
     <string name="settings_title">Paramètres</string>
     <string name="settings_card_ai_title">Configuration de l\'IA</string>
-    <string name="settings_card_ai_description">Choisis ton fournisseur d\'IA et configure les clés API</string>
-    <string name="settings_ai_provider_label">Fournisseur d\'IA</string>
-    <string name="settings_ai_provider_gemini">Gemini</string>
-    <string name="settings_ai_provider_auto">Auto (cloud quand en ligne)</string>
-    <string name="settings_ai_provider_auto_description">Utilise votre IA cloud quand internet est disponible et le modele du telephone hors ligne. Choisissez et configurez un fournisseur cloud ci-dessous pour la meilleure qualite.</string>
-    <string name="settings_ai_provider_groq">Groq</string>
-    <string name="settings_ai_provider_local">Recorai (reste sur ce telephone)</string>
-    <string name="settings_ai_provider_custom">Personnalisé</string>
-    <string name="settings_gemini_api_key_label">Clé API Gemini</string>
-    <string name="settings_groq_api_key_label">Clé API Groq</string>
+    <string name="settings_card_ai_description">Télécharge les modèles embarqués qui font tourner Recorai. Tout s\'exécute sur ce téléphone : pas de clé API, rien n\'est envoyé à un serveur.</string>
     <string name="settings_local_model_title">Recorai : modeles d\'IA sur l\'appareil</string>
     <string name="settings_local_model_description">Recorai fonctionne hors ligne sur ce telephone : transcription, vision et generation de texte. Telechargez une fois ; aucune donnee ne quitte l\'appareil.</string>
     <string name="settings_local_model_import">Importer un modèle (.bin, .literlm, .task)</string>
@@ -133,8 +115,6 @@
     <string name="settings_local_model_delete">Supprimer &amp; effacer</string>
     <string name="settings_local_model_importing">Importation du modèle… Cela peut prendre un moment.</string>
     <string name="settings_error_with_message">Erreur : %1$s</string>
-    <string name="settings_custom_provider_title">Configuration compatible OpenAI</string>
-    <string name="settings_custom_provider_description">Connecte-toi à LocalAI, Ollama, vLLM ou à toute autre API compatible OpenAI.</string>
     <string name="settings_card_appearance_title">Apparence</string>
     <string name="settings_card_appearance_description">Personnalise le style et l\'aspect</string>
     <string name="settings_card_features_title">Fonctionnalités</string>
@@ -169,9 +149,6 @@
     <string name="settings_card_about_title">À propos &amp; mises à jour</string>
     <string name="settings_version_label">Version %1$s</string>
     <string name="settings_cd_open_about">Ouvrir À propos &amp; mises à jour</string>
-    <string name="settings_gemini_placeholder">AIza…</string>
-    <string name="settings_groq_placeholder">gsk_…</string>
-    <string name="settings_cd_toggle_visibility">Basculer la visibilité</string>
     <string name="settings_section_theme_mode">Mode du thème</string>
     <string name="settings_theme_light">Clair</string>
     <string name="settings_theme_system">Système</string>
@@ -181,33 +158,10 @@
     <string name="settings_section_accent_color">Couleur d\'accent</string>
     <string name="settings_toggle_amoled_title">Mode AMOLED</string>
     <string name="settings_toggle_amoled_description">Fond entièrement noir en mode sombre</string>
-    <string name="settings_field_model">Modèle</string>
-    <string name="settings_cd_select_model">Sélectionner un modèle</string>
-    <string name="settings_sheet_select_groq_model">Sélectionner un modèle Groq</string>
-    <string name="settings_sheet_select_gemini_model">Sélectionner un modèle Gemini</string>
-    <string name="settings_cd_refresh_models">Actualiser la liste des modèles</string>
-    <string name="settings_badge_rpm">RPM</string>
-    <string name="settings_badge_tpm">TPM</string>
-    <string name="settings_badge_rpd">RPD</string>
     <string name="settings_about_title">À propos &amp; mises à jour</string>
     <string name="settings_about_brand">Recora</string>
     <string name="settings_cd_app_icon">Icône Recora</string>
-    <string name="settings_about_update_available_title">Mise à jour disponible</string>
-    <string name="settings_about_update_available_body">La nouvelle version %1$s est prête</string>
-    <string name="settings_about_checking">Vérification…</string>
-    <string name="settings_about_up_to_date">Tu es bien sur la dernière version</string>
-    <string name="settings_about_check_updates">Rechercher des mises à jour</string>
-    <string name="settings_about_view_changelog">Voir le journal des modifications</string>
     <string name="settings_about_footer">Conçu avec ❤️ dans le respect total de la vie privée</string>
-    <string name="settings_custom_base_url_label">URL de base</string>
-    <string name="settings_custom_base_url_placeholder">https://api.openai.com/v1/</string>
-    <string name="settings_custom_model_name_label">Nom du modèle</string>
-    <string name="settings_custom_model_name_placeholder">gpt-4o</string>
-    <string name="settings_custom_api_key_label">Clé API (facultative en local)</string>
-    <string name="settings_custom_button_validate_save">Valider &amp; enregistrer les paramètres</string>
-    <string name="settings_model_helper_fastest">Le plus rapide, coût le plus bas</string>
-    <string name="settings_model_helper_highest">Capacité de raisonnement la plus élevée</string>
-    <string name="settings_model_helper_balanced">Équilibre entre vitesse et qualité</string>
 
     <!-- ========== Advanced Settings ========== -->
     <string name="advanced_settings_title">Paramètres avancés</string>
@@ -294,25 +248,14 @@
     <string name="collection_default_title">Collection</string>
 
     <!-- ========== Feedback Screen ========== -->
-    <string name="feedback_title">Envoyer un commentaire</string>
-    <string name="feedback_header_title">Aide-nous à améliorer Recora</string>
-    <string name="feedback_header_body">Décris ton problème ou propose une fonctionnalité. Aucune information personnelle requise.</string>
-    <string name="feedback_placeholder">Commentaire ou description du bug…</string>
-    <string name="feedback_toggle_logs_title">Inclure les journaux système</string>
-    <string name="feedback_toggle_logs_description">Cela nous aide à corriger les plantages et les problèmes de performance.</string>
-    <string name="feedback_button_submit">Envoyer sur GitHub</string>
-    <string name="feedback_success_title">Commentaire envoyé !</string>
-    <string name="feedback_success_body">Merci de nous aider à améliorer Recora. Ton signalement a été publié sur notre GitHub.</string>
-    <string name="feedback_error_empty">Saisis un message</string>
-    <string name="feedback_error_unknown">Erreur inconnue</string>
 
     <!-- ========== Onboarding ========== -->
     <string name="onboarding_brand_label">TON SECOND CERVEAU</string>
     <string name="onboarding_brand_title">Recora</string>
     <string name="onboarding_brand_tagline">Capture. Traite. Retrouve.</string>
-    <string name="onboarding_privacy_chip">Local d\'abord. Cloud uniquement si vous l\'activez.</string>
+    <string name="onboarding_privacy_chip">Local d\'abord. Tout reste sur ce téléphone.</string>
     <string name="onboarding_meet_recorai_title">Decouvrez Recorai</string>
-    <string name="onboarding_meet_recorai_body">Recorai fonctionne sur ce téléphone. Sans compte ni clé API. Si vous activez un fournisseur d\'IA cloud dans les paramètres, seul le contenu que vous lui demandez de traiter lui est envoyé.</string>
+    <string name="onboarding_meet_recorai_body">Recorai fonctionne sur ce téléphone. Sans compte ni clé API. Vos souvenirs, photos et notes ne quittent jamais l\'appareil.</string>
     <string name="onboarding_recorai_point1_title">Comprend vos souvenirs</string>
     <string name="onboarding_recorai_point1_body">Titres, resumes et etiquettes pour photos, captures, notes et documents.</string>
     <string name="onboarding_recorai_point2_title">Transcrit votre voix</string>
@@ -321,7 +264,7 @@
     <string name="onboarding_recorai_point3_body">Les modèles Recorai sont facultatifs. Téléchargez-les dans les paramètres quand vous voulez — la taille exacte y est affichée — puis ils fonctionnent entièrement hors ligne sur cet appareil.</string>
     <string name="onboarding_powers_title">Autorisations facultatives</string>
     <string name="onboarding_powers_body">Recora fonctionne sans aucune d\'entre elles. N\'accordez que ce que vous souhaitez utiliser.</string>
-    <string name="onboarding_media_access_explainer">L\'import manuel utilise le sélecteur de photos du système Android et ne demande aucune autorisation. L\'accès aux médias n\'est nécessaire que pour la détection automatique des captures d\'écran et l\'indexation des photos que vous activez. Votre contenu reste sur cet appareil sauf si vous activez un fournisseur d\'IA cloud dans les paramètres ; seul le contenu que vous traitez avec lui lui est alors envoyé.</string>
+    <string name="onboarding_media_access_explainer">L\'import manuel utilise le sélecteur de photos du système Android et ne demande aucune autorisation. L\'accès aux médias n\'est nécessaire que pour la détection automatique des captures d\'écran et l\'indexation des photos que vous activez. Votre contenu reste sur cet appareil.</string>
     <string name="onboarding_perm_notifications_title">Notifications</string>
     <string name="onboarding_perm_notifications_desc">Facultatif. Pour les analyses IA et les rappels.</string>
     <string name="onboarding_perm_camera_title">Caméra</string>
@@ -401,8 +344,6 @@
     <!-- ========== Components ========== -->
     <string name="audio_player_cd_pause">Pause</string>
     <string name="audio_player_cd_play">Lire</string>
-    <string name="changelog_title">Quoi de neuf dans %1$s</string>
-    <string name="changelog_button">Génial !</string>
     <string name="contribution_legend_less">Moins</string>
     <string name="contribution_legend_more">Plus</string>
     <string name="calendar_cd_prev_month">Mois précédent</string>
@@ -428,16 +369,8 @@
     <string name="memory_card_cd_text">Texte</string>
     <string name="memory_card_cd_bookmark">Favori</string>
     <string name="memory_card_cd_pending">En attente</string>
-    <string name="streaming_cd_thinking">Réflexion</string>
-    <string name="streaming_thinking_section">Processus de réflexion</string>
-    <string name="streaming_cd_expand">Développer</string>
 
     <!-- ========== Dialogs ========== -->
-    <string name="dialog_create_collection_title">Nouvelle collection</string>
-    <string name="dialog_create_collection_name">Nom</string>
-    <string name="dialog_create_collection_description">Description</string>
-    <string name="dialog_create_collection_helper">La description aide l\'IA à classer automatiquement les souvenirs dans cette collection.</string>
-    <string name="dialog_create_collection_create">Créer</string>
 
     <!-- ========== Sheets ========== -->
     <string name="sheet_add_memories_title">Ajouter des souvenirs</string>
@@ -488,24 +421,12 @@
     <string name="vm_audio_not_saved">Échec de l\'enregistrement. Le fichier n\'a pas été sauvegardé.</string>
     <string name="vm_memory_required">Au moins une entrée est requise.</string>
     <string name="vm_unknown_error">Une erreur inconnue s\'est produite.</string>
-    <string name="vm_api_key_empty">La clé API ne peut pas être vide.</string>
-    <string name="vm_api_key_valid">Succès ! La clé est valide.</string>
-    <string name="vm_api_key_invalid">Erreur : clé non valide.</string>
-    <string name="vm_groq_saved">Succès ! Clé Groq enregistrée.</string>
-    <string name="vm_error_with_msg">Erreur : %1$s</string>
     <string name="vm_local_model_imported">Modèle importé avec succès</string>
     <string name="vm_local_import_failed">Échec de l\'importation : %1$s</string>
     <string name="vm_backup_exported">Sauvegarde exportée avec succès !</string>
     <string name="vm_backup_export_failed">Échec de l\'exportation : %1$s</string>
     <string name="vm_backup_imported">%1$d souvenirs importés avec succès !</string>
     <string name="vm_backup_import_failed">Échec de l\'importation : %1$s</string>
-    <string name="vm_update_new_version">Nouvelle version %1$s disponible !</string>
-    <string name="vm_update_up_to_date">L\'application est à jour.</string>
-    <string name="vm_update_parse_failed">Échec de l\'analyse des données de la version.</string>
-    <string name="vm_update_failed_with_msg">Échec de la recherche de mises à jour : %1$s</string>
-    <string name="vm_update_network_error">Erreur réseau : %1$s</string>
-    <string name="vm_custom_validated">Paramètres validés et enregistrés !</string>
-    <string name="vm_custom_validation_failed">Échec de la validation : %1$s</string>
 
     <!-- ========== Activities ========== -->
     <string name="quicksave_saved">Enregistré dans Recora !</string>
@@ -546,9 +467,6 @@
     <string name="overlay_recording_failed_to_start">Échec du démarrage de l\'enregistrement</string>
     <string name="overlay_recording_too_short">Échec de l\'enregistrement. Trop court ?</string>
     <string name="overlay_recording_failed">Échec de l\'enregistrement.</string>
-    <string name="notif_channel_updates_name">Mises à jour de l\'application</string>
-    <string name="notif_update_title">Nouvelle mise à jour disponible</string>
-    <string name="notif_update_text">La version %1$s est maintenant disponible. Touche pour ouvrir Recora.</string>
     <string name="gallery_filter_trash">Corbeille</string>
     <string name="gallery_button_restore">Restaurer</string>
     <string name="gallery_button_delete_permanently">Supprimer definitivement</string>
@@ -557,11 +475,8 @@
     <string name="gallery_trash_empty">La corbeille est vide</string>
     <string name="gallery_empty_memories">Rien ici pour le moment. Enregistrez un souvenir avec le bouton +.</string>
     <string name="gallery_pinch_hint">Pincez pour changer la taille de la grille</string>
-    <string name="gallery_cd_pinch_zoom">Changer le zoom de la chronologie</string>
     <string name="timeline_today">Aujourd’hui</string>
     <string name="timeline_yesterday">Hier</string>
-    <string name="gallery_cd_menu">Plus d’options</string>
-    <string name="vm_custom_cleartext_blocked">HTTP est bloqué pour cette adresse. Recora n\'autorise HTTP que pour les serveurs sur cet appareil (localhost). Pour un serveur sur votre réseau, utilisez HTTPS, ou reliez-le avec adb reverse tcp:PORT pour qu\'il apparaisse comme localhost.</string>
     <string name="timeline_zoom_years">Années</string>
     <string name="timeline_zoom_months">Mois</string>
     <string name="timeline_zoom_days">Jours</string>
@@ -570,7 +485,6 @@
     <string name="settings_toggle_auto_index_photos_title">Indexation auto des photos</string>
     <string name="settings_toggle_auto_index_photos_description">Enregistre et indexe automatiquement les photos de votre bibliothèque</string>
     <string name="settings_processing_status">Indexation : %1$d en attente, %2$d en cours, %3$d indexés, %4$d en échec</string>
-    <string name="settings_custom_connection_help">Collez l\'URL de base du fournisseur ; /v1 et /chat/completions sont ajoutés s\'ils manquent. Utilisez l\'ID exact du modèle du fournisseur. Exemples : api.openai.com, openrouter.ai/api.</string>
     <string name="post_capture_tags_title">Étiquettes</string>
     <string name="post_capture_tags_placeholder">Ajouter une étiquette</string>
     <string name="post_capture_cd_remove_tag">Retirer l\'étiquette</string>

@@ -1,10 +1,39 @@
 # Implementation State
 
-Current phase: Brief phases A-G complete (chat removed, utility polish, runtime model delivery)
+Current phase: Toolchain modernization and local-only AI (v0.8.7)
 Completed phases: R1 complete; R2 UNDERSTAND; R3 ACT; security passes 1 and 2; releases v0.3.0, v0.4.0-v0.4.3, v0.5.0, v0.6.0, v0.7.0, v0.7.1
-Current milestone: P1 utility polish shipped, runtime model delivery verified on device
+Current milestone: Cloud AI removed, build stack on Gradle 9.8.2 / AGP 9.5.0 / Kotlin 2.4.21
 Release commit: 038c196 chore: release v0.7.1
-Test status: Full unit suite green; `assembleDebug`, `assembleDebugAndroidTest` and `assembleRelease` (lintVitalRelease) pass; physical device checks recorded below.
+Test status: Full unit suite green; `assembleQa`, `assembleRelease` (R8 + resource shrinking) and `lintQa` pass.
+
+## Toolchain modernization and local-only AI (2026-11-05)
+
+PHASE: modernize the build stack, add tap haptics, remove every cloud AI integration
+OBJECTIVE: current stable Gradle/AGP/Kotlin/KSP, haptic feedback on taps, and a local-only app with no Gemini/Groq/OpenAI-compatible code left.
+IMPLEMENTED:
+- Build stack: Gradle 9.8.2, AGP 9.5.0, Kotlin 2.4.21, KSP 2.3.13, Hilt 2.60.1, Compose BOM 2026.09.00, Room 2.8.5, WorkManager 2.12.0, compileSdk 37 / targetSdk 36. AGP 9's built-in Kotlin replaced the `kotlin-android` plugin; the root buildscript pins KGP and KSP so both stay on one compiler line.
+- JDK: the build runs on JDK 21 LTS (Gradle daemon), the app bytecode target stays at Java 17 (the highest level AGP 9 needs for the current AndroidX set). JDK 25 was not adopted because the Kotlin/KSP/Hilt/R8 line is verified on 21.
+- Haptics: one shared helper (`ui/components/Haptics.kt`) drives Compose `LocalHapticFeedback` with the platform keyboard-tap channel on every primary tap target. No new dependency, no VIBRATE permission; the system touch-feedback setting still governs.
+- Cloud AI removed: the Gemini/Google GenAI SDK, the Groq SDK, the OpenAI-compatible endpoint, the provider interface, the provider factory, the API-key storage (EncryptedSharedPreferences), the provider settings UI, the model selectors, the cloud consent settings and the per-memory cloud-consent column are gone. The local engine moved to `ai/ondevice/OnDeviceEnricher.kt` behind `ai/MemoryAnalysisService.kt`.
+- Schema: Room 28 -> 29 drops `allowCloudProcessing`; every memory row survives.
+- Cleanup: 78 unused strings removed from all seven locales, the stale cloud onboarding copy rewritten as local-only, the AI settings card no longer asks for a provider and an API key, the analysis DTOs moved out of the `data.remote` package, the debug/release network-security duplicates collapsed into one HTTPS-only policy in `main/res/xml`, and the dead R8 keep rules (GenAI, Jackson, Groq, ChatTools, Room Paging) removed.
+- The user system prompt (Advanced settings) is now actually applied: `OnDevicePrompts` appends it to the enrichment prompt, which the local-only path had silently ignored.
+REUSED:
+- The on-device stack (LiteRT-LM, Vosk, ML Kit OCR/labeling, MediaPipe embedder), the existing model download manager with digest verification, and the Room/FTS search stack.
+ADAPTED:
+- `SettingsRepository` now purges the retired cloud credentials from the device instead of migrating them, and keeps no secret store at all. The purge logs a failure instead of crashing the app start.
+DEFERRED:
+- Coil 3, Paging 3, Media3, a baseline profile module and macrobenchmark: each needs its own measurement round (see the audit report).
+TESTS:
+- `CloudAiRemovalTest` fails the build if a cloud provider name, SDK or key field reappears in the shipped sources or the version catalog.
+- `AppDatabaseMigrationTest` covers the 28 -> 29 migration.
+- `SettingsRepositoryCredentialPurgeTest` proves the retired cloud keys are deleted from the device.
+- Full unit suite green (265 tests), `assembleQa`, `assembleRelease` and `lintQa` pass.
+DOCUMENTATION:
+- `docs/architecture/decisions/ADR-009-local-only-ai.md`, `docs/architecture/on-device-ai.md`, `README.md`.
+KNOWN RISKS:
+- minSdk stays 35: the media permission path is the API 33+ granular model only, and there is no legacy `READ_EXTERNAL_STORAGE` path, so lowering it would ship broken indexing on Android 12 and older.
+- The device suite has one known flake (`GalleryDrawerNavigationTest`) that passes standalone and fails only under load.
 
 ## Brief phases A-G gate
 

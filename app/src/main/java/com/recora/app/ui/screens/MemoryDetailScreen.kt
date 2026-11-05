@@ -52,7 +52,7 @@ import androidx.navigation.NavController
 import coil.compose.rememberAsyncImagePainter
 import com.recora.app.R
 import com.recora.app.data.local.entity.MemoryEntity
-import com.recora.app.data.remote.dto.ActionDto
+import com.recora.app.ai.dto.ActionDto
 import com.recora.app.ui.components.AudioPlayer
 import com.recora.app.ui.components.FullscreenImageViewer
 import com.recora.app.ui.components.MarkdownText

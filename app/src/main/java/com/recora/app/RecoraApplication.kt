@@ -62,6 +62,7 @@ class RecoraApplication : Application(), Configuration.Provider, ImageLoaderFact
         purgeExpiredTrash()
         trashMemoriesWithDeletedSources()
         recoverInterruptedProcessing()
+        purgeLegacyCloudCredentials()
         screenshotObserver.start()
         ifNotPaused { enqueueMemoryProcessingWorker() }
         checkAndStartEdgeGestureService()
@@ -70,6 +71,17 @@ class RecoraApplication : Application(), Configuration.Provider, ImageLoaderFact
     private fun purgeExpiredTrash() {
         applicationScope.launch {
             memoryRepository.purgeExpiredTrash()
+        }
+    }
+
+    /**
+     * Recora is local-only: the API keys of the retired cloud providers are
+     * deleted from the device. The purge runs on the background scope, so a
+     * DataStore write never sits on the launch path.
+     */
+    private fun purgeLegacyCloudCredentials() {
+        applicationScope.launch {
+            settingsRepository.purgeLegacyApiCredentials()
         }
     }
 
