@@ -27,7 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.recora.app.R
-import com.recora.app.data.local.entity.MemoryEntity
+import com.recora.app.data.local.model.GalleryMemory
 import com.recora.app.domain.IndexingCounts
 
 /**
@@ -37,7 +37,7 @@ import com.recora.app.domain.IndexingCounts
 @Composable
 fun IndexingStatusSheet(
     counts: IndexingCounts,
-    failedMemories: List<MemoryEntity>,
+    failedMemories: List<GalleryMemory>,
     backgroundPaused: Boolean,
     localModelReady: Boolean,
     onRetryFailed: () -> Unit,

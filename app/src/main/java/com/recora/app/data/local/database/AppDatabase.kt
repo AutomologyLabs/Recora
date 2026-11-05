@@ -20,7 +20,7 @@ import com.recora.app.data.local.entity.MemoryCollectionCrossRef
         CollectionEntity::class,
         MemoryCollectionCrossRef::class
     ],
-    version = 29,
+    version = 30,
     exportSchema = true
 )
 @TypeConverters(TagListConverter::class, com.recora.app.data.local.converters.ActionListConverter::class, com.recora.app.data.local.converters.IntListConverter::class)
@@ -177,6 +177,20 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_28_29 = object : androidx.room.migration.Migration(28, 29) {
             override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
                 database.execSQL("ALTER TABLE memories DROP COLUMN allowCloudProcessing")
+            }
+        }
+
+        // The gallery loads a small preview instead of the full-size image, so
+        // the memory keeps the thumbnail it was given. The gallery also reads
+        // the live memories in one order, which the new index serves without
+        // sorting the whole table.
+        val MIGRATION_29_30 = object : androidx.room.migration.Migration(29, 30) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE memories ADD COLUMN thumbnailUri TEXT")
+                database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_memories_trashedAt_creationTimestamp_id` " +
+                        "ON `memories` (`trashedAt`, `creationTimestamp`, `id`)"
+                )
             }
         }
 

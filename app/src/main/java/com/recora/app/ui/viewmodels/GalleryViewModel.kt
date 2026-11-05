@@ -3,28 +3,33 @@ package com.recora.app.ui.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.recora.app.data.repository.MemoryRepository
-import com.recora.app.data.local.entity.MemoryEntity
-import com.recora.app.search.EmbeddedContent
+import com.recora.app.data.local.model.GalleryMemory
+import com.recora.app.domain.HighlightSelection
+import com.recora.app.domain.selectHighlight
 import com.recora.app.search.HybridSearchEngine
-import com.recora.app.search.LexicalSearchEngine
-import com.recora.app.search.toIndexedContent
+import com.recora.app.search.SearchIndexCache
+import com.recora.app.search.SearchSource
+import com.recora.app.search.toSearchSource
 import com.recora.app.ai.MediaPipeTextEmbedder
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -33,8 +38,8 @@ class GalleryViewModel @Inject constructor(
     private val memoryRepository: MemoryRepository,
     private val settingsRepository: com.recora.app.data.repository.SettingsRepository,
     private val textEmbedder: MediaPipeTextEmbedder,
-    private val gson: com.google.gson.Gson,
-    private val pendingImportStore: com.recora.app.importer.PendingImportStore
+    private val pendingImportStore: com.recora.app.importer.PendingImportStore,
+    private val searchIndex: SearchIndexCache
 ) : ViewModel() {
 
     /**
@@ -89,12 +94,6 @@ class GalleryViewModel @Inject constructor(
         initialValue = false
     )
 
-    private val _highlightTag = MutableStateFlow<String?>(null)
-    val highlightTag = _highlightTag.asStateFlow()
-
-    private val _highlightMemories = MutableStateFlow<List<MemoryEntity>>(emptyList())
-    val highlightMemories = _highlightMemories.asStateFlow()
-
     private val _selectionModeActive = MutableStateFlow(false)
     val selectionModeActive = _selectionModeActive.asStateFlow()
 
@@ -107,12 +106,25 @@ class GalleryViewModel @Inject constructor(
     /** The permanent delete that waits for the consent of the system dialog. */
     private val _pendingPermanentDeleteId = MutableStateFlow<Int?>(null)
 
+    /**
+     * One shared read of the gallery.
+     *
+     * The grid, the sections, the counters, the heat map and the highlight
+     * all come from this flow, so a changed memory does not reload the
+     * library once per part of the screen.
+     */
+    private val galleryMemories: StateFlow<List<GalleryMemory>> = memoryRepository.getGalleryMemories()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
     // Heatmap Data derived from timestamps
-    // We fetch Flow<List<Long>> and convert to Map<LocalDate, Int>
-    val heatMapData: StateFlow<Map<java.time.LocalDate, Int>> = memoryRepository.getAllCreationTimestamps()
-        .map { timestamps ->
-            timestamps.map { timestamp ->
-                java.time.Instant.ofEpochMilli(timestamp)
+    val heatMapData: StateFlow<Map<java.time.LocalDate, Int>> = galleryMemories
+        .map { memories ->
+            memories.map { memory ->
+                java.time.Instant.ofEpochMilli(memory.creationTimestamp)
                     .atZone(java.time.ZoneId.systemDefault())
                     .toLocalDate()
             }
@@ -132,59 +144,68 @@ class GalleryViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
-    val trashedMemories: StateFlow<List<MemoryEntity>> = memoryRepository.getTrashedMemories()
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyList()
-        )
+    /** The trash is only read while the trash view is open. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val trashedMemories: Flow<List<GalleryMemory>> = _selectedFilter
+        .flatMapLatest { filter ->
+            if (filter == "Trash") {
+                memoryRepository.getTrashedGalleryMemories()
+            } else {
+                flowOf(emptyList())
+            }
+        }
 
-    private val _memories = memoryRepository.getMemories()
-
+    /**
+     * The query the search works on.
+     *
+     * Typing is debounced, so the ranker does not run on every keystroke;
+     * clearing a search still applies immediately.
+     */
     @OptIn(FlowPreview::class)
-    val memories: StateFlow<List<MemoryEntity>> = combine(
-        // Debounce typing so the hybrid ranker (embedding decode + scoring over
-        // the whole corpus) does not run on every keystroke; clearing searches
-        // still applies immediately.
-        _searchText.debounce { if (it.isBlank()) 0L else 250L },
-        _memories,
+    private val activeQuery: Flow<String> = _searchText
+        .debounce { if (it.isBlank()) 0L else 250L }
+        .distinctUntilChanged()
+
+    /** The searchable text is only read while a query is active. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val searchSources: Flow<List<SearchSource>> = activeQuery
+        .flatMapLatest { query ->
+            if (query.isBlank()) {
+                flowOf(emptyList())
+            } else {
+                memoryRepository.getSearchDocuments().map { rows -> rows.map { it.toSearchSource() } }
+            }
+        }
+
+    /** The memories the current query found, in rank order. Null without a query. */
+    private val rankedMemoryIds = MutableStateFlow<List<Int>?>(null)
+
+    val memories: StateFlow<List<GalleryMemory>> = combine(
+        galleryMemories,
+        rankedMemoryIds,
         _selectedFilter,
         trashedMemories
-    ) { text, allMemories, filter, trashed ->
-        val filteredBySearch = if (text.isBlank()) {
-            allMemories
+    ) { gallery, ranked, filter, trashed ->
+        val searched = if (ranked == null) {
+            gallery
         } else {
-            val items = allMemories.map { memory -> memory.toIndexedContent() }
-            val embeddedItems = allMemories.mapNotNull { memory ->
-                val vector = memory.embedding?.let { decodeEmbedding(it) } ?: return@mapNotNull null
-                EmbeddedContent(memory.id.toString(), vector)
-            }
-            val queryVector = if (embeddedItems.isNotEmpty()) {
-                withContext(Dispatchers.IO) {
-                    embedQuery(text)
-                }
-            } else null
-
-            val ranked = HybridSearchEngine.search(text, queryVector, items, embeddedItems)
-            val rankById = ranked.withIndex().associate { it.value.id to it.index }
-            allMemories
-                .filter { rankById.containsKey(it.id.toString()) }
-                .sortedBy { rankById[it.id.toString()] }
+            val rankById = ranked.withIndex().associate { it.value to it.index }
+            gallery
+                .filter { rankById.containsKey(it.id) }
+                .sortedBy { rankById[it.id] }
         }
 
         when (filter) {
-            "Images" -> filteredBySearch.filter { it.imageUri != null }
-            "Notes" -> filteredBySearch.filter { !it.userText.isNullOrBlank() }
-            "Audio" -> filteredBySearch.filter { it.audioFilePath != null }
-            "Bookmarks" -> filteredBySearch.filter { it.bookmarkUrl != null }
+            "Images" -> searched.filter { it.imageUri != null }
+            "Notes" -> searched.filter { !it.userText.isNullOrBlank() }
+            "Audio" -> searched.filter { it.audioFilePath != null }
+            "Bookmarks" -> searched.filter { it.bookmarkUrl != null }
             "Trash" -> trashed
             "Collections" -> emptyList() // Handled by UI to show collection list
-            "All" -> filteredBySearch
-            else -> filteredBySearch // Should not happen with defined filters
+            "All" -> searched
+            else -> searched // Should not happen with defined filters
         }
     }
-        .flowOn(Dispatchers.Default)
-        .onEach { _isSearching.value = false }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -192,7 +213,7 @@ class GalleryViewModel @Inject constructor(
         )
 
     /** Indexing progress across all memories, used by search and status UI. */
-    val indexingCounts: StateFlow<com.recora.app.domain.IndexingCounts> = _memories
+    val indexingCounts: StateFlow<com.recora.app.domain.IndexingCounts> = galleryMemories
         .map { all -> com.recora.app.domain.IndexingCounts.from(all) }
         .stateIn(
             scope = viewModelScope,
@@ -201,7 +222,7 @@ class GalleryViewModel @Inject constructor(
         )
 
     /** Memories whose indexing failed: not searchable until they are retried. */
-    val failedMemories: StateFlow<List<MemoryEntity>> = _memories
+    val failedMemories: StateFlow<List<GalleryMemory>> = galleryMemories
         .map { all -> all.filter { it.status == "FAILED" } }
         .stateIn(
             scope = viewModelScope,
@@ -234,17 +255,11 @@ class GalleryViewModel @Inject constructor(
         }
     }
 
-    private fun embedQuery(query: String): FloatArray? {
+    private suspend fun embedQuery(query: String): FloatArray? {
         if (query.isBlank()) return null
-        val modelPath = runBlocking { settingsRepository.embeddingModelPathFlow.first() } ?: return null
+        val modelPath = settingsRepository.embeddingModelPathFlow.first() ?: return null
         if (!textEmbedder.isModelAvailable(modelPath)) return null
         return textEmbedder.embed(query, modelPath).getOrNull()
-    }
-
-    private fun decodeEmbedding(json: String): FloatArray? = try {
-        gson.fromJson(json, FloatArray::class.java)
-    } catch (_: Exception) {
-        null
     }
 
     fun createCollection(name: String, description: String, memoriesToAdd: List<Int> = emptyList()) {
@@ -407,31 +422,95 @@ class GalleryViewModel @Inject constructor(
         _pendingPermanentDeleteId.value = null
     }
 
+    /**
+     * The highlight of the gallery.
+     *
+     * The tag is picked deterministically from the shared gallery data, so
+     * the card does not change when an unrelated memory is processed, and
+     * the work stops when nothing watches the card.
+     */
+    private val highlightSelection: StateFlow<HighlightSelection?> = combine(
+        galleryMemories,
+        settingsRepository.showHighlightsFlow
+    ) { memories, showHighlights ->
+        if (!showHighlights || memories.isEmpty()) {
+            null
+        } else {
+            selectHighlight(memories.map { it.id to it.aiTags.orEmpty() })
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = null
+    )
+
+    val highlightTag: StateFlow<String?> = highlightSelection
+        .map { it?.tag }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = null
+        )
+
+    val highlightMemories: StateFlow<List<GalleryMemory>> = combine(
+        highlightSelection,
+        galleryMemories
+    ) { selection, memories ->
+        if (selection == null) {
+            emptyList()
+        } else {
+            memories.filter { it.id in selection.memoryIds }
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = emptyList()
+    )
+
     init {
         viewModelScope.launch {
-            combine(
-                _memories,
-                settingsRepository.showHighlightsFlow
-            ) { allMemories, showHighlights ->
-                if (showHighlights && allMemories.isNotEmpty()) {
-                    updateHighlight(allMemories)
-                } else {
-                    _highlightTag.value = null
-                    _highlightMemories.value = emptyList()
+            combine(activeQuery, searchSources) { query, sources -> query to sources }
+                .collectLatest { (query, sources) ->
+                    if (query.isBlank()) {
+                        rankedQuery = null
+                        rankedVersion = -1L
+                        rankedMemoryIds.value = null
+                        _isSearching.value = false
+                        return@collectLatest
+                    }
+                    // The prepared search data is rebuilt on a background
+                    // dispatcher, and only for the memories whose content
+                    // changed.
+                    val index = withContext(Dispatchers.Default) { searchIndex.update(sources) }
+                    if (query == rankedQuery && index.version == rankedVersion) {
+                        // The library changed, but not the searchable content
+                        // of the query: the ranking still holds.
+                        return@collectLatest
+                    }
+                    val queryVector = if (index.embedded.isNotEmpty()) {
+                        withContext(Dispatchers.IO) { embedQuery(query) }
+                    } else {
+                        null
+                    }
+                    val ranked = withContext(Dispatchers.Default) {
+                        HybridSearchEngine.searchPrepared(
+                            query = query,
+                            queryVector = queryVector,
+                            documents = index.documents,
+                            embedded = index.embedded
+                        )
+                    }
+                    rankedQuery = query
+                    rankedVersion = index.version
+                    rankedMemoryIds.value = ranked.mapNotNull { it.id.toIntOrNull() }
+                    _isSearching.value = false
                 }
-            }.collect {}
         }
     }
 
-    private fun updateHighlight(allMemories: List<MemoryEntity>) {
-        val allTags = allMemories.flatMap { it.aiTags.orEmpty() }.distinct()
-        if (allTags.isNotEmpty()) {
-            val randomTag = allTags.random()
-            _highlightTag.value = randomTag
-            _highlightMemories.value = allMemories.filter { it.aiTags?.contains(randomTag) == true }
-        } else {
-            _highlightTag.value = null
-            _highlightMemories.value = emptyList()
-        }
-    }
+    /** The query the current ranking belongs to. */
+    private var rankedQuery: String? = null
+
+    /** The version of the prepared search data the current ranking belongs to. */
+    private var rankedVersion = -1L
 }

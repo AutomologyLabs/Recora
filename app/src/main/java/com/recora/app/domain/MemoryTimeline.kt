@@ -1,6 +1,6 @@
 package com.recora.app.domain
 
-import com.recora.app.data.local.entity.MemoryEntity
+import com.recora.app.domain.MemorySummary
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -28,10 +28,10 @@ fun TimelineZoom.zoomedIn(): TimelineZoom = when (this) {
 const val SECTION_TITLE_TODAY = "Today"
 const val SECTION_TITLE_YESTERDAY = "Yesterday"
 
-data class MemorySection(
+data class MemorySection<T : MemorySummary>(
     val key: String,
     val title: String,
-    val memories: List<MemoryEntity>
+    val memories: List<T>
 )
 
 /**
@@ -39,19 +39,19 @@ data class MemorySection(
  * day headers (Today / Yesterday / date), month headers, or year headers.
  * Input order is preserved within and across sections.
  */
-fun groupMemoriesByZoom(
-    memories: List<MemoryEntity>,
+fun <T : MemorySummary> groupMemoriesByZoom(
+    memories: List<T>,
     zoom: TimelineZoom,
     zone: ZoneId,
     nowMillis: Long,
     locale: Locale
-): List<MemorySection> {
+): List<MemorySection<T>> {
     if (memories.isEmpty()) return emptyList()
 
     val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
-    val sections = mutableListOf<MemorySection>()
+    val sections = mutableListOf<MemorySection<T>>()
     var currentKey: String? = null
-    val current = mutableListOf<MemoryEntity>()
+    val current = mutableListOf<T>()
 
     fun flush() {
         val key = currentKey ?: return

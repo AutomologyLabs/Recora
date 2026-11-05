@@ -30,7 +30,7 @@ import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.recora.app.R
 import com.recora.app.data.local.entity.MemoryEntity
-import com.recora.app.utils.safeAppImagePath
+import com.recora.app.utils.appImagePath
 import java.util.Random
 import androidx.compose.foundation.ExperimentalFoundationApi
 
@@ -44,7 +44,9 @@ fun MemoryCard(
 ) {
     val context = LocalContext.current
     val tapHaptics = rememberTapHaptics()
-    val imagePath = safeAppImagePath(context.filesDir, memory.imageUri ?: memory.bookmarkImageUrl)
+    // The path check does not touch the disk, so the card never waits for the
+    // file system while it draws.
+    val imagePath = appImagePath(context.filesDir, memory.imageUri ?: memory.bookmarkImageUrl)
     val randomGradientBrush = remember(memory.id) {
         memoryPlaceholderGradient(memory.id)
     }

@@ -1,6 +1,7 @@
 package com.recora.app.search
 
 import com.recora.app.data.local.entity.MemoryEntity
+import com.recora.app.data.local.model.SearchDocumentRow
 import com.recora.app.domain.displayTitle
 
 /**
@@ -23,4 +24,27 @@ fun MemoryEntity.toIndexedContent(): IndexedContent = IndexedContent(
         aiTags?.joinToString(" ")
     ).joinToString(" ").takeIf { it.isNotBlank() },
     kind = type
+)
+
+/**
+ * Maps the searchable columns of a memory to the document the search engines
+ * work with. The same fields make a memory searchable as in
+ * [toIndexedContent].
+ */
+fun SearchDocumentRow.toSearchSource(): SearchSource = SearchSource(
+    id = id.toString(),
+    title = displayTitle(
+        userTitle = userTitle,
+        aiTitle = aiTitle,
+        sourceName = sourceName
+    ).takeIf { it != "Untitled" },
+    body = listOfNotNull(
+        userText,
+        aiSummary,
+        ocrText,
+        sourceName,
+        aiTags?.joinToString(" ")
+    ).joinToString(" ").takeIf { it.isNotBlank() },
+    kind = type,
+    embedding = embedding
 )

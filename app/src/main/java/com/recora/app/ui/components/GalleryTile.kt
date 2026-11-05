@@ -50,8 +50,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.recora.app.R
-import com.recora.app.data.local.entity.MemoryEntity
-import com.recora.app.utils.safeAppImagePath
+import com.recora.app.data.local.model.GalleryMemory
+import com.recora.app.utils.appImagePath
 
 /**
  * Immich-style gallery tile. Photos are the tile: square aspect, no text
@@ -62,14 +62,20 @@ import com.recora.app.utils.safeAppImagePath
 @androidx.compose.foundation.ExperimentalFoundationApi
 @Composable
 fun GalleryTile(
-    memory: MemoryEntity,
+    memory: GalleryMemory,
     isSelected: Boolean,
-    onClick: (MemoryEntity) -> Unit,
-    onLongClick: (MemoryEntity) -> Unit
+    onClick: (GalleryMemory) -> Unit,
+    onLongClick: (GalleryMemory) -> Unit
 ) {
     val context = LocalContext.current
     val tapHaptics = rememberTapHaptics()
-    val imagePath = safeAppImagePath(context.filesDir, memory.imageUri ?: memory.bookmarkImageUrl)
+    // The thumbnail is a small preview: the full-size image is only decoded
+    // for the viewer. The path check does not touch the disk, so a tile never
+    // waits for the file system while it draws.
+    val imagePath = appImagePath(
+        context.filesDir,
+        memory.thumbnailUri ?: memory.imageUri ?: memory.bookmarkImageUrl
+    )
     val hasPhoto = imagePath != null
 
     // Animated selection: inset shrinks, corners round, matte tint fades.
@@ -93,7 +99,6 @@ fun GalleryTile(
         label = "selection-matte"
     )
 
-    val hasImage = memory.imageUri != null || memory.imageUris?.isNotEmpty() == true
     val hasAudio = memory.audioFilePath != null
     val hasText = !memory.userText.isNullOrBlank() || !memory.aiTitle.isNullOrBlank()
     val hasBookmark = memory.bookmarkUrl != null
@@ -132,16 +137,23 @@ fun GalleryTile(
             )
     ) {
         if (hasPhoto) {
-            // Photo tile: the image IS the tile, clean square crop.
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(imagePath)
-                    .crossfade(100)
-                    .build(),
-                contentDescription = tileDescription,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            // Photo tile: the image IS the tile, clean square crop. The
+            // gradient behind it shows when the preview is gone.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(memoryPlaceholderGradient(memory.id))
+            ) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(imagePath)
+                        .crossfade(100)
+                        .build(),
+                    contentDescription = tileDescription,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         } else {
             // Non-photo tiles: type-specific layouts.
             when {
@@ -237,7 +249,7 @@ fun GalleryTile(
 
 /** Text note tile: gradient background with the title, no photo simulation. */
 @Composable
-private fun TextTile(memory: MemoryEntity) {
+private fun TextTile(memory: GalleryMemory) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -270,7 +282,7 @@ private fun TextTile(memory: MemoryEntity) {
 
 /** Audio tile: gradient with a mic icon + transcript preview. */
 @Composable
-private fun AudioTile(memory: MemoryEntity) {
+private fun AudioTile(memory: GalleryMemory) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -301,7 +313,7 @@ private fun AudioTile(memory: MemoryEntity) {
 
 /** Bookmark tile: gradient with a bookmark icon + title. */
 @Composable
-private fun BookmarkTile(memory: MemoryEntity) {
+private fun BookmarkTile(memory: GalleryMemory) {
     Column(
         modifier = Modifier
             .fillMaxSize()

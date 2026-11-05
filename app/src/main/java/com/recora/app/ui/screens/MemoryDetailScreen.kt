@@ -61,6 +61,7 @@ import com.recora.app.ui.components.sheets.AddTaskSheet
 import com.recora.app.domain.toViewerDetails
 import com.recora.app.ui.viewmodels.MemoryDetailViewModel
 import com.recora.app.utils.ActionHandler
+import com.recora.app.utils.appImagePath
 import com.recora.app.utils.safeAppImagePath
 import com.google.accompanist.flowlayout.FlowCrossAxisAlignment
 import com.google.accompanist.flowlayout.FlowMainAxisAlignment
@@ -267,7 +268,7 @@ fun MemoryDetailContent(
     onDelete: (MemoryEntity) -> Unit = {},
     onRename: (String) -> Unit = {},
     onOpenRelated: (Int) -> Unit = {},
-    relatedMemories: List<MemoryEntity> = emptyList(),
+    relatedMemories: List<com.recora.app.data.local.model.RelatedMemory> = emptyList(),
     viewerMemories: List<MemoryEntity> = emptyList(),
     viewerVisibleMemoryId: Int? = null,
     viewerOpen: Boolean = false,
@@ -284,7 +285,7 @@ fun MemoryDetailContent(
     val locale = LocalResources.current.configuration.locales[0]
     val tapHaptics = rememberTapHaptics()
     val safeImageUris = (memory.imageUris ?: listOfNotNull(memory.imageUri))
-        .mapNotNull { safeAppImagePath(context.filesDir, it) }
+        .mapNotNull { appImagePath(context.filesDir, it) }
     // The viewer pages through every image of every memory in the bounded
     // window of the browsing context.
     val viewerFallbackTitle = stringResource(R.string.memory_detail_fallback)
@@ -293,7 +294,7 @@ fun MemoryDetailContent(
             com.recora.app.domain.ViewerEntry(
                 memoryId = sibling.id,
                 uris = (sibling.imageUris ?: listOfNotNull(sibling.imageUri))
-                    .mapNotNull { safeAppImagePath(context.filesDir, it) },
+                    .mapNotNull { appImagePath(context.filesDir, it) },
                 title = com.recora.app.domain.displayTitle(
                     userTitle = sibling.userTitle,
                     aiTitle = sibling.aiTitle,
@@ -853,7 +854,7 @@ fun MemoryDetailContent(
                                         modifier = Modifier.width(140.dp)
                                     ) {
                                         Column {
-                                            val relatedImagePath = safeAppImagePath(context.filesDir, related.imageUri)
+                                            val relatedImagePath = com.recora.app.utils.appImagePath(context.filesDir, related.imageUri)
                                             if (relatedImagePath != null) {
                                                 coil.compose.AsyncImage(
                                                     model = relatedImagePath,
