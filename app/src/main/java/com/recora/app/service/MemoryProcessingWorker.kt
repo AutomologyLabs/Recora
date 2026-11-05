@@ -85,14 +85,14 @@ class MemoryProcessingWorker @AssistedInject constructor(
             // Captures deleted from the system gallery right after being taken
             // must not linger as readable memories. The sweep is throttled, so
             // a burst of captures starts one sweep, not one per capture.
-            runCatching { memoryRepository.trashMemoriesWithMissingSources() }
+            runCatching { memoryRepository.reconcileMissingSources() }
                 .onFailure { Log.w(TAG, "Source reconciliation skipped: ${it.message}") }
             return Result.success()
         }
 
         // Any sweep is also a chance to reconcile captures the user deleted
         // from the system gallery since the last run.
-        runCatching { memoryRepository.trashMemoriesWithMissingSources() }
+        runCatching { memoryRepository.reconcileMissingSources() }
             .onFailure { Log.w(TAG, "Source reconciliation skipped: ${it.message}") }
 
         val pendingMemories = memoryDao.getPendingMemories()
@@ -207,6 +207,9 @@ class MemoryProcessingWorker @AssistedInject constructor(
         // memory; on 6 GB phones keeping them alive makes Recora the first
         // target of the low memory killer and drags the whole device.
         runCatching { analysisService.releaseMemory() }
+        // The text recognizer is released with them: the next burst creates a
+        // new one instead of keeping it alive for the whole session.
+        runCatching { ocrTextExtractor.release() }
 
         return Result.success()
     }
