@@ -6,7 +6,7 @@ import android.provider.CalendarContract
 import android.provider.AlarmClock
 import android.widget.Toast
 import com.recora.app.R
-import com.recora.app.data.remote.dto.ActionDto
+import com.recora.app.ai.dto.ActionDto
 import java.util.Calendar
 import java.util.TimeZone
 

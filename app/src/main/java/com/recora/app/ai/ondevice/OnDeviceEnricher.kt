@@ -1,4 +1,4 @@
-package com.recora.app.data.remote.ai
+package com.recora.app.ai.ondevice
 
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -12,13 +12,7 @@ import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.Message
 import com.google.ai.edge.litertlm.ThinkingConfig
 import com.google.gson.Gson
-import com.recora.app.ai.ondevice.OnDeviceFallback
-import com.recora.app.ai.ondevice.OnDeviceImageAnalyzer
-import com.recora.app.ai.ondevice.OnDeviceJsonParser
-import com.recora.app.ai.ondevice.OnDeviceModelManager
-import com.recora.app.ai.ondevice.OnDevicePrompts
-import com.recora.app.ai.ondevice.OnDeviceSpeechTranscriber
-import com.recora.app.data.remote.dto.AiAnalysisDto
+import com.recora.app.ai.dto.AiAnalysisDto
 import com.recora.app.data.repository.SettingsRepository
 import com.recora.app.processing.OcrTextExtractor
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -32,10 +26,10 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val TAG = "OnDeviceAIProvider"
+private const val TAG = "OnDeviceEnricher"
 
 /**
- * Fully offline AI provider. Everything runs on the phone:
+ * Fully offline enrichment. Everything runs on the phone:
  *  - Qwen 3 (curated LiteRT-LM model, downloaded on demand) for text generation
  *  - Vosk for audio transcription
  *  - ML Kit image labelling + OCR for vision
@@ -43,12 +37,12 @@ private const val TAG = "OnDeviceAIProvider"
  *
  * The LLM runs on Google's LiteRT-LM engine (com.google.ai.edge.litertlm),
  * the production runtime Chrome and the AI Edge Gallery use for these
- * models. The earlier MediaPipe tasks-genai runtime segfaulted during
+ * models. The earlier MediaPipe generation runtime segfaulted during
  * generation with the litert-community model files; this engine is the one
  * they are built for.
  */
 @Singleton
-class LocalAIProvider @Inject constructor(
+class OnDeviceEnricher @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
     private val gson: Gson,
@@ -56,8 +50,8 @@ class LocalAIProvider @Inject constructor(
     private val transcriber: OnDeviceSpeechTranscriber,
     private val imageAnalyzer: OnDeviceImageAnalyzer,
     private val ocrTextExtractor: OcrTextExtractor,
-    private val diagnostics: com.recora.app.ai.ondevice.DiagnosticsBuffer
-) : AIProvider {
+    private val diagnostics: DiagnosticsBuffer
+) {
 
     companion object {
         /** Upper bound of images fed to on-device vision per memory. */
@@ -86,19 +80,12 @@ class LocalAIProvider @Inject constructor(
         }
     }
 
-    override val providerName: String = "Recorai (On-Device)"
-
     private var engine: Engine? = null
     private var engineModelPath: String? = null
     private val loadMutex = Mutex()
 
     /** LiteRT-LM runs one inference at a time; serialize every generation. */
     private val inferenceMutex = Mutex()
-
-    override fun initialize(apiKey: String) {
-        // Model resolution happens lazily on first use via the model manager.
-        Log.i(TAG, "On-device provider ready; models resolve lazily")
-    }
 
     /**
      * Resolves the active LLM: curated downloaded model first (bigger model
@@ -140,28 +127,13 @@ class LocalAIProvider @Inject constructor(
         }
     }
 
-    override fun isEnabled(): Boolean = true
-
-    override fun disable() {
-        try {
-            engine?.close()
-        } catch (e: Exception) {
-            Log.w(TAG, "Error closing engine", e)
-        }
-        engine = null
-        engineModelPath = null
-        transcriber.close()
-        imageAnalyzer.close()
-        Log.i(TAG, "On-device provider unloaded; memory returned to the phone")
-    }
-
     /**
      * Unload the LLM once a processing burst is done. On 6 GB phones the
      * resident model makes Recora the first target of the low memory killer
      * and drags the whole device, so the model must not stay resident after
      * work. Reloading takes a few seconds when the next request arrives.
      */
-    override suspend fun releaseMemory() {
+    suspend fun releaseMemory() {
         // Same lock order as generation (inference, then load) so this can
         // never free an engine a live generation is still using.
         inferenceMutex.withLock {
@@ -179,19 +151,9 @@ class LocalAIProvider @Inject constructor(
             }
         }
         transcriber.close()
-    }
-
-    override suspend fun validateApiKey(apiKey: String): Result<Boolean> {
-        // Curated downloads need no user-supplied path at all.
-        if (modelManager.resolveLlmPath(null) != null) return Result.success(true)
-        return try {
-            if (apiKey.isBlank()) return Result.failure(IllegalStateException("No on-device model installed"))
-            val file = File(apiKey)
-            if (file.exists()) Result.success(true)
-            else Result.failure(IllegalStateException("Model file not found"))
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+        // The ML Kit labeler holds native memory too; it is recreated lazily
+        // on the next image.
+        imageAnalyzer.close()
     }
 
     // --- On-device perception helpers ---
@@ -229,12 +191,12 @@ class LocalAIProvider @Inject constructor(
      * Reads EXIF GPS from the first image that carries it and resolves the
      * locality, so enrichment can name the place the photo was taken.
      */
-    private fun photoLocationOf(imageDataList: List<ImageData>): String? {
-        if (imageDataList.isEmpty()) return null
+    private fun photoLocationOf(imageBytesList: List<ByteArray>): String? {
+        if (imageBytesList.isEmpty()) return null
         return try {
-            for (image in imageDataList.take(MAX_IMAGES_PER_MEMORY)) {
+            for (bytes in imageBytesList.take(MAX_IMAGES_PER_MEMORY)) {
                 val exif = androidx.exifinterface.media.ExifInterface(
-                    java.io.ByteArrayInputStream(image.bytes)
+                    java.io.ByteArrayInputStream(bytes)
                 )
                 val latLong = exif.latLong ?: continue
                 val geocoder = android.location.Geocoder(context, java.util.Locale.ENGLISH)
@@ -297,26 +259,24 @@ class LocalAIProvider @Inject constructor(
 
     // --- Memory enrichment ---
 
-    override suspend fun processMemory(
-        imageDataList: List<ImageData>,
-        audioData: AudioData?,
+    suspend fun processMemory(
+        imageBytesList: List<ByteArray>,
+        audioBytes: ByteArray?,
         userText: String?,
         bookmarkUrl: String?,
         bookmarkTitle: String?,
         bookmarkDescription: String?,
-        bookmarkImageUrl: String?,
         existingCollections: List<String>,
-        systemPrompt: String,
-        responseSchemaJson: String,
+        userSystemPrompt: String?,
         photoLocation: String?
     ): Result<AiAnalysisDto> = withContext(Dispatchers.IO) {
 
         // 1) Deterministic on-device perception — runs even without the LLM.
-        val transcription = audioData?.let { transcribeAudio(it.bytes) }
+        val transcription = audioBytes?.let { transcribeAudio(it) }
         val imageLabels = ArrayList<String>()
         var ocrText: String? = null
-        imageDataList.take(MAX_IMAGES_PER_MEMORY).forEach { image ->
-            val (labels, ocr) = inspectImage(image.bytes)
+        imageBytesList.take(MAX_IMAGES_PER_MEMORY).forEach { bytes ->
+            val (labels, ocr) = inspectImage(bytes)
             imageLabels.addAll(labels)
             ocrText = listOfNotNull(ocrText, ocr).joinToString("\n").take(2000)
         }
@@ -328,14 +288,14 @@ class LocalAIProvider @Inject constructor(
             imageLabels = imageLabels,
             bookmarkTitle = bookmarkTitle,
             bookmarkDescription = bookmarkDescription,
-            isImage = imageDataList.isNotEmpty(),
-            isAudio = audioData != null
+            isImage = imageBytesList.isNotEmpty(),
+            isAudio = audioBytes != null
         )
         val fallback = OnDeviceFallback.enrich(fallbackInputs)
 
         // 2) LLM refinement when a model is installed.
         val resolvedLocation = photoLocation
-            ?: if (imageDataList.isNotEmpty()) photoLocationOf(imageDataList) else null
+            ?: if (imageBytesList.isNotEmpty()) photoLocationOf(imageBytesList) else null
         val prompt = OnDevicePrompts.enrichmentPrompt(
             userText = userText,
             ocrText = ocrText,
@@ -345,7 +305,8 @@ class LocalAIProvider @Inject constructor(
             bookmarkDescription = bookmarkDescription,
             bookmarkUrl = bookmarkUrl,
             existingCollections = existingCollections,
-            photoLocation = resolvedLocation
+            photoLocation = resolvedLocation,
+            userSystemPrompt = userSystemPrompt
         )
 
         val response = generateOnce(

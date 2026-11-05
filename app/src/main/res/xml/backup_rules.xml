@@ -3,11 +3,8 @@
     Backup rules for devices on API 26-30 (full-backup-content).
     API 31+ devices use data_extraction_rules.xml instead.
 
-    secure_settings (EncryptedSharedPreferences) is excluded because its values
-    are bound to the Android Keystore master key, which never transfers between
-    devices. A restored copy is undecryptable and breaks API-key access on the
-    new device. Users re-enter their API key after a restore.
+    Recora keeps every memory on the phone: the app disables backup
+    (android:allowBackup="false"), and nothing is added to the backup set.
 -->
 <full-backup-content>
-    <exclude domain="sharedpref" path="secure_settings.xml"/>
 </full-backup-content>

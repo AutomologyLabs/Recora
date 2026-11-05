@@ -1,8 +1,8 @@
 package com.recora.app.ai.ondevice
 
 import com.google.gson.Gson
-import com.recora.app.data.remote.dto.ActionDto
-import com.recora.app.data.remote.dto.AiAnalysisDto
+import com.recora.app.ai.dto.ActionDto
+import com.recora.app.ai.dto.AiAnalysisDto
 
 /**
  * Hardened JSON handling for small local models. Small LLMs occasionally

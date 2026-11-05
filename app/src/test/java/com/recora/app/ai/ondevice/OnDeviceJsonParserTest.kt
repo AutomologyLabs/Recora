@@ -1,7 +1,7 @@
 package com.recora.app.ai.ondevice
 
 import com.google.gson.Gson
-import com.recora.app.data.remote.dto.AiAnalysisDto
+import com.recora.app.ai.dto.AiAnalysisDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -101,9 +101,9 @@ class OnDeviceJsonParserTest {
             imageAnalysis = null,
             audioTranscription = null,
             actions = listOf(
-                com.recora.app.data.remote.dto.ActionDto("EVENT", "dinner friday", "2026-10-16", "19:30"),
-                com.recora.app.data.remote.dto.ActionDto("INVALID_TYPE", "should be dropped", null, null),
-                com.recora.app.data.remote.dto.ActionDto("TODO", "bad date kept out", "tomorrow", "25:99")
+                com.recora.app.ai.dto.ActionDto("EVENT", "dinner friday", "2026-10-16", "19:30"),
+                com.recora.app.ai.dto.ActionDto("INVALID_TYPE", "should be dropped", null, null),
+                com.recora.app.ai.dto.ActionDto("TODO", "bad date kept out", "tomorrow", "25:99")
             ),
             suggestedCollections = null
         )

@@ -20,7 +20,7 @@ import com.recora.app.data.local.entity.MemoryCollectionCrossRef
         CollectionEntity::class,
         MemoryCollectionCrossRef::class
     ],
-    version = 28,
+    version = 29,
     exportSchema = true
 )
 @TypeConverters(TagListConverter::class, com.recora.app.data.local.converters.ActionListConverter::class, com.recora.app.data.local.converters.IntListConverter::class)
@@ -169,6 +169,14 @@ abstract class AppDatabase : RoomDatabase() {
                       AND $NOT_A_SCREENSHOT
                     """.trimIndent()
                 )
+            }
+        }
+
+        // Cloud AI is gone: every memory is enriched on the phone, so the
+        // per-item cloud consent flag has no meaning any more and is dropped.
+        val MIGRATION_28_29 = object : androidx.room.migration.Migration(28, 29) {
+            override fun migrate(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE memories DROP COLUMN allowCloudProcessing")
             }
         }
 

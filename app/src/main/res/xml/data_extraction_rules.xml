@@ -2,17 +2,13 @@
 <!--
     Data extraction rules for devices on API 31+.
 
-    secure_settings (EncryptedSharedPreferences) is excluded from cloud backup
-    and device transfer because its values are bound to the Android Keystore
-    master key, which never transfers between devices. A restored copy is
-    undecryptable and breaks API-key access on the new device. Users re-enter
-    their API key after a restore.
+    Recora keeps every memory on the phone: the app disables backup
+    (android:allowBackup="false"), and nothing is added to the cloud or
+    device-transfer sets here.
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="secure_settings.xml"/>
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="secure_settings.xml"/>
     </device-transfer>
 </data-extraction-rules>

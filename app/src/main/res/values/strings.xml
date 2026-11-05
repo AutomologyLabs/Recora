@@ -26,26 +26,17 @@
     <!-- ========== Common ========== -->
     <string name="common_cancel">Cancel</string>    <string name="common_ok">OK</string>
     <string name="common_save">Save</string>
-    <string name="common_saving">Saving…</string>
     <string name="common_delete">Delete</string>
     <string name="common_back">Back</string>
     <string name="common_close">Close</string>
     <string name="common_edit">Edit</string>
     <string name="common_share">Share</string>
-    <string name="common_search">Search</string>
-    <string name="common_settings">Settings</string>
-    <string name="common_done">Done</string>
     <string name="common_dismiss">Dismiss</string>
-    <string name="common_clear">Clear</string>
-    <string name="common_validate">Validate</string>
-    <string name="common_validating">Validating…</string>
     <string name="common_update">Update</string>
     <string name="common_select_all">Select All</string>
     <string name="common_deselect_all">Deselect All</string>
     <string name="common_none">None</string>
     <string name="common_selected">Selected</string>
-    <string name="common_success">Success</string>
-    <string name="common_error">Error</string>
     <string name="common_next">Next</string>
     <string name="common_skip">Skip</string>
     <string name="common_grant_permission">Grant Permission</string>
@@ -110,7 +101,6 @@
     <string name="memory_detail_rename_hint">Tap to rename</string>
     <string name="memory_detail_rename_placeholder">Item name</string>
     <string name="memory_detail_related_title">Related</string>
-    <string name="vm_custom_cleartext_blocked">HTTP is blocked to this address. Recora allows HTTP only for servers running on this device (localhost). For a server on your network, use HTTPS, or bridge it with adb reverse tcp:PORT so it appears as localhost.</string>
     <string name="settings_processing_status">Indexing: %1$d waiting, %2$d processing, %3$d indexed, %4$d failed</string>
     <string name="settings_toggle_pause_background_title">Pause background processing</string>
     <string name="settings_toggle_pause_background_description">Stop indexing, AI enrichment, and screenshot detection until re-enabled</string>
@@ -122,7 +112,6 @@
     <string name="gallery_trash_empty">Trash is empty</string>
     <string name="gallery_empty_memories">Nothing here yet. Save a memory with the + button.</string>
     <string name="gallery_pinch_hint">Pinch to change grid size</string>
-    <string name="gallery_cd_pinch_zoom">Switch timeline zoom</string>
     <string name="post_capture_tags_title">Tags</string>
     <string name="post_capture_tags_placeholder">Add a tag</string>
     <string name="post_capture_cd_add_tag">Add tag</string>
@@ -137,16 +126,7 @@
     <!-- ========== Settings ========== -->
     <string name="settings_title">Settings</string>
     <string name="settings_card_ai_title">AI Configuration</string>
-    <string name="settings_card_ai_description">Choose your AI provider and configure API keys</string>
-    <string name="settings_ai_provider_label">AI Provider</string>
-    <string name="settings_ai_provider_gemini">Gemini (memories sent to Google)</string>
-    <string name="settings_ai_provider_auto">Auto (cloud when online)</string>
-    <string name="settings_ai_provider_auto_description">Uses your cloud AI when the internet is available and the on-device model when offline. Pick and configure a cloud provider below to get the best quality.</string>
-    <string name="settings_ai_provider_groq">Groq (memories sent to Groq)</string>
-    <string name="settings_ai_provider_local">Recorai (stays on this phone)</string>
-    <string name="settings_ai_provider_custom">Custom</string>
-    <string name="settings_gemini_api_key_label">Gemini API Key</string>
-    <string name="settings_groq_api_key_label">Groq API Key</string>
+    <string name="settings_card_ai_description">Download the on-device models that power Recorai. Everything runs on this phone - no API key, nothing sent to a server.</string>
     <string name="settings_local_model_title">Recorai: On-Device AI Models</string>
     <string name="settings_local_model_description">Recorai runs completely offline on this phone - transcription, vision and text generation. Download once; no data ever leaves the device.</string>
     <string name="settings_ondevice_download">Download (%1$d MB)</string>
@@ -164,8 +144,6 @@
     <string name="settings_local_model_delete">Delete &amp; Clear</string>
     <string name="settings_local_model_importing">Importing model… This may take a moment.</string>
     <string name="settings_error_with_message">Error: %1$s</string>
-    <string name="settings_custom_provider_title">OpenAI Compatible Configuration</string>
-    <string name="settings_custom_provider_description">Connect to LocalAI, Ollama, vLLM, or other OpenAI-compatible APIs.</string>
     <string name="settings_card_appearance_title">Appearance</string>
     <string name="settings_card_appearance_description">Customize look and feel</string>
     <string name="settings_card_features_title">Features</string>
@@ -202,9 +180,6 @@
     <string name="settings_card_about_title">About &amp; Updates</string>
     <string name="settings_version_label">Version %1$s</string>
     <string name="settings_cd_open_about">Open About &amp; Updates</string>
-    <string name="settings_gemini_placeholder">AIza…</string>
-    <string name="settings_groq_placeholder">gsk_…</string>
-    <string name="settings_cd_toggle_visibility">Toggle visibility</string>
     <string name="settings_section_theme_mode">Theme Mode</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_system">System</string>
@@ -214,34 +189,10 @@
     <string name="settings_section_accent_color">Accent Color</string>
     <string name="settings_toggle_amoled_title">AMOLED Mode</string>
     <string name="settings_toggle_amoled_description">Pure black background in dark mode</string>
-    <string name="settings_field_model">Model</string>
-    <string name="settings_cd_select_model">Select Model</string>
-    <string name="settings_sheet_select_groq_model">Select Groq Model</string>
-    <string name="settings_sheet_select_gemini_model">Select Gemini Model</string>
-    <string name="settings_cd_refresh_models">Refresh model list</string>
-    <string name="settings_badge_rpm">RPM</string>
-    <string name="settings_badge_tpm">TPM</string>
-    <string name="settings_badge_rpd">RPD</string>
     <string name="settings_about_title">About &amp; Updates</string>
     <string name="settings_about_brand">Recora</string>
     <string name="settings_cd_app_icon">Recora Icon</string>
-    <string name="settings_about_update_available_title">Update Available</string>
-    <string name="settings_about_update_available_body">New version %1$s is ready</string>
-    <string name="settings_about_checking">Checking…</string>
-    <string name="settings_about_up_to_date">Make sure you are on the latest version</string>
-    <string name="settings_about_check_updates">Check for Updates</string>
-    <string name="settings_about_view_changelog">View Changelog</string>
     <string name="settings_about_footer">Designed with ❤️ under full privacy</string>
-    <string name="settings_custom_base_url_label">Base URL</string>
-    <string name="settings_custom_base_url_placeholder">https://api.openai.com/v1/</string>
-    <string name="settings_custom_connection_help">Paste provider base URL; /v1 and /chat/completions are added when missing. Use exact model ID from provider. Examples: api.openai.com, openrouter.ai/api.</string>
-    <string name="settings_custom_model_name_label">Model Name</string>
-    <string name="settings_custom_model_name_placeholder">gpt-4o</string>
-    <string name="settings_custom_api_key_label">API Key (Optional for local)</string>
-    <string name="settings_custom_button_validate_save">Validate &amp; Save Settings</string>
-    <string name="settings_model_helper_fastest">Fastest, lowest cost</string>
-    <string name="settings_model_helper_highest">Highest reasoning capability</string>
-    <string name="settings_model_helper_balanced">Balanced speed and quality</string>
 
     <!-- ========== Advanced Settings ========== -->
     <string name="advanced_settings_title">Advanced Settings</string>
@@ -328,25 +279,14 @@
     <string name="collection_default_title">Collection</string>
 
     <!-- ========== Feedback Screen ========== -->
-    <string name="feedback_title">Send Feedback</string>
-    <string name="feedback_header_title">Help us improve Recora</string>
-    <string name="feedback_header_body">Describe your issue or suggest a feature. No personal info required.</string>
-    <string name="feedback_placeholder">Feedback or Bug description…</string>
-    <string name="feedback_toggle_logs_title">Include System Logs</string>
-    <string name="feedback_toggle_logs_description">Helps us fix crashes and performance issues.</string>
-    <string name="feedback_button_submit">Submit to GitHub</string>
-    <string name="feedback_success_title">Feedback Sent!</string>
-    <string name="feedback_success_body">Thank you for helping us improve Recora. Your report has been posted to our GitHub.</string>
-    <string name="feedback_error_empty">Please enter a message</string>
-    <string name="feedback_error_unknown">Unknown error</string>
 
     <!-- ========== Onboarding ========== -->
     <string name="onboarding_brand_label">YOUR SECOND BRAIN</string>
     <string name="onboarding_brand_title">Recora</string>
     <string name="onboarding_brand_tagline">Capture. Process. Recall.</string>
-    <string name="onboarding_privacy_chip">Local-first. Cloud only if you enable it.</string>
+    <string name="onboarding_privacy_chip">Local-first. Everything stays on this phone.</string>
     <string name="onboarding_meet_recorai_title">Meet Recorai</string>
-    <string name="onboarding_meet_recorai_body">Recorai runs on this phone. No account and no API key needed. If you turn on a cloud AI provider in Settings, only what you ask it to process is sent to that provider.</string>
+    <string name="onboarding_meet_recorai_body">Recorai runs on this phone. No account and no API key needed. Your memories, photos and notes never leave the device.</string>
     <string name="onboarding_recorai_point1_title">Understands your memories</string>
     <string name="onboarding_recorai_point1_body">Titles, summaries and searchable tags for photos, screenshots, notes and documents.</string>
     <string name="onboarding_recorai_point2_title">Transcribes your voice</string>
@@ -355,7 +295,7 @@
     <string name="onboarding_recorai_point3_body">Recorai models are optional. Download them in Settings when you are ready — the exact size is shown there — and they then run fully offline on this device.</string>
     <string name="onboarding_powers_title">Optional permissions</string>
     <string name="onboarding_powers_body">Recora works without any of these. Grant only what you want to use.</string>
-    <string name="onboarding_media_access_explainer">Manual import uses Android\'s system Photo Picker and needs no permission at all. Media access is only needed for automatic screenshot detection and opted-in photo indexing. Your content stays on this device unless you enable a cloud AI provider in Settings, and then only the content you process with it is sent to that provider.</string>
+    <string name="onboarding_media_access_explainer">Manual import uses Android\'s system Photo Picker and needs no permission at all. Media access is only needed for automatic screenshot detection and opted-in photo indexing. Your content stays on this device.</string>
     <string name="onboarding_perm_notifications_title">Notifications</string>
     <string name="onboarding_perm_notifications_desc">Optional. For AI insights and reminders.</string>
     <string name="onboarding_perm_camera_title">Camera</string>
@@ -435,8 +375,6 @@
     <!-- ========== Components ========== -->
     <string name="audio_player_cd_pause">Pause</string>
     <string name="audio_player_cd_play">Play</string>
-    <string name="changelog_title">What\'s New in %1$s</string>
-    <string name="changelog_button">Awesome!</string>
     <string name="contribution_legend_less">Less</string>
     <string name="contribution_legend_more">More</string>
     <string name="calendar_cd_prev_month">Previous Month</string>
@@ -462,16 +400,8 @@
     <string name="memory_card_cd_text">Text</string>
     <string name="memory_card_cd_bookmark">Bookmark</string>
     <string name="memory_card_cd_pending">Pending</string>
-    <string name="streaming_cd_thinking">Thinking</string>
-    <string name="streaming_thinking_section">Thinking Process</string>
-    <string name="streaming_cd_expand">Expand</string>
 
     <!-- ========== Dialogs ========== -->
-    <string name="dialog_create_collection_title">New Collection</string>
-    <string name="dialog_create_collection_name">Name</string>
-    <string name="dialog_create_collection_description">Description</string>
-    <string name="dialog_create_collection_helper">Description helps AI auto-sort memories into this collection.</string>
-    <string name="dialog_create_collection_create">Create</string>
 
     <!-- ========== Sheets ========== -->
     <string name="sheet_add_memories_title">Add Memories</string>
@@ -522,24 +452,12 @@
     <string name="vm_audio_not_saved">Recording failed. File was not saved.</string>
     <string name="vm_memory_required">At least one input is required.</string>
     <string name="vm_unknown_error">An unknown error occurred.</string>
-    <string name="vm_api_key_empty">API Key cannot be empty.</string>
-    <string name="vm_api_key_valid">Success! Key is valid.</string>
-    <string name="vm_api_key_invalid">Error: Invalid Key.</string>
-    <string name="vm_groq_saved">Success! Groq key saved.</string>
-    <string name="vm_error_with_msg">Error: %1$s</string>
     <string name="vm_local_model_imported">Model imported successfully</string>
     <string name="vm_local_import_failed">Import failed: %1$s</string>
     <string name="vm_backup_exported">Backup exported successfully!</string>
     <string name="vm_backup_export_failed">Export failed: %1$s</string>
     <string name="vm_backup_imported">Imported %1$d memories successfully!</string>
     <string name="vm_backup_import_failed">Import failed: %1$s</string>
-    <string name="vm_update_new_version">New version %1$s available!</string>
-    <string name="vm_update_up_to_date">App is up to date.</string>
-    <string name="vm_update_parse_failed">Failed to parse release data.</string>
-    <string name="vm_update_failed_with_msg">Failed to check for updates: %1$s</string>
-    <string name="vm_update_network_error">Network error: %1$s</string>
-    <string name="vm_custom_validated">Settings validated and saved!</string>
-    <string name="vm_custom_validation_failed">Validation failed: %1$s</string>
 
     <!-- ========== Activities ========== -->
     <string name="quicksave_saved">Saved to Recora!</string>
@@ -580,12 +498,8 @@
     <string name="overlay_recording_failed_to_start">Failed to start recording</string>
     <string name="overlay_recording_too_short">Recording failed. Too short?</string>
     <string name="overlay_recording_failed">Recording failed.</string>
-    <string name="notif_channel_updates_name">App Updates</string>
-    <string name="notif_update_title">New Update Available</string>
-    <string name="notif_update_text">Version %1$s is now available. Tap to open Recora.</string>
     <string name="timeline_today">Today</string>
     <string name="timeline_yesterday">Yesterday</string>
-    <string name="gallery_cd_menu">More options</string>
     <string name="gallery_search_clear_query">Clear search</string>
     <string name="gallery_search_active_summary">Query: %1$s · Filter: %2$s</string>
     <string name="gallery_search_reset">Reset</string>

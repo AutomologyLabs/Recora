@@ -82,8 +82,8 @@ class OnDeviceSpeechTranscriber @Inject constructor(
     }
 
     /**
-     * Transcribes an audio file into timestamped text, mirroring the
-     * cloud providers' transcript format.
+     * Transcribes an audio file into timestamped text, the transcript
+     * shape Recora renders and searches.
      */
     suspend fun transcribe(audioFile: File): Result<String> = withContext(Dispatchers.IO) {
         val result = mutex.withLock {

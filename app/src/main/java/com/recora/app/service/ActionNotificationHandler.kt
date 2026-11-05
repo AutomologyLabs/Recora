@@ -9,7 +9,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.recora.app.MainActivity
 import com.recora.app.R
-import com.recora.app.data.remote.dto.ActionDto
+import com.recora.app.ai.dto.ActionDto
 import com.recora.app.data.repository.SettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.first

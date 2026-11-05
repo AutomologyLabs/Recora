@@ -1,6 +1,6 @@
 package com.recora.app.ai.ondevice
 
-import com.recora.app.data.remote.dto.AiAnalysisDto
+import com.recora.app.ai.dto.AiAnalysisDto
 
 /**
  * Deterministic offline enrichment. When the local LLM is unavailable or

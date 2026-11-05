@@ -95,8 +95,6 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
     sourceSets {
-        // qa inherits release-only resources like the network security config
-        getByName("qa").res.directories += "src/release/res"
         getByName("test").resources.directories += "$projectDir/schemas"
         getByName("test").resources.directories += rootProject.file("docs/benchmark").path
     }
@@ -117,9 +115,6 @@ ksp {
 
 configurations.all {
     exclude(group = "org.jetbrains", module = "annotations-java5")
-    // Glance ships protobuf-javalite; the full protobuf-java runtime from the
-    // Google GenAI SDK provides the same classes.
-    exclude(group = "com.google.protobuf", module = "protobuf-javalite")
 }
 
 dependencies {
@@ -137,16 +132,15 @@ dependencies {
     implementation(libs.androidx.material3)
     implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.security.crypto)
-    
+
     // Glance Widget
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
 
-    // Networking
+    // Networking: model downloads and bookmark metadata only
     implementation(libs.okhttp)
-    implementation(libs.okhttp.logging)
-    implementation(libs.okhttp.sse)
+
+    // On-device AI engines (all local)
     implementation(libs.litertlm.android)
     implementation(libs.mediapipe.tasks.text)
     implementation(libs.mlkit.text.recognition)
@@ -165,18 +159,8 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
-    // Gemini
-    implementation(libs.google.genai)
-
     // Gson
     implementation(libs.gson)
-    implementation(platform(libs.jackson.bom))
-
-    // Groq SDK
-    // Groq SDK
-    implementation(libs.groq.sdk) {
-        exclude(group = "org.jetbrains.kotlin")
-    }
 
     // Coil
     implementation(libs.coil.compose)

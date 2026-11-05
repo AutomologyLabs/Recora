@@ -1,7 +1,7 @@
 package com.recora.app.domain
 
 import com.recora.app.data.local.entity.MemoryEntity
-import com.recora.app.data.remote.dto.ActionDto
+import com.recora.app.ai.dto.ActionDto
 
 /**
  * Metadata and actions of the memory the full-screen viewer is showing.
