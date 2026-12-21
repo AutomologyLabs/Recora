@@ -8,8 +8,8 @@ buildscript {
     dependencies {
         // AGP 9 ships built-in Kotlin with KGP 2.2.10. Pin newer KGP/KSP here so
         // the compiler, the Compose compiler and KSP stay on one Kotlin line.
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.21")
-        classpath("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.3.13")
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.5.0")
+        classpath("com.google.devtools.ksp:symbol-processing-gradle-plugin:2.3.15")
     }
 }
 

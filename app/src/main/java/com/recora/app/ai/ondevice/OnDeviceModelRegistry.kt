@@ -52,12 +52,7 @@ object OnDeviceModelRegistry {
         minimumRamBytes = 2L * 1024 * 1024 * 1024
     )
 
-    /**
-     * Higher-quality tier for phones with RAM to spare. Qwen 3 1.7B with
-     * dynamic int4 weights, the same engine, noticeably smarter enrichment
-     * and chat. Optional download; the 0.6B covers the base
-     * experience.
-     */
+
     val QWEN3_1_7B = OnDeviceModel(
         id = "qwen3-1b7",
         kind = Kind.LLM,

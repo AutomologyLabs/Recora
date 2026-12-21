@@ -431,8 +431,6 @@
     <!-- ========== Activities ========== -->
     <string name="quicksave_saved">Salvo no Recora!</string>
     <string name="quicksave_failed">Falha ao salvar</string>
-    <string name="share_failed">Falha ao processar</string>
-    <string name="share_dialog_body">Escolha como deseja salvar esta memória.</string>
 
     <!-- ========== Action Handler ========== -->
     <string name="action_no_app_found">Nenhum app encontrado para realizar essa ação</string>

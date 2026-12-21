@@ -431,8 +431,6 @@
     <!-- ========== アクティビティ ========== -->
     <string name="quicksave_saved">Recoraに保存しました！</string>
     <string name="quicksave_failed">保存に失敗しました</string>
-    <string name="share_failed">処理に失敗しました</string>
-    <string name="share_dialog_body">このメモリーの保存方法を選択してください。</string>
 
     <!-- ========== アクションハンドラー ========== -->
     <string name="action_no_app_found">このアクションを処理できるアプリが見つかりません</string>

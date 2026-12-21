@@ -431,8 +431,6 @@
     <!-- ========== Activities ========== -->
     <string name="quicksave_saved">Enregistré dans Recora !</string>
     <string name="quicksave_failed">Échec de l\'enregistrement</string>
-    <string name="share_failed">Échec du traitement</string>
-    <string name="share_dialog_body">Choisis comment enregistrer ce souvenir.</string>
 
     <!-- ========== Action Handler ========== -->
     <string name="action_no_app_found">Aucune application trouvée pour gérer cette action</string>

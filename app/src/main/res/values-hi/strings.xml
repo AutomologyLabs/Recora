@@ -431,8 +431,6 @@
     <!-- ========== Activities ========== -->
     <string name="quicksave_saved">Recora में सेव हो गया!</string>
     <string name="quicksave_failed">सेव नहीं हो सका</string>
-    <string name="share_failed">प्रोसेस नहीं हो सका</string>
-    <string name="share_dialog_body">चुनें कि आप इस याद को कैसे सेव करना चाहते हैं।</string>
 
     <!-- ========== Action Handler ========== -->
     <string name="action_no_app_found">इस एक्शन को हैंडल करने के लिए कोई ऐप नहीं मिला</string>

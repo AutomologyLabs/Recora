@@ -431,8 +431,6 @@
     <!-- ========== 活动 ========== -->
     <string name="quicksave_saved">已保存至 Recora！</string>
     <string name="quicksave_failed">保存失败</string>
-    <string name="share_failed">处理失败</string>
-    <string name="share_dialog_body">选择您要保存此记忆的方式。</string>
 
     <!-- ========== 操作处理 ========== -->
     <string name="action_no_app_found">未找到可处理此操作的应用</string>

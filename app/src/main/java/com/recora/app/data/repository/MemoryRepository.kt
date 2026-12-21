@@ -195,7 +195,7 @@ class MemoryRepository @Inject constructor(
                 val metadata = urlMetadataExtractor.extract(bookmarkUrl)
                 bookmarkTitle = metadata.title
                 bookmarkDescription = metadata.description
-                
+
                 // Download bookmark image if available
                 if (metadata.imageUrl != null) {
                     val downloadedUri = fileUtils.downloadImageFromUrl(metadata.imageUrl)
@@ -204,7 +204,7 @@ class MemoryRepository @Inject constructor(
                         Log.d(TAG, "Bookmark image downloaded")
                     }
                 }
-                
+
                 bookmarkFaviconUrl = metadata.faviconUrl
                 Log.d(TAG, "Bookmark metadata extracted (title=${metadata.title != null}, image=${metadata.imageUrl != null})")
             } catch (e: Exception) {
@@ -219,7 +219,7 @@ class MemoryRepository @Inject constructor(
         val permanentImageUris = mutableListOf<String>()
         var sourceFingerprint: String? = null
         val sourceMetadata = imageUris.firstOrNull()?.let { readSourceMetadata(Uri.parse(it)) }
-        
+
         for (uriString in imageUris) {
             try {
                 Log.d(TAG, "Copying image to internal storage")
@@ -244,7 +244,7 @@ class MemoryRepository @Inject constructor(
              permanentImageUris.add(bookmarkImageUrl)
              Log.d(TAG, "Using bookmark image as main image")
         }
-        
+
         val primaryImageUri = permanentImageUris.firstOrNull()
 
         val permanentAudioUri = audioUri?.let {
@@ -441,7 +441,7 @@ class MemoryRepository @Inject constructor(
                 // Extract and save tasks
                 aiAnalysis.actions?.let { actions ->
                     val autoRemindersEnabled = settingsRepository.autoRemindersEnabledFlow.first()
-                    
+
                     if (autoRemindersEnabled) {
                         val tasks = actions.map { action ->
                             com.recora.app.data.local.entity.TaskEntity(
@@ -522,14 +522,14 @@ class MemoryRepository @Inject constructor(
         }
         // The preview of a memory that is gone for good goes with it.
         fileUtils.deleteThumbnail(memory.thumbnailUri)
-        
+
         // Synchronized Deletion Logic
         try {
             val isSyncDeletionEnabled = settingsRepository.syncDeletionEnabledFlow.first()
             if (isSyncDeletionEnabled && !memory.originalMediaUri.isNullOrBlank()) {
                 val originalUri = Uri.parse(memory.originalMediaUri)
                 Log.d(TAG, "Attempting synchronized deletion")
-                
+
                 // Only attempt to delete content:// URIs (external files)
                 if (originalUri.scheme == "content") {
                     try {
@@ -540,7 +540,7 @@ class MemoryRepository @Inject constructor(
                             Log.w(TAG, "Could not delete original file (0 rows affected). Permission might be required.")
                         }
                     } catch (e: Exception) {
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q && 
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q &&
                             e is android.app.RecoverableSecurityException) {
                             Log.d(TAG, "Permission required for synchronized deletion")
                             throw e // Pass up to the ViewModel to handle UI flow
@@ -720,14 +720,14 @@ class MemoryRepository @Inject constructor(
     } catch (_: Exception) {
         null
     }
-    
+
     suspend fun createTask(task: com.recora.app.data.local.entity.TaskEntity): Long {
         // Manually created tasks are approved by default
         return taskDao.insertTask(task.copy(isApproved = true))
     }
 
 
-    // TODO: This is a simplified version. The full AI processing should be triggered.
+
     suspend fun createMemoryFromUri(uri: Uri) {
         Log.d(TAG, "Creating memory from source")
         val storedFile = fileUtils.copyFileToInternalStorageWithFingerprint(uri, "image")
