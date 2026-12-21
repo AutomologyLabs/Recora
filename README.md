@@ -1,3 +1,5 @@
+<div align="center">
+  
 # Recora
 
 **Find what you saved.**
@@ -6,6 +8,7 @@ English | [Español](README.es.md) | [Français](README.fr.md) | [हिन्�
 
 [![Latest release](https://img.shields.io/github/v/release/AutomologyLabs/Recora?style=flat-square)](https://github.com/AutomologyLabs/Recora/releases/latest)
 [![License](https://img.shields.io/github/license/AutomologyLabs/Recora?style=flat-square)](LICENSE)
+</div>
 
 ## What is Recora?
 
