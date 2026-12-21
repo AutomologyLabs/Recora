@@ -34,17 +34,14 @@ Nothing leaves the phone. There is no account, no cloud backend and no API key. 
 
 Recora requires Android 15 or newer.
 
-Download the APK from the [latest release](https://github.com/AutomologyLabs/Recora/releases/latest) and install it. On first launch, grant the photos permission so screenshots can be indexed, then download the on-device model from Settings.
+Download the APK from the [latest release](https://github.com/AutomologyLabs/Recora/releases/latest) and install it.
 
 To build Recora from source:
-
 ```
 git clone https://github.com/AutomologyLabs/Recora.git
 cd Recora
 ./gradlew :app:assembleDebug
 ```
-
-The build needs JDK 27 (Temurin recommended) and the Android SDK with platform `android-37.2`. Gradle comes through the wrapper, so no local install is needed. There is no API key or backend to configure.
 
 ## Usage
 
@@ -70,4 +67,4 @@ Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) co
 
 ## License
 
-Recora is licensed under the [GNU GPL v3](LICENSE). The project includes Android implementation derived from third-party MIT-licensed source code. See [NOTICE](NOTICE) for attribution and the licenses of bundled dependencies.
+Recora is licensed under the [GNU GPL v3](LICENSE).
