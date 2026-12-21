@@ -8,7 +8,7 @@
 
 ## Context
 
-Recora can extract tasks and events and includes reminders, calendar actions, and task views. These features create consequential behavior and do not prove that users can find saved material.
+The upstream app can extract tasks and events and includes reminders, calendar actions, and task views. These features create consequential behavior and do not prove that users can find saved material.
 
 ## Decision
 

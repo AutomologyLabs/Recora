@@ -102,4 +102,4 @@ Key implementation details:
 ## APK size impact
 
 Vosk native lib (~9 MB per-ABI, split APKs) + ML Kit image labelling (~3 MB).
-The LLM and STT models are **not** bundled — downloaded on demand.
+The LLM and STT models are **not** bundled; they download on demand.

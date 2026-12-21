@@ -8,7 +8,7 @@
 
 ## Context
 
-Recora includes chat, tasks, reminders, collections, and proactive actions. Recora's initial user problem is finding intentionally saved content, and added workflows can obscure whether that problem is solved.
+The upstream app includes chat, tasks, reminders, collections, and proactive actions. Recora's initial user problem is finding intentionally saved content, and added workflows can obscure whether that problem is solved.
 
 ## Decision
 

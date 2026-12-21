@@ -2,7 +2,7 @@
 
 ## Goals
 
-Support local-first content discovery and evidence-backed retrieval. Keep original content authoritative; keep processing restartable; keep AI replaceable and optional. This is the target boundary, not a claim that inherited Recora currently implements it.
+Support local-first content discovery and evidence-backed retrieval. Keep original content authoritative; keep processing restartable; keep AI replaceable and optional. This is the target boundary, not a claim that the inherited code currently meets it.
 
 ## Logical flow
 

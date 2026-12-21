@@ -38,7 +38,7 @@ No baseline may call a hosted model to reinterpret the query unless the evaluate
 - Zero-result rate: scenarios returning no candidates.
 - Time-to-find: observed seconds from query submission to opening correct original; gather in moderated or diary usability runs, not inferred from search latency.
 - Search abandonment: session ends without opening a relevant result; report denominator and session rule.
-- First successful retrieval: proportion of users’ first attempt that opens relevant item; collect in UX study.
+- First successful retrieval: proportion of users' first attempt that opens relevant item; collect in UX study.
 - AI-derived metadata correction rate: corrected derived fields divided by reviewed derived fields; report by field/provider and avoid treating user correction as a ranking label without consent.
 - Search latency p50/p95 and candidate count as engineering diagnostics, not substitutes for user success.
 

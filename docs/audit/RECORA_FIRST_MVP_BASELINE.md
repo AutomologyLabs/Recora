@@ -1,4 +1,4 @@
-# Recora First MVP — Baseline
+# Recora First MVP Baseline
 
 > Scope: pre-implementation baseline for the first MVP (onboarding, multi-image
 > import, search scrolling, navigation menu, gallery fundamentals).
@@ -42,7 +42,7 @@ build.
 | Host JDK 25 incompatible with Gradle 8.13 | `./gradlew` fails immediately with `25.0.4.1` on the default `JAVA_HOME` | Builds run with `JAVA_HOME=$HOME/.local/share/jdks/jdk-21.0.13+9` |
 | Robolectric needs JDK 21 | LiteRT-LM classes (`com/google/ai/edge/litertlm/*`) are class-file v65; on JDK 17 the Hilt graph fails with `UnsupportedClassVersionError` → `NoClassDefFoundError: LocalAIProvider` (9 test failures) | Unit tests run on JDK 21; on JDK 17 the same 9 suites fail |
 | Host RAM pressure | ~2 GiB free; the default `org.gradle.jvmargs=-Xmx2g` daemon was OOM-killed mid-build | Builds use `--max-workers=2 -Dorg.gradle.jvmargs=-Xmx1400m -Pkotlin.daemon.jvmargs=-Xmx900m` |
-| Instrumented test device | Physical device `192.168.1.154:43413`, model `23053RN02I`, Android 15 (SDK 35) — meets `minSdk 35`; wireless ADB | Instrumented tests require that device; results recorded per phase |
+| Instrumented test device | Physical device `192.168.1.154:43413`, model `23053RN02I`, Android 15 (SDK 35), which meets `minSdk 35`; wireless ADB | Instrumented tests require that device; results recorded per phase |
 
 ## 3. Existing test and build results (baseline)
 
@@ -55,14 +55,14 @@ JAVA_HOME=$HOME/.local/share/jdks/jdk-21.0.13+9 ./gradlew :app:testDebugUnitTest
   -Pkotlin.daemon.jvmargs="-Xmx900m"
 ```
 
-Result: **BUILD SUCCESSFUL** — 242 unit tests across 50 suites, 0 failures,
+Result: **BUILD SUCCESSFUL**, 242 unit tests across 50 suites, 0 failures,
 0 errors, 0 skipped. `assembleDebug` produced `app/build/outputs/apk/debug/`.
 
 Existing test surfaces (reused, not rebuilt):
 
 - JVM unit tests: `app/src/test/java/com/recora/app/**` (repository, Room DAO,
   migration, search, identity, security, provider tests).
-- Instrumented tests: `app/src/androidTest/java/com/recora/app/ui/` —
+- Instrumented tests: `app/src/androidTest/java/com/recora/app/ui/`,
   `GalleryMenuOneTapTest`, `GalleryPinchGestureTest`, `FullscreenImageViewerTest`,
   plus `data/local/database/DeviceDatabaseTest`, `processing/OcrDeviceTest`,
   `search/SemanticBenchmarkDeviceTest`.
@@ -90,7 +90,7 @@ Existing test surfaces (reused, not rebuilt):
 | Defect | Evidence |
 | --- | --- |
 | Gallery "Add Memory" image action is single-image | `ActivityResultContracts.GetContent()` in `GalleryScreen.kt:225`, route carries one `imageUri` |
-| PostCapture multi-select silently appends everything to one draft | `ActivityResultContracts.GetMultipleContents()` in `PostCaptureScreen.kt:124`, `uris.forEach { addDraftImageUri(...) }` — no group/separate choice |
+| PostCapture multi-select silently appends everything to one draft | `ActivityResultContracts.GetMultipleContents()` in `PostCaptureScreen.kt:124`, `uris.forEach { addDraftImageUri(...) }`, with no group/separate choice |
 | Share contract handles only one shared item | `ACTION_SEND` only in `MainActivity.kt:48,78` and `ShareActivity.kt:40,45`; no `ACTION_SEND_MULTIPLE` |
 | Routes carry raw URI strings | `Screen.PostCapture.createRoute(imageUri=…)`, `videoUris` query parameter (`AppNavigation.kt:36-38`) |
 

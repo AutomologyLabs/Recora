@@ -16,7 +16,7 @@
 > (with their SDKs, API-key storage and settings UI) and the chat surface
 > were removed, and the app was verified on a physical device.
 
-Audit basis: cloned the upstream Recora HEAD and imported Android project source. Findings below describe inspected source, not verified runtime behavior. Initial build attempt was blocked by missing JDK 17 and Android SDK; both are now installed locally, and baseline compile/unit-test tasks pass. No emulator/device runtime audit has been performed.
+Audit basis: cloned the upstream Recora repository HEAD and imported the Android project source. Findings below describe inspected source, not verified runtime behavior. Initial build attempt was blocked by missing JDK 17 and Android SDK; both are now installed locally, and baseline compile/unit-test tasks pass. No emulator/device runtime audit has been performed.
 
 ## Repository and build map
 
@@ -46,13 +46,13 @@ There is no distinct domain or use-case layer. `MemoryRepository` depends direct
 
 `AppDatabase` is Room version 17 with schema export disabled. Tables/entities: `memories`, `tasks`, `collections`, `memory_collection_cross_ref`, `chats`, `chat_messages`. IDs are auto-generated integers. `MemoryEntity` is a broad row combining source references, user text, bookmark metadata, AI title/summary/tags/image analysis/transcript/actions, timestamp, string status, visibility, and chat export. No stable content hash, source identity abstraction, index version, OCR artifact entity, embedding, or processing history is present.
 
-Migration objects cover 8→9 through 16→17, not versions 1–7. Existing migration tests/schema snapshots are absent. `MIGRATION_14_15` catches all exceptions and continues, risking a Room schema mismatch. Several migrations tolerate duplicate-column errors based on exception-message text. No destructive fallback was seen. The app database is named `recora_db`.
+Migration objects cover 8→9 through 16→17, not versions 1-7. Existing migration tests/schema snapshots are absent. `MIGRATION_14_15` catches all exceptions and continues, risking a Room schema mismatch. Several migrations tolerate duplicate-column errors based on exception-message text. No destructive fallback was seen. The app database is named `recora_db`.
 
-`tasks.memoryId` has an `ON DELETE CASCADE` foreign key. The memory/collection cross-reference uses `NO_ACTION`; `MemoryRepository.deleteMemory` deletes the memory without deleting cross-reference rows first. Current file deletion removes `imageUri` and `audioFilePath`; it does not iterate `imageUris`. Optional “sync deletion” may delete the original MediaStore item after a user setting is enabled. These semantics need targeted tests before any persistence migration.
+`tasks.memoryId` has an `ON DELETE CASCADE` foreign key. The memory/collection cross-reference uses `NO_ACTION`; `MemoryRepository.deleteMemory` deletes the memory without deleting cross-reference rows first. Current file deletion removes `imageUri` and `audioFilePath`; it does not iterate `imageUris`. Optional "sync deletion" may delete the original MediaStore item after a user setting is enabled. These semantics need targeted tests before any persistence migration.
 
 ## Ingestion and processing
 
-- **Screenshots:** `ScreenshotObserver` registers a `MediaStore.Images` content observer. It checks names for “screenshot”, does not perform an initial full-library scan, uses `MediaStore.Images.Media.DATA` for path dedupe, and keeps dedupe sets only in process memory. If media permission is absent, it registers a non-recursive observer; no permission-change restart path was found in app startup. `onChange` enqueues non-unique expedited workers and displays a Toast.
+- **Screenshots:** `ScreenshotObserver` registers a `MediaStore.Images` content observer. It checks names for "screenshot", does not perform an initial full-library scan, uses `MediaStore.Images.Media.DATA` for path dedupe, and keeps dedupe sets only in process memory. If media permission is absent, it registers a non-recursive observer; no permission-change restart path was found in app startup. `onChange` enqueues non-unique expedited workers and displays a Toast.
 - Screenshot-specific worker input calls `createMemoryFromUri`, which copies the image and inserts a `PENDING` placeholder; AI analysis occurs only through later pending-memory processing.
 - **Images, text, audio, URLs, camera, share:** source has capture screens/activities, SEND aliases, PROCESS_TEXT, bookmark extraction, and app-private file copies. `MemoryRepository.savePendingMemory` persists source data before enqueueing AI processing. Document/PDF discovery was not found.
 - **URL capture:** Jsoup fetches a supplied URL and extracts page metadata; an image URL may be downloaded via `URLConnection`. No scheme/host allowlist, redirect policy, response-size bound, or content-type validation is evident in these paths.
@@ -64,7 +64,7 @@ Migration objects cover 8→9 through 16→17, not versions 1–7. Existing migr
 - `GalleryViewModel` loads all visible memories and filters in memory by substring over AI title, summary, and tags; type filters are also in-memory.
 - `ChatTools.queryMemories` loads all visible memories and performs substring matching over AI title, summary, tags, user text, image analysis, and audio transcription, with optional dates/collection/order/limit. This is exposed to remote chat providers as tool execution.
 - `ChatDao.searchChats` is SQL `LIKE` over chat title/summary. No Room FTS table, query normalization, OCR text index, embedding generation, vector index, semantic candidate retrieval, ranking model, reranker, or result evidence implementation was found.
-- The “semantic retrieval” description in upstream README is not supported by these inspected retrieval paths. Cloud LLM function-calling can translate a request into local substring/database filters; it is not semantic vector search.
+- The "semantic retrieval" description in upstream README is not supported by these inspected retrieval paths. Cloud LLM function-calling can translate a request into local substring/database filters; it is not semantic vector search.
 
 ## AI and network flows
 
@@ -74,7 +74,7 @@ Migration objects cover 8→9 through 16→17, not versions 1–7. Existing migr
 | `MemoryRepository` → `GeminiService` → Groq provider | Groq SDK | Image bytes and prompt data for vision; audio bytes sent to Whisper transcription; resulting transcript and user/bookmark metadata used in analysis | Groq key stored in `EncryptedSharedPreferences`; SDK endpoint not explicit in app source. |
 | `MemoryRepository` / chat → OpenAI-compatible provider | User-configured base URL plus `/chat/completions` | System prompt, user text, bookmark metadata, image data encoded into request; chat history and tool results may contain saved memory fields | Custom key stored encrypted; endpoint URL/model in DataStore. No HTTPS-only validation for custom URL was found. |
 | `MemoryRepository` → `GeminiService` → `LocalAIProvider` | On-device MediaPipe model file | Text prompt only for supported paths; image/audio explicitly ignored | Model path in DataStore; local model file selected by user. |
-| `UpdateCheckWorker` → `GitHubService` | `https://api.github.com/repos/upstream/Recora/releases/latest` | Scheduled daily GET for release metadata; no saved-content payload seen | No auth for GET. |
+| `UpdateCheckWorker` → `GitHubService` | the upstream repository's GitHub releases API URL | Scheduled daily GET for release metadata; no saved-content payload seen | No auth for GET. |
 | `FeedbackRepository` → `GitHubService` | GitHub issue API for Recora | User message, device info, and optional Logcat dump (user-selected) | `GITHUB_TOKEN` inserted into `BuildConfig` from `local.properties`; therefore bundled in built app when configured. Authorization header is redacted, but debug BODY logging is enabled for this Retrofit client. |
 | `UrlMetadataExtractor` / `FileUtils` | URL supplied by user or extracted page image URL | Page fetch and image download for metadata/preview | No provider credential; URL validation and size limits not evident. |
 
@@ -94,7 +94,7 @@ User-saved text, URLs, images, and audio are passed to models as data, but no st
 | Room/DAOs/local persistence | ADAPT | Useful local store, but schema is memory/chat/task-centric, has no stable content identity/search indexes, no exported schemas/tests, and deletion concerns. |
 | Screenshot MediaStore observer | ADAPT | Useful signal source, but filename-only filtering, no initial scan, path column usage, permission lifecycle, and process-local dedupe are inadequate for reliable indexing. |
 | Image/photo capture and original preview/share | ADAPT | Reusable Android handling; align around immutable source references, permissions, accessibility, and Recora UX. |
-| URL/text/Share Sheet capture | ADAPT | Supports “save anything”; URL fetching needs validation and these remain ingestion support, not primary product surface. |
+| URL/text/Share Sheet capture | ADAPT | Supports "save anything"; URL fetching needs validation and these remain ingestion support, not primary product surface. |
 | Audio capture/transcription | DEFER | Potential supporting input, but current cloud-only/large-payload behavior and R1 priorities require separate acceptance and privacy assessment. |
 | PDF/document discovery | REPLACE | No discovery implementation found; R1 needs broader supported source discovery and local text extraction. |
 | Background WorkManager foundation | ADAPT | Existing workers provide a starting point; status recovery, uniqueness, cancellation, constraints, idempotency, and observability need redesign. |
@@ -125,7 +125,7 @@ Gate: audit complete from source inspection; baseline build/tests subsequently p
 
 - Which Android API/device versions define supported media access and representative performance targets?
 - What stable Recora application ID/domain is authorized for release and deep links?
-- Must any Recora installed-user data be imported into Recora, or is Recora a clean install with optional user-controlled backup restore?
+- Must data from an installed copy of the upstream app be imported into Recora, or is Recora a clean install with optional user-controlled backup restore?
 - Which cloud providers, if any, should remain available in R1, and what exact consent moment governs each operation?
 - What local OCR/embedding libraries and device resource limits pass the R1 benchmark? Decide only after benchmark and dependency/license review.
 - What license notices are required by each resolved Gradle dependency? The upstream MIT code license is verified; full third-party license compliance remains unaudited.

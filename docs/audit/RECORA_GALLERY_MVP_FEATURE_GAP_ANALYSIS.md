@@ -1,8 +1,8 @@
-# Recora Gallery — First MVP Feature Gap Analysis
+# Recora Gallery: First MVP Feature Gap Analysis
 
 > Scope: the 15 gallery capabilities that make up the first MVP, audited
-> against the code in this branch after phases B–E of the first MVP plan.
-> Basis: the branch after phases B–E of the first MVP plan plus the phase F
+> against the code in this branch after phases B-E of the first MVP plan.
+> Basis: the branch after phases B-E of the first MVP plan plus the phase F
 > cleanup and this analysis.
 > Method: source inspection, JVM unit tests, and device checks on the
 > connected physical device (`23053RN02I`, Android 15 / SDK 35).
@@ -22,15 +22,15 @@
 
 | # | Capability | Status | Evidence | Notes |
 | --- | --- | --- | --- | --- |
-| 1 | Capture — photo | Present | `ui/screens/CameraCaptureScreen.kt:102-125` (photo/video batch → composer), route `Screen.CameraCapture` | Camera writes to a `FileProvider` URI and hands the batch to the composer |
-| 2 | Capture — audio | Present | `ui/screens/AudioCaptureScreen.kt`, route `Screen.AudioCapture`, `MemoryEntity.audioFilePath` | Audio is copied to app-private storage on save (`MemoryRepository.savePendingMemory`) |
-| 3 | Capture — text note | Present | `ui/screens/TextInputScreen.kt`, route `Screen.TextInput`, `MemoryEntity.userText` | Reachable from the add sheet (`AddMemorySheet.onTextNote`) |
-| 4 | Capture — bookmark | Present | `ui/screens/BookmarkInputScreen.kt`, route `Screen.BookmarkInput`, `urlMetadataExtractor` in `MemoryRepository.savePendingMemory:160-183` | Title/description/image are fetched and stored with the memory |
-| 5 | Import — images (multi, grouped or separate) | **Fixed** | `ui/screens/GalleryScreen.kt:243-283` (Photo Picker, max = `MediaStore.getPickImagesMaxLimit()`), `ui/components/sheets/ImageImportChoiceSheet.kt`, `importer/` package, `data/repository/MemoryRepository.kt:281-340` | Baseline offered one image only. Now: system Photo Picker → staging into app-private storage → choice sheet → one grouped memory or one memory per image |
-| 6 | Import — shared content | **Fixed** | `MainActivity.kt` (`ACTION_SEND_MULTIPLE`), `OpenInAppActivity.kt:forwardMultipleImages`, `AndroidManifest.xml` (`SEND_MULTIPLE` filter on `.ShareOpenInApp`) | Multi-image shares now use the same staging/import path as in-app picks |
-| 7 | Timeline — sections and density | Present | `domain/` timeline grouping (`groupMemoriesByZoom`), `GalleryScreen.pinchZoomDetector`, `GalleryPinchGestureTest.pinchOutSwitchesTimelineToMonths` | Pinch changes columns (2–5) and the zoom level (days/months/years); column count persists in settings |
-| 8 | Search — hybrid, recent queries, reset | Present | `ui/viewmodels/GalleryViewModel.kt:175` (`HybridSearchEngine.search`), `:78` (`recentSearchQueriesFlow`), `search/HybridSearchEngine.kt`, `search/LexicalSearchEngine.kt`, `search/SemanticSearchEngine.kt` | Lexical + semantic ranking, recent queries stored on device only |
-| 9 | Search — layout scrolls with results | **Fixed** | `GalleryScreen.kt:454` (search controls are a full-span grid item), `GalleryPinchGestureTest.swipeOverSearchAreaScrollsTheResults` | Baseline kept the controls in a fixed overlay, so gestures over them could not scroll the list |
+| 1 | Capture: photo | Present | `ui/screens/CameraCaptureScreen.kt:102-125` (photo/video batch → composer), route `Screen.CameraCapture` | Camera writes to a `FileProvider` URI and hands the batch to the composer |
+| 2 | Capture: audio | Present | `ui/screens/AudioCaptureScreen.kt`, route `Screen.AudioCapture`, `MemoryEntity.audioFilePath` | Audio is copied to app-private storage on save (`MemoryRepository.savePendingMemory`) |
+| 3 | Capture: text note | Present | `ui/screens/TextInputScreen.kt`, route `Screen.TextInput`, `MemoryEntity.userText` | Reachable from the add sheet (`AddMemorySheet.onTextNote`) |
+| 4 | Capture: bookmark | Present | `ui/screens/BookmarkInputScreen.kt`, route `Screen.BookmarkInput`, `urlMetadataExtractor` in `MemoryRepository.savePendingMemory:160-183` | Title/description/image are fetched and stored with the memory |
+| 5 | Import: images (multi, grouped or separate) | **Fixed** | `ui/screens/GalleryScreen.kt:243-283` (Photo Picker, max = `MediaStore.getPickImagesMaxLimit()`), `ui/components/sheets/ImageImportChoiceSheet.kt`, `importer/` package, `data/repository/MemoryRepository.kt:281-340` | Baseline offered one image only. Now: system Photo Picker → staging into app-private storage → choice sheet → one grouped memory or one memory per image |
+| 6 | Import: shared content | **Fixed** | `MainActivity.kt` (`ACTION_SEND_MULTIPLE`), `OpenInAppActivity.kt:forwardMultipleImages`, `AndroidManifest.xml` (`SEND_MULTIPLE` filter on `.ShareOpenInApp`) | Multi-image shares now use the same staging/import path as in-app picks |
+| 7 | Timeline: sections and density | Present | `domain/` timeline grouping (`groupMemoriesByZoom`), `GalleryScreen.pinchZoomDetector`, `GalleryPinchGestureTest.pinchOutSwitchesTimelineToMonths` | Pinch changes columns (2-5) and the zoom level (days/months/years); column count persists in settings |
+| 8 | Search: hybrid, recent queries, reset | Present | `ui/viewmodels/GalleryViewModel.kt:175` (`HybridSearchEngine.search`), `:78` (`recentSearchQueriesFlow`), `search/HybridSearchEngine.kt`, `search/LexicalSearchEngine.kt`, `search/SemanticSearchEngine.kt` | Lexical + semantic ranking, recent queries stored on device only |
+| 9 | Search: layout scrolls with results | **Fixed** | `GalleryScreen.kt:454` (search controls are a full-span grid item), `GalleryPinchGestureTest.swipeOverSearchAreaScrollsTheResults` | Baseline kept the controls in a fixed overlay, so gestures over them could not scroll the list |
 | 10 | Filters | Present | `GalleryScreen.kt:540` (filter chips), `GalleryViewModel.onFilterSelected:284` | All / Images / Notes / Audio / Bookmarks / Collections / Trash / Hidden |
 | 11 | Detail and fullscreen viewer | Present | `ui/screens/MemoryDetailScreen.kt`, `ui/components/FullscreenImageViewer.kt:86`, `FullscreenImageViewerTest` | Detail opens from the grid; the viewer swipes through all images of the memory and across the gallery context |
 | 12 | Edit a memory | Present | `ui/screens/PostCaptureScreen.kt:68` (`isEditMode`), route `Screen.PostCaptureEdit` (`AppNavigation.kt:299`), `MemoryUpdateViewModel.updateMemory` | Editing never offers the separate-memory option (`availableImportChoices(isEditing = true)`) |
@@ -45,7 +45,7 @@
 | AI title, summary and tags | Present | `MemoryProcessingWorker`, `data/remote/ai/` providers, `MemoryEntity.aiTitle/aiSummary/aiTags` |
 | OCR text | Present | `processing/OcrTextExtractor`, `LocalAIProvider.kt:219`, `MemoryEntity.ocrText` (schema v27) |
 | Indexing status and retry | Present | `ui/components/sheets/IndexingStatusSheet.kt`, `GalleryViewModel.retryFailedMemories:237` |
-| Navigation shell | **Fixed** | `ModalNavigationDrawer` + `GalleryDrawerContent` (`GalleryScreen.kt:1200`), `GalleryDrawerNavigationTest` — the baseline used a transient `DropdownMenu` |
+| Navigation shell | **Fixed** | `ModalNavigationDrawer` + `GalleryDrawerContent` (`GalleryScreen.kt:1200`), `GalleryDrawerNavigationTest`; the baseline used a transient `DropdownMenu` |
 | Selection and bulk actions | Present | `GalleryViewModel.toggleMemorySelection:328`, multi-delete and add-to-collection in selection mode |
 | Quick capture outside the app | Present | `service/OverlayService.kt`, `ui/widget/MemoryPulseWidget`, `ui/widget/CaptureBarWidget` |
 | Tags | Present | `MemoryCreationViewModel.draftTags`, tag chip editing in the composer |

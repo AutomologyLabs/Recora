@@ -175,7 +175,7 @@ Gson/R8 fix (v0.4.2): API key validation crashed on release builds because R8 ob
 Dependency status: OSV queried 228 resolved releaseRuntimeClasspath Maven coordinates; 0 runtime advisories after Jackson 2.21.6 and jsoup 1.23.1 upgrades. OSV also reports advisories in the Gradle build classpath (AGP/Kotlin tooling), which is not packaged in the APK. Kotlin 2.4.20 was tested but incompatible with current KSP processors; retained supported Kotlin 2.0.21. No remote Gradle build cache is configured. Dependabot alerts and GitHub code scanning are disabled.
 Security tooling: Secret and code heuristic checks pass. Strix 1.4.1 could not run because Docker daemon unavailable. AgentShield matched 0 files and provides no project security evidence.
 Benchmark status: On-device benchmark with Universal Sentence Encoder embeddings: lexical Top-1/3/5 = 1.00, semantic 0.87/0.90/0.90, hybrid 1.00; zero results 0/30 for all methods.
-Known issues: Non-loopback HTTP blocked by platform policy (ADR-009); automated prompt-injection tests remain open; on-device reliability scenarios (battery, Doze, storage pressure) remain open.
+Known issues: Non-loopback HTTP blocked by platform policy (ADR-010); automated prompt-injection tests remain open; on-device reliability scenarios (battery, Doze, storage pressure) remain open.
 Deferred work: Widget tag entry; per-endpoint runtime cleartext consent (platform limitation); Privacy/Storage Center screens (settings covers the essentials); automated prompt-injection tests
 Next phase: On-device AI (offline Qwen 2.5 + Vosk + ML Kit vision) on the feature/on-device-ai branch, pending one hardware smoke run; Gradle build-tool advisories remain tracked separately
 
@@ -190,7 +190,7 @@ Next phase: On-device AI (offline Qwen 2.5 + Vosk + ML Kit vision) on the featur
 
 ## Phase 3 gate (v0.4.0 P2 UX hardening)
 
-PHASE: 3 — UX Hardening
+PHASE: 3, UX hardening
 OBJECTIVE: Progressive permissions, trash safety, reconciled privacy copy.
 IMPLEMENTED:
 - Onboarding offers only core indexing/notification permissions; camera and microphone are requested when a capture feature is used.
@@ -208,11 +208,11 @@ DOCUMENTATION: IMPLEMENTATION_STATE.
 GIT STATUS: Clean after phase commits.
 COMMIT: 59528a6 trash + crash fix.
 PHASE GATE: PASS
-NEXT PHASE: 4 — operational polish (deferred; settings covers the essentials)
+NEXT PHASE: 4, operational polish (deferred; settings covers the essentials)
 
 ## Phase 1 gate (v0.4.0 P0)
 
-PHASE: 1 — Production Security and Boundary Hardening
+PHASE: 1, Production Security and Boundary Hardening
 OBJECTIVE: Separate debug/release configuration, audit components, harden untrusted intents, verify credentials.
 IMPLEMENTED:
 - Network config split: permissive config moved to src/debug; release requires HTTPS with loopback-only exemptions (localhost, 127.0.0.1, ::1, 10.0.2.2) for on-device AI runtimes; non-loopback HTTP surfaces a clear warning with alternatives.
@@ -223,19 +223,19 @@ IMPLEMENTED:
 REUSED: Inherited share-sheet/integration surfaces preserved with validation.
 ADAPTED: Network policy, intent validation.
 REPLACED: Global permissive network config removed from release.
-DEFERRED: Per-endpoint runtime cleartext consent (platform limitation, documented in ADR-009).
+DEFERRED: Per-endpoint runtime cleartext consent (platform limitation, documented in ADR-010).
 TESTS: InputGuard tests pass; full unit suite (56) and instrumented suite (4) pass; debug and release builds pass.
 VALIDATION: Release APK inspected (manifest, resource table); Phase 1 gate checklist satisfied.
 KNOWN RISKS: Non-loopback HTTP blocked by platform policy; warning dialog explains alternatives.
-DOCUMENTATION: docs/audit/COMPONENT_INVENTORY.md, ADR-009.
+DOCUMENTATION: docs/audit/COMPONENT_INVENTORY.md, ADR-010.
 GIT STATUS: Clean after phase commit.
 COMMIT: 8e0a993 fix: split network policy per build type and harden intents.
 PHASE GATE: PASS
-NEXT PHASE: 2 — Privacy boundary and reliability core
+NEXT PHASE: 2, Privacy boundary and reliability core
 
 ## Phase 2 gate (v0.4.0 P1)
 
-PHASE: 2 — Privacy Boundary and Reliability Core
+PHASE: 2, Privacy Boundary and Reliability Core
 OBJECTIVE: Explicit AI privacy boundary, persist-vs-process invariant, background control, backup integrity.
 IMPLEMENTED:
 - Per-item cloud consent: Room v23→24 migration adds a nullable allowCloudProcessing flag that wins over the global setting; null follows global. Worker respects the override before any cloud call.
@@ -247,15 +247,15 @@ IMPLEMENTED:
 REUSED: Inherited WorkManager scheduling, provider retry/timeouts.
 ADAPTED: Worker consent resolution, backup manifest.
 REPLACED: Unconditional cloud enrichment replaced with consent-aware path.
-DEFERRED: Per-endpoint runtime cleartext consent (ADR-009); "Local AI paused" degraded state.
+DEFERRED: Per-endpoint runtime cleartext consent (ADR-010); "Local AI paused" degraded state.
 TESTS: Integrity tests (tampered/valid), background pause tests, migration tests (v23→24), full unit suite (61) and instrumented suite (4) pass.
 VALIDATION: Phase 2 gate checklist satisfied; no cloud call without consent remains.
 KNOWN RISKS: None new.
-DOCUMENTATION: IMPLEMENTATION_STATE, ADR-009.
+DOCUMENTATION: IMPLEMENTATION_STATE, ADR-010.
 GIT STATUS: Clean after phase commits.
 COMMIT: 3395095 kill switch, ab86765 per-item consent, 8b3f180 backup integrity.
 PHASE GATE: PASS
-NEXT PHASE: 3 — UX hardening
+NEXT PHASE: 3, UX hardening
 
 ## Icon, R8, and v0.2.0 release
 
@@ -289,7 +289,7 @@ NEXT PHASE: 3 — UX hardening
 - Recovery test followed RED/GREEN: a DAO reclaim returns only PROCESSING rows to PENDING. App startup reclaims orphaned rows before scheduling workers, so a killed process resumes instead of leaving stuck rows.
 - Photo indexing setting followed RED/GREEN; keystore access in settings is deferred to first API-key use so preference flows work without AndroidKeyStore. Observer scans non-screenshot photos when the photo setting is enabled, and settings expose a separate photo toggle. Translated strings fall back to the new default English entries.
 
-## Phases 5–8 progress
+## Phases 5-8 progress
 
 - Room v19→20 migration stores nullable OCR text and processor version; migration tests run 17→20, 18→20, and 19→20 with preserved rows.
 - ML Kit bundled text recognition is the local OCR engine; OCR runs locally before cloud enrichment and persists extracted text with processor version. OCR failure is non-fatal.
@@ -297,18 +297,18 @@ NEXT PHASE: 3 — UX hardening
 - Gallery search ranks through the lexical engine over titles, summaries, OCR text, tags, and user text instead of unranked substring filtering.
 - Semantic engine ranks by cosine similarity with RED/GREEN tests for ordering, empty queries, dimension mismatches, normalization, and zero vectors.
 
-## Phases 9–10 progress
+## Phases 9-10 progress
 
 - Cloud enrichment consent follows RED/GREEN and defaults to disabled. Workers complete memories with local data only when consent is off, so no content leaves the device without explicit opt-in.
-- Removed inherited Recora update checker, feedback endpoints, GitHub issue/release services, change-log sheet, and version-tracking storage; telemetry surface no longer targets the old product.
+- Removed the update checker, feedback endpoints, GitHub issue/release services, change-log sheet, and version-tracking storage inherited from upstream; telemetry surface no longer targets the old product.
 - Rebranded namespace and application ID to `com.recora.app`, application class to RecoraApplication, themes to Theme.Recora/RecoraTheme, deep link to `recora://detail`, database file to `recora_db`, app label and user-facing strings to Recora across all locales, and exported schema directory to the new package.
 - Privacy hardening: removed raw-content logging (URIs, user text, bookmark URLs, provider payloads, full results) from production paths, deleted dead log-collection code, moved the Gemini model-list API key from URL query to a header, added http(s)-only URL validation with size/type/redirect limits for page fetches and image downloads, and made the camera feature optional so no-camera devices can install.
 - Retrieval-first home: the app lands on the gallery page with the "Find something..." search prompt visible in all locales, and the lexical engine ranks results in benchmark order.
 - Set Recora R1 release identity: versionName 0.1.0, versionCode 1.
 
-## Phase 5–10 gate
+## Phase 5-10 gate
 
-PHASE: 5–10
+PHASE: 5-10
 OBJECTIVE: Local-first processing, benchmarked retrieval, provider consent, privacy hardening, and Recora identity.
 IMPLEMENTED:
 - OCR, lexical, semantic, and hybrid search engines with RED/GREEN tests and matched-field evidence.
@@ -346,7 +346,7 @@ NEXT PHASE: R1 device validation and release decision when a device/emulator is 
 - License/attribution compliant (MIT + NOTICE): verified; third-party dependency license review remains open.
 - Recora branding complete: namespace, application ID, themes, deep link, database, labels, strings across locales verified. Launcher icon artwork deferred pending design assets.
 - Recora architecture established: boundaries, data model, and eight ADRs recorded.
-- Persistence model verified: schema export on, migrations 17→21 tested with preserved rows; versions 1–7 upgrade support remains unresolved.
+- Persistence model verified: schema export on, migrations 17→21 tested with preserved rows; versions 1-7 upgrade support remains unresolved.
 - Content identity reliable: fingerprints, source metadata, conservative resolver tested; multi-reference history deferred.
 - Ingestion resumable: startup recovery, metadata comparison scans, unique work; worker cancellation contracts deferred.
 - OCR/extraction functional: ML Kit local OCR; device recognition quality awaits device run.
@@ -400,7 +400,7 @@ TESTS:
 - Later revalidation with JDK 17/SDK 36: `testDebugUnitTest` and `assembleDebug` passed.
 VALIDATION:
 - `git diff --check` passed for Recora-authored files; secret-pattern scan found no hard-coded key/token/private key.
-- Fresh Git history contains no imported Recora commits; existing remote preserved and not pushed.
+- Fresh Git history contains no commits from the upstream Recora repository; existing remote preserved and not pushed.
 KNOWN RISKS:
 - Existing `origin` points to `git@github.com:AutomologyLabs/Recora.git`; do not push without authorization.
 DOCUMENTATION:
@@ -455,7 +455,7 @@ ADAPTED:
 REPLACED:
 - None; no retrieval engine exists yet.
 DEFERRED:
-- Lexical/semantic/hybrid outcome comparison until Phases 6–8 implementations exist.
+- Lexical/semantic/hybrid outcome comparison until Phases 6-8 implementations exist.
 TESTS:
 - Python standard-library JSON/reference validation passed; baseline Gradle unit tests and APK assembly pass.
 VALIDATION:

@@ -34,7 +34,7 @@ distribution URL.
 JDK 25 LTS is newer, but the verified combination (AGP 9.5.0, Kotlin 2.4.21,
 KSP 2.3.13, Hilt 2.60.1, R8) is only tested here on JDK 21. The brief's
 fallback rule applies: use JDK 21 LTS when the newer LTS is not verified with
-the whole plugin set. The app bytecode stays at Java 17 — the JDK that runs
+the whole plugin set. The app bytecode stays at Java 17. The JDK that runs
 Gradle is not the bytecode target of the app.
 
 ### Gradle performance (measured)
@@ -101,13 +101,13 @@ or key field reappears in the shipped sources or the version catalog;
 `SettingsRepositoryCredentialPurgeTest` proves the retired cloud keys are
 deleted from the device, not merely ignored.
 
-## 4. Network audit — every remaining network feature
+## 4. Network audit: every remaining network feature
 
 | Feature | Where | What leaves the device | Why it stays |
 |---|---|---|---|
 | On-device model download | `OnDeviceModelManager`, `ModelDownloadWorker` | Only the model file request: URL, range and nothing else. No memory, no identifier, no telemetry | The LLM (Qwen 3) and the speech model (Vosk) are ~330 MB and ~40 MB; they cannot ship in the APK. The download is an explicit tap in Settings, the file is verified against a pinned SHA-256 digest and then the app works offline |
 | Bookmark metadata | `UrlMetadataExtractor` via `MemoryCreationViewModel` | The bookmarked URL the user typed | The bookmark needs a title, a description and a favicon. The fetch goes through `PublicUrlGuard`: public addresses only (no private, loopback or link-local targets), no embedded credentials, at most 5 redirects, body size and content type capped, HTTPS only by the network security policy |
-| Everything else | — | Nothing | OCR, image labelling, transcription, embeddings, enrichment, search, backup export and widgets are all on the device |
+| Everything else | n/a | Nothing | OCR, image labelling, transcription, embeddings, enrichment, search, backup export and widgets are all on the device |
 
 `INTERNET` stays for the two rows above. `ACCESS_NETWORK_STATE` was removed
 because nothing in the app checks the network state any more.
@@ -140,7 +140,7 @@ libvosk.so
 ```
 
 Every ELF `LOAD` segment in every one of them is aligned to `0x4000`
-(16 KiB) — checked with `readelf -lW` on the extracted libraries, not on the
+(16 KiB), checked with `readelf -lW` on the extracted libraries, not on the
 Gradle declarations. The x86_64 split APK passes the same check. The app is
 16 KB page-size compatible.
 

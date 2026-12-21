@@ -32,6 +32,6 @@ Candidate state vocabulary from product requirements: `DISCOVERED`, `QUEUED`, `P
 - Phase 4 adds nullable `memories.sourceFingerprint` and a non-unique lookup index in Room v18. New single-image imports and screenshot copies compute the SHA-256 while copying; exact-source changes reprocess the same row; existing rows and grouped multi-image saves retain null fingerprints until resumable re-indexing/per-image identity is defined.
 - No destructive migration or whole-model rewrite has occurred.
 - Before the first migration, export and commit Room schema snapshots for current and target versions, create versioned database fixtures from each supported origin, and assert all records, source references, and cross-links survive.
-- Current chain starts at 8→9 and therefore does not document upgrades from database versions 1–7. Product support for these versions is unresolved and must be decided before claiming legacy migration coverage.
+- Current chain starts at 8→9 and therefore does not document upgrades from database versions 1-7. Product support for these versions is unresolved and must be decided before claiming legacy migration coverage.
 - Verify application ID and private-data transfer requirements independently from Room migration. Never assume a fresh Recora package can read Recora's app-private database.
 - Add uniqueness, foreign-key cascade/cleanup, deletion, duplicate, restart, and rebuild tests before schema rollout. Do not use `fallbackToDestructiveMigration` or delete the old DB as a recovery shortcut.
