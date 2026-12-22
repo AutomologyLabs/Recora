@@ -162,6 +162,8 @@
     <string name="settings_about_brand">Recora</string>
     <string name="settings_cd_app_icon">Recoraアイコン</string>
     <string name="settings_about_footer">完全なプライバシーのもと ❤️ で設計</string>
+    <string name="settings_about_copyright">© 2026 Automology Labs</string>
+    <string name="settings_about_license">GNU GPL v3 のオープンソース</string>
 
     <!-- ========== 詳細設定 ========== -->
     <string name="advanced_settings_title">詳細設定</string>

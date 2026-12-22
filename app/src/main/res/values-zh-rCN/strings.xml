@@ -162,6 +162,8 @@
     <string name="settings_about_brand">Recora</string>
     <string name="settings_cd_app_icon">Recora 图标</string>
     <string name="settings_about_footer">在完全隐私下，用 ❤️ 设计</string>
+    <string name="settings_about_copyright">© 2026 Automology Labs</string>
+    <string name="settings_about_license">基于 GNU GPL v3 开源</string>
 
     <!-- ========== 高级设置 ========== -->
     <string name="advanced_settings_title">高级设置</string>

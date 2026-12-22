@@ -17,6 +17,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -273,12 +274,14 @@ fun WelcomePage() {
                 modifier = Modifier
                     .size(160.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                    .background(com.recora.app.ui.theme.LogoGradient)
+                    .border(2.dp, com.recora.app.ui.theme.LogoEdge, CircleShape)
             )
             Image(
-                painter = androidx.compose.ui.res.painterResource(id = com.recora.app.R.mipmap.ic_launcher_foreground),
+                painter = androidx.compose.ui.res.painterResource(id = com.recora.app.R.drawable.ic_launcher_foreground),
                 contentDescription = stringResource(R.string.settings_cd_app_icon),
-                modifier = Modifier.size(140.dp)
+                // 1.5x the circle: the same crop a launcher applies to the foreground.
+                modifier = Modifier.requiredSize(240.dp)
             )
         }
 

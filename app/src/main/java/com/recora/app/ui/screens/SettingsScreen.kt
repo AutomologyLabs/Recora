@@ -903,7 +903,8 @@ fun AppearanceSection(
                 horizontalArrangement = Arrangement.spacedBy(12.dp) // Use spacedBy for consistent spacing
             ) {
                 val colors = listOf(
-                    0xFF6750A4.toInt(), // Purple (Default)
+                    -1, // Brand default: no custom color
+                    0xFF6750A4.toInt(), // Purple
                     0xFFBF0031.toInt(), // Red
                     0xFF006D3B.toInt(), // Green
                     0xFF006874.toInt(), // Cyan
@@ -926,12 +927,12 @@ fun AppearanceSection(
                 )
                 
                 colors.forEach { color ->
-                    val isSelected = (selectedColor == color) || (selectedColor == -1 && color == 0xFF6750A4.toInt())
+                    val isSelected = selectedColor == color
                     Box(
                         modifier = Modifier
                             .size(48.dp) // Slightly larger touch target
                             .clip(CircleShape)
-                            .background(Color(color))
+                            .background(if (color == -1) com.recora.app.ui.theme.LogoBackground else Color(color))
                             .clickable { onSelectedColorChange(color) }
                             .then(
                                 if (isSelected) {
@@ -948,7 +949,7 @@ fun AppearanceSection(
                             Icon(
                                 Icons.Default.Check,
                                 contentDescription = null,
-                                tint = if (color == 0xFFFFFFFF.toInt()) Color.Black else Color.White, // Handle white color checkmark
+                                tint = Color.White,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -1006,13 +1007,18 @@ fun AboutScreenOverlay(
                 modifier = Modifier.size(120.dp),
                 shape = RoundedCornerShape(28.dp),
                 shadowElevation = 8.dp,
-                color = MaterialTheme.colorScheme.surface
+                color = com.recora.app.ui.theme.LogoBackground,
+                border = androidx.compose.foundation.BorderStroke(2.dp, com.recora.app.ui.theme.LogoEdge)
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.background(com.recora.app.ui.theme.LogoGradient),
+                    contentAlignment = Alignment.Center
+                ) {
                     Image(
-                        painter = painterResource(id = com.recora.app.R.mipmap.ic_launcher_foreground),
+                        painter = painterResource(id = com.recora.app.R.drawable.ic_launcher_foreground),
                         contentDescription = stringResource(R.string.settings_cd_app_icon),
-                        modifier = Modifier.size(120.dp)
+                        // 1.5x the tile: the same crop a launcher applies to the foreground.
+                        modifier = Modifier.requiredSize(180.dp)
                     )
                 }
             }
@@ -1036,7 +1042,22 @@ fun AboutScreenOverlay(
             Text(
                 stringResource(R.string.settings_about_footer),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                stringResource(R.string.settings_about_copyright),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Text(
+                stringResource(R.string.settings_about_license),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 32.dp)
             )
         }

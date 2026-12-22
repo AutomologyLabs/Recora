@@ -6,9 +6,10 @@ import androidx.compose.ui.graphics.Color
 
 // Mirrors com.recora.app.ui.theme.Color so widget reads as
 // the same surface the rest of the app does.
-internal val WidgetDefaultAccent = Color(0xFF216E4B)        // theme.PrimaryLight
-internal val WidgetBackgroundDark = Color(0xFF101511)        // theme.BackgroundDark
-internal val WidgetBackgroundLight = Color(0xFFF6F9F1)       // theme.BackgroundLight
+internal val WidgetDefaultAccent = Color(0xFF00564D)        // theme.PrimaryLight
+internal val WidgetDefaultAccentDark = Color(0xFF82D5C8)    // theme.PrimaryDark
+internal val WidgetBackgroundDark = Color(0xFF0E1513)        // theme.BackgroundDark
+internal val WidgetBackgroundLight = Color(0xFFF4FAF7)       // theme.BackgroundLight
 internal val WidgetAmoledBlack = Color(0xFF000000)
 
 internal data class WidgetPalette(
@@ -47,6 +48,7 @@ internal fun resolvePalette(
             Color(context.getColor(accentRes))
         }
         customColor != -1 -> Color(customColor)
+        isDark -> WidgetDefaultAccentDark
         else -> WidgetDefaultAccent
     }
 
@@ -58,12 +60,12 @@ internal fun resolvePalette(
         }
         val onSurface: Color = when {
             useDynamic -> Color(context.getColor(android.R.color.system_neutral1_50))
-            else -> Color(0xFFDFE4DA)
+            else -> Color(0xFFDEE4E1)
         }
         val onSurfaceMuted: Color = when {
             useDynamic -> Color(context.getColor(android.R.color.system_neutral2_200))
                 .copy(alpha = 0.70f)
-            else -> Color(0x99C1C9BC)
+            else -> Color(0x99BEC9C5)
         }
         WidgetPalette(
             background = bg,
@@ -80,12 +82,12 @@ internal fun resolvePalette(
         }
         val onSurface: Color = when {
             useDynamic -> Color(context.getColor(android.R.color.system_neutral1_900))
-            else -> Color(0xFF191C19)
+            else -> Color(0xFF171D1B)
         }
         val onSurfaceMuted: Color = when {
             useDynamic -> Color(context.getColor(android.R.color.system_neutral2_700))
                 .copy(alpha = 0.75f)
-            else -> Color(0xB0414941)
+            else -> Color(0xB03F4946)
         }
         WidgetPalette(
             background = bg,

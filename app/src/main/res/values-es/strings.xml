@@ -162,6 +162,8 @@
     <string name="settings_about_brand">Recora</string>
     <string name="settings_cd_app_icon">Icono de Recora</string>
     <string name="settings_about_footer">Diseñado con ❤️ con total privacidad</string>
+    <string name="settings_about_copyright">© 2026 Automology Labs</string>
+    <string name="settings_about_license">Código abierto bajo la GNU GPL v3</string>
 
     <!-- ========== Advanced Settings ========== -->
     <string name="advanced_settings_title">Ajustes avanzados</string>

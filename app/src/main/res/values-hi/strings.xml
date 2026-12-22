@@ -162,6 +162,8 @@
     <string name="settings_about_brand">Recora</string>
     <string name="settings_cd_app_icon">Recora आइकन</string>
     <string name="settings_about_footer">पूरी प्राइवेसी के साथ ❤️ से डिज़ाइन किया गया</string>
+    <string name="settings_about_copyright">© 2026 Automology Labs</string>
+    <string name="settings_about_license">GNU GPL v3 के तहत ओपन सोर्स</string>
 
     <!-- ========== Advanced Settings ========== -->
     <string name="advanced_settings_title">एडवांस्ड सेटिंग्स</string>
