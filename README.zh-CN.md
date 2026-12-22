@@ -1,12 +1,14 @@
-# Recora
+# <img src="docs/brand/recora-icon.svg" width="160" height="160" vspace="14" alt="Recora logo"><br>Recora
 
 **找到你保存过的东西。**
 
+[Automology Labs](https://www.automologylabs.com) 的开源项目
+
 [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [日本語](README.ja.md) | [Português (Brasil)](README.pt-BR.md) | 简体中文
 
-[![Latest release](https://img.shields.io/github/v/release/AutomologyLabs/Recora?style=flat-square)](https://github.com/AutomologyLabs/Recora/releases/latest)
+[![Latest release](https://img.shields.io/badge/release-v0.8.8-0B7A6C?style=flat-square)](https://github.com/AutomologyLabs/Recora/releases/latest)
 [![CI](https://github.com/AutomologyLabs/Recora/actions/workflows/ci.yml/badge.svg?branch=main&style=flat-square)](https://github.com/AutomologyLabs/Recora/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/AutomologyLabs/Recora?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0-0070BA?style=flat-square)](LICENSE)
 
 ## Recora 是什么
 
@@ -72,3 +74,5 @@ cd Recora
 ## 许可证
 
 Recora 以 [GNU GPL v3](LICENSE) 授权。本项目包含衍生自第三方 MIT 许可源代码的 Android 实现。署名信息与依赖库的许可证见 [NOTICE](NOTICE)。
+
+Copyright © 2026 [Automology Labs](https://www.automologylabs.com). 第三方代码和库保留各自的许可证。

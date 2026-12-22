@@ -1,12 +1,14 @@
-# Recora
+# <img src="docs/brand/recora-icon.svg" width="160" height="160" vspace="14" alt="Recora logo"><br>Recora
 
 **保存したものを、もう一度見つける。**
 
+[Automology Labs](https://www.automologylabs.com) によるオープンソースプロジェクト
+
 [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | [हिन्दी](README.hi.md) | 日本語 | [Português (Brasil)](README.pt-BR.md) | [简体中文](README.zh-CN.md)
 
-[![Latest release](https://img.shields.io/github/v/release/AutomologyLabs/Recora?style=flat-square)](https://github.com/AutomologyLabs/Recora/releases/latest)
+[![Latest release](https://img.shields.io/badge/release-v0.8.8-0B7A6C?style=flat-square)](https://github.com/AutomologyLabs/Recora/releases/latest)
 [![CI](https://github.com/AutomologyLabs/Recora/actions/workflows/ci.yml/badge.svg?branch=main&style=flat-square)](https://github.com/AutomologyLabs/Recora/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/AutomologyLabs/Recora?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0-0070BA?style=flat-square)](LICENSE)
 
 ## Recora とは
 
@@ -72,3 +74,5 @@ cd Recora
 ## ライセンス
 
 Recora は [GNU GPL v3](LICENSE) で提供されます。このプロジェクトには、第三者の MIT ライセンスのソースコードに由来する Android 実装が含まれます。帰属と同梱ライブラリのライセンスについては [NOTICE](NOTICE) を参照してください。
+
+Copyright © 2026 [Automology Labs](https://www.automologylabs.com). 第三者のコードとライブラリには、それぞれのライセンスが適用されます。

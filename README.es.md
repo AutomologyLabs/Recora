@@ -1,12 +1,14 @@
-# Recora
+# <img src="docs/brand/recora-icon.svg" width="160" height="160" vspace="14" alt="Recora logo"><br>Recora
 
 **Encuentra lo que guardaste.**
 
+Un proyecto de código abierto de [Automology Labs](https://www.automologylabs.com)
+
 [English](README.md) | Español | [Français](README.fr.md) | [हिन्दी](README.hi.md) | [日本語](README.ja.md) | [Português (Brasil)](README.pt-BR.md) | [简体中文](README.zh-CN.md)
 
-[![Latest release](https://img.shields.io/github/v/release/AutomologyLabs/Recora?style=flat-square)](https://github.com/AutomologyLabs/Recora/releases/latest)
+[![Latest release](https://img.shields.io/badge/release-v0.8.8-0B7A6C?style=flat-square)](https://github.com/AutomologyLabs/Recora/releases/latest)
 [![CI](https://github.com/AutomologyLabs/Recora/actions/workflows/ci.yml/badge.svg?branch=main&style=flat-square)](https://github.com/AutomologyLabs/Recora/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/AutomologyLabs/Recora?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0-0070BA?style=flat-square)](LICENSE)
 
 ## ¿Qué es Recora?
 
@@ -72,3 +74,5 @@ Los informes de errores y los pull requests son bienvenidos. [CONTRIBUTING.md](C
 ## Licencia
 
 Recora se distribuye bajo la [GNU GPL v3](LICENSE). El proyecto incluye implementación de Android derivada de código fuente de terceros con licencia MIT. Ver [NOTICE](NOTICE) para la atribución y las licencias de las dependencias incluidas.
+
+Copyright © 2026 [Automology Labs](https://www.automologylabs.com). El código y las bibliotecas de terceros conservan sus propias licencias.

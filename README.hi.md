@@ -1,12 +1,14 @@
-# Recora
+# <img src="docs/brand/recora-icon.svg" width="160" height="160" vspace="14" alt="Recora logo"><br>Recora
 
 **जो सेव किया, वो ढूंढो।**
 
+[Automology Labs](https://www.automologylabs.com) का एक ओपन सोर्स प्रोजेक्ट
+
 [English](README.md) | [Español](README.es.md) | [Français](README.fr.md) | हिन्दी | [日本語](README.ja.md) | [Português (Brasil)](README.pt-BR.md) | [简体中文](README.zh-CN.md)
 
-[![Latest release](https://img.shields.io/github/v/release/AutomologyLabs/Recora?style=flat-square)](https://github.com/AutomologyLabs/Recora/releases/latest)
+[![Latest release](https://img.shields.io/badge/release-v0.8.8-0B7A6C?style=flat-square)](https://github.com/AutomologyLabs/Recora/releases/latest)
 [![CI](https://github.com/AutomologyLabs/Recora/actions/workflows/ci.yml/badge.svg?branch=main&style=flat-square)](https://github.com/AutomologyLabs/Recora/actions/workflows/ci.yml)
-[![License](https://img.shields.io/github/license/AutomologyLabs/Recora?style=flat-square)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0-0070BA?style=flat-square)](LICENSE)
 
 ## Recora क्या है?
 
@@ -72,3 +74,5 @@ cd Recora
 ## लाइसेंस
 
 Recora [GNU GPL v3](LICENSE) के अंतर्गत लाइसेंस्ड है। इस प्रोजेक्ट में तीसरे पक्ष के MIT-लाइसेंस्ड सोर्स कोड से ली गई Android इम्प्लीमेंटेशन शामिल है। एट्रिब्यूशन और बंडल डिपेंडेंसी के लाइसेंस के लिए [NOTICE](NOTICE) देखें।
+
+Copyright © 2026 [Automology Labs](https://www.automologylabs.com). तीसरे पक्ष के कोड और लाइब्रेरी अपने-अपने लाइसेंस के अंतर्गत रहते हैं।
